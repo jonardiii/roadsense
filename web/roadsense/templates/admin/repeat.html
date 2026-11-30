@@ -1,0 +1,58 @@
+{% extends "app.html" %}
+{% block title %}Repeat plates | RoadSense{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Repeat plates</h1>
+  <p class="muted">Vehicles not registered to any driver that have two or more violations. Use this list at the exit.</p></div></div>
+
+<section class="panel">
+  <h2>Plates with repeat violations</h2>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Plate</th><th>Violations</th><th>Speeding</th><th>Honking</th><th>Vehicle</th><th>First seen</th><th>Last seen</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><span class="plate">{{ r.plate | plate }}</span></td>
+        <td class="num" data-label="Violations"><strong>{{ r.n }}</strong></td>
+        <td class="num" data-label="Speeding">{{ r.speeding or 0 }}</td>
+        <td class="num" data-label="Honking">{{ r.honking or 0 }}</td>
+        <td>{{ (r.kind or '-') | capitalize }}</td>
+        <td data-label="First">{{ r.first_at | dt }}</td>
+        <td data-label="Last">{{ r.last_at | dt }}</td>
+        <td><a class="rec" href="{{ url_for('admin.violations', q=r.plate) }}">View records</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if pages > 1 %}<div class="pager">
+    {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.repeat', page=page - 1) }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.repeat', page=page + 1) }}">Next</a>{% endif %}
+  </div>{% endif %}
+  {% else %}
+    <p class="muted">No unregistered plate has repeated yet.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="unidentified">
+  <h2>Vehicles not identified yet</h2>
+  <p class="muted">The plate was not read. Open the record, check the photo and video, and enter the plate if you can see it.</p>
+  {% if unknown %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Record</th><th>Type</th><th>Vehicle</th><th>When</th></tr></thead>
+    <tbody>
+    {% for r in unknown %}
+      <tr>
+        <td><a class="rec" href="{{ url_for('admin.violation_detail', vid=r.id) }}">{{ r.record_id }}</a></td>
+        <td>{{ r.type | label }}</td>
+        <td>{{ (r.vehicle_class or '-') | capitalize }}</td>
+        <td>{{ r.detected_at | when }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+    <p class="muted">Nothing waiting.</p>
+  {% endif %}
+</section>
+{% endblock %}

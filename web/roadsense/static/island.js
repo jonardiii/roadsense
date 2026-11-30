@@ -1,0 +1,265 @@
+/* The Dynamic Island, as on an iPhone.
+   - While something on the page plays sound you can hear (the live feed, a horn recording, a video clip, the enlarged
+     video), a black island drops from the top of the window: what is playing on its left, the sound's spectrum on its
+     right (low notes on the left bars, high notes on the right, moving with the sound itself: Web Audio's analyser).
+     Muted, ended or silent for a moment, it folds back up.
+   - Tap it: the player comes into view. Press and hold: it springs open into the expanded Live Activity, with what is
+     playing, a bigger spectrum, the time (or LIVE) and the controls. Tap outside, press Esc, or tap it again to close.
+   - It squishes when pressed, like all the glass (glass.js), and changes size on a spring, never in a straight line.
+   - Other parts of the app use it too: window.RSIsland.face(...) shows Face ID while signing in (face.js).
+   The sound keeps going to the speakers as before: the analyser only listens in on the way. A recording from another
+   website cannot be listened to (the browser would silence it), so for that the island shows a calm stand-in. */
+(function () {
+  "use strict";
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var SMALL = 12, BIG = 28, LOW = 55, HIGH = 10000;              // bands spaced as we hear: more low, fewer high
+  var calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var ctx = null, graphs = typeof WeakMap === "function" ? new WeakMap() : null;
+  var current = null, island = null, raf = 0, last = 0, quietSince = 0, shown = false, big = false, hideTimer = 0;
+  var mode = "media", labelled = null;                                             // "media", or "face" while Face ID runs
+  var small = { bars: [], level: [] }, large = { bars: [], level: [] };
+  for (var z = 0; z < SMALL; z++) small.level.push(0);
+  for (z = 0; z < BIG; z++) large.level.push(0);
+
+  // ---------- listening in ----------
+  function sameSite(m) {
+    var src = m.currentSrc || m.src || "";
+    if (!src || src.indexOf("blob:") === 0) return true;          // (the live feed: its pieces are fetched by the page)
+    try { return new URL(src, location.href).origin === location.origin; } catch (e) { return false; }
+  }
+  function canListen() { var u = navigator.userActivation; return !u || u.hasBeenActive; }   // after a touch only
+  function bandsFor(an, n) {
+    var hz = an.context.sampleRate / an.fftSize, out = [];
+    for (var i = 0; i < n; i++) {
+      var f0 = LOW * Math.pow(HIGH / LOW, i / n), f1 = LOW * Math.pow(HIGH / LOW, (i + 1) / n);
+      var b0 = Math.max(1, Math.floor(f0 / hz)), b1 = Math.max(b0 + 1, Math.ceil(f1 / hz));
+      out.push([b0, Math.min(b1, an.frequencyBinCount)]);
+    }
+    return out;
+  }
+  function graph(m) {
+    if (!AC || !graphs || !sameSite(m) || !canListen()) return null;
+    if (graphs.has(m)) return graphs.get(m);
+    var g = null;
+    try {
+      if (!ctx) ctx = new AC();
+      var src = ctx.createMediaElementSource(m), an = ctx.createAnalyser();
+      an.fftSize = 4096; an.smoothingTimeConstant = 0.55; an.minDecibels = -95; an.maxDecibels = -20;
+      src.connect(an); an.connect(ctx.destination);
+      g = { an: an, freq: new Uint8Array(an.frequencyBinCount), wave: new Uint8Array(an.fftSize),
+            small: bandsFor(an, SMALL), large: bandsFor(an, BIG) };
+    } catch (e) { g = null; }
+    graphs.set(m, g);
+    return g;
+  }
+  function audible(m) { return m && !m.paused && !m.ended && !m.muted && m.volume > 0.001 && m.isConnected; }
+
+  // ---------- what is playing ----------
+  function what(m) {
+    var page = (document.title || "").replace(/\s*\|\s*RoadSense\s*$/, "");
+    if (m.closest && m.closest("#zv")) return ["Video", "video", page];
+    if (m.hasAttribute("data-live") || m.closest(".live-stage")) return ["Live feed", "live", "Gate camera"];
+    if (m.tagName === "AUDIO") return ["Horn recording", "sound", page];
+    return ["Video clip", "video", page];
+  }
+  var GLYPH = {
+    live: '<span class="isl-live"></span>',
+    sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>',
+    video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2.6" fill="currentColor"/><path d="M16.5 10.6l4.5-2.6v8l-4.5-2.6z" fill="currentColor"/></svg>'
+  };
+  var ICON = {
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6 5 12l6 6M19 6l-6 6 6 6"/></svg>',
+    fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 6 6 6-6 6M5 6l6 6-6 6"/></svg>',
+    vol: '<svg viewBox="0 0 24 24"><path d="M3.2 9.6v4.8h3.2l4.6 3.9V5.7L6.4 9.6z" fill="currentColor"/><path d="M14 10.1a2.7 2.7 0 0 1 0 3.8M16.3 7.9a5.8 5.8 0 0 1 0 8.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
+    mute: '<svg viewBox="0 0 24 24"><path d="M6.2 9.6v4.8h3.2l4.6 3.9V5.7L9.4 9.6z" fill="currentColor"/><path d="M5 4.8l13.6 14.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+  };
+
+  // ---------- the island ----------
+  function bars(holder, set, n) {
+    for (var i = 0; i < n; i++) {
+      var b = document.createElement("i");
+      b.style.setProperty("--k", (i / (n - 1)).toFixed(3));        // colour from the low end to the high end
+      holder.appendChild(b); set.bars.push(b);
+    }
+  }
+  function build() {
+    if (island) return;
+    island = document.createElement("div");
+    island.id = "rs-island";
+    island.setAttribute("role", "region"); island.setAttribute("aria-label", "Now playing");
+    island.innerHTML =
+      '<div class="isl-compact" aria-hidden="false"><span class="isl-lead"><span class="isl-glyph"></span><span class="isl-title"></span></span><span class="isl-wave"></span></div>' +
+      '<div class="isl-expanded" aria-hidden="true">' +
+        '<div class="isl-head"><span class="isl-art"></span><span class="isl-meta"><b class="isl-t1"></b><span class="isl-t2"></span></span><span class="isl-wave isl-wave-big"></span></div>' +
+        '<div class="isl-prog"><span class="isl-cur">0:00</span><span class="isl-track"><span class="isl-fill"></span></span><span class="isl-dur">0:00</span></div>' +
+        '<div class="isl-ctrl"><button type="button" data-a="back" aria-label="Back 5 seconds">' + ICON.back + '</button>' +
+        '<button type="button" data-a="play" class="isl-play" aria-label="Pause">' + ICON.pause + '</button>' +
+        '<button type="button" data-a="fwd" aria-label="Forward 5 seconds">' + ICON.fwd + '</button>' +
+        '<button type="button" data-a="mute" aria-label="Mute">' + ICON.vol + '</button></div>' +
+      '</div>' +
+      '<div class="isl-face" aria-live="polite"></div>';
+    bars(island.querySelector(".isl-compact .isl-wave"), small, SMALL);
+    bars(island.querySelector(".isl-wave-big"), large, BIG);
+    // press and hold: the expanded view; a tap: the player comes into view (or, opened, the controls work)
+    var hold = 0, held = false;
+    island.addEventListener("pointerdown", function (e) {
+      if (e.button || mode !== "media") return;
+      held = false; clearTimeout(hold);
+      if (!big) hold = setTimeout(function () { held = true; expand(true); }, 420);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { island.addEventListener(t, function () { clearTimeout(hold); }); });
+    island.addEventListener("click", function (e) {
+      if (mode !== "media") return;
+      if (held) { held = false; return; }
+      var b = e.target.closest("button[data-a]");
+      if (big && b) { act(b.getAttribute("data-a")); return; }
+      if (big) { expand(false); return; }
+      if (!current) return;
+      var host = current.closest(".gplayer, .live-stage") || current;
+      if (!host.closest("#zv")) host.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    });
+    island.addEventListener("contextmenu", function (e) { e.preventDefault(); });          // (a long press on a phone)
+    document.addEventListener("pointerdown", function (e) { if (big && !island.contains(e.target)) expand(false); }, true);
+    document.addEventListener("keydown", function (e) { if (big && e.key === "Escape") expand(false); });
+    document.body.appendChild(island);
+  }
+  function sizeTo() {                                              // the size it springs to (compact, open or Face ID)
+    if (!island) return;
+    var w, h;
+    if (mode === "face") { w = 150; h = 150; }
+    else if (big) { w = Math.min(400, innerWidth - 24); h = 172; }
+    else { var c = island.querySelector(".isl-compact"); w = Math.ceil(c.scrollWidth) + 2; h = 38; }
+    island.style.width = w + "px"; island.style.height = h + "px";
+  }
+  function show() {
+    build(); clearTimeout(hideTimer);
+    document.documentElement.classList.add("island-on");
+    if (!shown) {
+      shown = true; island.classList.remove("isl-out");
+      sizeTo(); void island.offsetWidth; island.classList.add("isl-on");
+    } else sizeTo();
+  }
+  function hide() {
+    if (!shown || !island) return;
+    shown = false; big = false; island.classList.remove("isl-big");
+    island.classList.remove("isl-on"); island.classList.add("isl-out");
+    document.documentElement.classList.remove("island-on");
+    hideTimer = setTimeout(function () { if (!shown && island) island.classList.remove("isl-out"); }, 600);
+  }
+  function expand(on) {
+    if (!island || mode !== "media" || (on && !current)) return;
+    big = on;
+    island.classList.toggle("isl-big", on);
+    island.querySelector(".isl-expanded").setAttribute("aria-hidden", on ? "false" : "true");
+    island.querySelector(".isl-compact").setAttribute("aria-hidden", on ? "true" : "false");
+    sizeTo(); paint();
+    if (!on && current && !audible(current)) hide();
+  }
+  function label(m) {
+    var w = what(m);
+    island.querySelector(".isl-title").textContent = w[0];
+    island.querySelector(".isl-glyph").innerHTML = GLYPH[w[1]];
+    island.querySelector(".isl-art").innerHTML = GLYPH[w[1]];
+    island.querySelector(".isl-t1").textContent = w[0];
+    island.querySelector(".isl-t2").textContent = w[2];
+    island.setAttribute("data-kind", w[1]);
+  }
+  function clock(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function paint() {                                                // the expanded view's time and buttons
+    if (!island || !current || !big) return;
+    var live = island.getAttribute("data-kind") === "live" || !isFinite(current.duration);
+    island.classList.toggle("isl-is-live", live);
+    island.querySelector(".isl-cur").textContent = live ? "" : clock(current.currentTime);
+    island.querySelector(".isl-dur").textContent = live ? "LIVE" : "-" + clock(current.duration - current.currentTime);
+    island.querySelector(".isl-fill").style.width = live ? "100%" : (100 * current.currentTime / (current.duration || 1)).toFixed(2) + "%";
+    var p = island.querySelector(".isl-play");
+    p.innerHTML = current.paused ? ICON.play : ICON.pause; p.setAttribute("aria-label", current.paused ? "Play" : "Pause");
+    var m = island.querySelector('[data-a="mute"]');
+    m.innerHTML = current.muted ? ICON.mute : ICON.vol; m.setAttribute("aria-label", current.muted ? "Unmute" : "Mute");
+  }
+  function act(a) {
+    var m = current; if (!m) return;
+    if (a === "play") { if (m.paused) { var p = m.play(); if (p && p.catch) p.catch(function () {}); } else m.pause(); }
+    else if (a === "back" && isFinite(m.duration)) m.currentTime = Math.max(0, m.currentTime - 5);
+    else if (a === "fwd" && isFinite(m.duration)) m.currentTime = Math.min(m.duration, m.currentTime + 5);
+    else if (a === "mute") m.muted = !m.muted;
+    setTimeout(paint, 30);
+  }
+
+  // ---------- each frame: the spectrum ----------
+  function feed(set, bands, g, dt, now, n) {
+    var fall = Math.exp(-dt / 140);                                 // up at once, down over a moment (as Apple's)
+    for (var i = 0; i < n; i++) {
+      var v;
+      if (g) {
+        var b = bands[i], peak = 0, sum = 0;
+        for (var k = b[0]; k < b[1]; k++) { var x = g.freq[k]; if (x > peak) peak = x; sum += x; }
+        v = (0.7 * peak + 0.3 * sum / (b[1] - b[0])) / 255;
+        v = Math.pow(v, 1.7) * (0.9 + 0.45 * i / n);               // (the highs are quieter: lift them a little)
+      } else v = 0.25 + 0.2 * Math.sin(now / 260 + i * 0.9) * Math.sin(now / 410 + i * 0.37);
+      set.level[i] = v > set.level[i] ? v : set.level[i] * fall + v * (1 - fall);
+      set.bars[i].style.setProperty("--h", Math.min(1, set.level[i]).toFixed(3));
+    }
+  }
+  function frame(now) {
+    raf = 0;
+    var dt = last ? Math.min(100, now - last) : 16; last = now;
+    if (!current || !current.isConnected) { current = null; settle(); return; }
+    var g = graphs && graphs.get(current), loud = 0;
+    if (audible(current)) {
+      if (g) {
+        g.an.getByteFrequencyData(g.freq); g.an.getByteTimeDomainData(g.wave);
+        for (var j = 0; j < g.wave.length; j += 8) { var d = (g.wave[j] - 128) / 128; loud += d * d; }
+        loud = Math.sqrt(loud / (g.wave.length / 8));
+      } else loud = 0.05;
+      if (loud > 0.012) { quietSince = 0; if (mode === "media") { build(); if (labelled !== current) { label(current); labelled = current; } show(); } }
+      else if (!quietSince) quietSince = now;
+      else if (now - quietSince > 1400 && !big) hide();             // silent a moment: fold up (not while opened)
+    } else if (!big) { settle(); return; }
+    if (shown && mode === "media") {
+      if (big) { if (audible(current)) feed(large, g && g.large, g, dt, now, BIG); else flat(large); }
+      else feed(small, g && g.small, g, dt, now, SMALL);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function flat(set) { for (var i = 0; i < set.bars.length; i++) { set.level[i] *= 0.8; set.bars[i].style.setProperty("--h", set.level[i].toFixed(3)); } }
+  function settle() {
+    if (!big) { hide(); flat(small); }
+    last = 0;
+  }
+  function watch(m) {
+    if (!audible(m)) { if (m === current && !big) { settle(); } else if (m === current) paint(); return; }
+    graph(m);
+    if (ctx && ctx.state === "suspended") ctx.resume().catch(function () {});
+    current = m; quietSince = 0;
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  ["play", "playing", "pause", "ended", "volumechange", "emptied", "timeupdate"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var m = e.target;
+      if (!m || (m.tagName !== "VIDEO" && m.tagName !== "AUDIO")) return;
+      if (type === "timeupdate") { if (m === current) paint(); return; }
+      if (type === "ended" || type === "emptied") { if (m === current) { big = false; if (island) island.classList.remove("isl-big"); current = null; settle(); } return; }
+      if (type === "pause") { if (m === current) { if (big) paint(); else settle(); } return; }
+      watch(m);
+      if (big) paint();
+    }, true);                                                        // (media events do not bubble)
+  });
+  window.addEventListener("resize", function () { if (shown) sizeTo(); });
+
+  // ---------- for the rest of the app: Face ID while signing in (face.js) ----------
+  window.RSIsland = {
+    face: function (state, text) {                                   // "scan", "ok", "fail", or null to finish
+      build();
+      if (!state) { mode = "media"; island.classList.remove("isl-faceid"); island.removeAttribute("data-face"); hide(); return; }
+      mode = "face"; big = false; island.classList.remove("isl-big");
+      island.classList.add("isl-faceid"); island.setAttribute("data-face", state);
+      var f = island.querySelector(".isl-face");
+      if (!f.firstChild) f.innerHTML = window.RSFaceGlyph ? window.RSFaceGlyph() : "";
+      f.setAttribute("aria-label", text || "");
+      show();
+    }
+  };
+})();

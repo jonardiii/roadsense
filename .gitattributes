@@ -1,0 +1,2 @@
+# Windows batch files keep Windows line endings, wherever the repository is copied
+*.bat text eol=crlf

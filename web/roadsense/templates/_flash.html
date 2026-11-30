@@ -1,0 +1,22 @@
+{# Messages ("Account saved.", "Your current password is incorrect.") and live alerts (alerts.js) drop in at the top
+   of the window as glass banners, the way notifications do on an iPhone: they spring down, wait a few seconds (an
+   error waits longer), then rise away. Point at one to keep it; drag it up or press x to put it away. #}
+{% from "_brand.html" import mark %}
+<div class="banners" id="banners" aria-live="polite">
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+  <div class="banner banner-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}" data-stay="{{ 8 if category == 'error' else 4.5 }}">
+    <span class="banner-sym" aria-hidden="true">{% if category == 'error' %}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="bang-l" d="M12 7.2v6"/><circle class="bang-d" cx="12" cy="16.9" r=".6" fill="currentColor"/></svg>{% else %}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path class="banner-tick" d="m6.5 12.4 3.6 3.6 7.4-7.6"/></svg>{% endif %}</span>
+    <span class="banner-body"><span class="banner-text">{{ message }}</span></span>
+    <button class="banner-close" type="button" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  {% endfor %}
+{% endwith %}
+</div>
+{# a live alert, filled in by banners.js: the app's tile, what was seen and when, the plate and the reading #}
+<template id="banner-alert">
+  <a class="banner banner-alert">
+    <span class="banner-app">{{ mark() }}</span>
+    <span class="banner-body"><span class="banner-top"><span class="banner-title"></span><span class="banner-time">now</span></span><span class="banner-text"></span></span>
+  </a>
+</template>

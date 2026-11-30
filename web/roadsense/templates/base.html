@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"{% block html_attrs %}{% endblock %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}RoadSense{% endblock %}</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eef1f6">
+  <script>
+    /* Light or dark, decided before anything is drawn (so a dark page never flashes white). The choice is
+       Automatic (follow this device), Light or Dark, remembered in this browser; Automatic follows the device live. */
+    (function () {
+      var d = document.documentElement, KEY = "roadsense-theme";
+      var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      function pref() { try { var p = localStorage.getItem(KEY); return p === "light" || p === "dark" ? p : "auto"; } catch (e) { return "auto"; } }
+      function apply() {
+        var p = pref(), t = p === "auto" ? (mq && mq.matches ? "dark" : "light") : p;
+        d.setAttribute("data-theme", t); d.setAttribute("data-theme-pref", p);
+        var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#0b0d11" : "#eef1f6");
+        document.dispatchEvent(new CustomEvent("rs-theme", { detail: { theme: t, pref: p } }));
+      }
+      apply();
+      if (mq) (mq.addEventListener ? mq.addEventListener("change", apply) : mq.addListener(apply));
+      window.rsTheme = {
+        pref: pref,
+        set: function (p) {
+          try { if (p === "auto") localStorage.removeItem(KEY); else localStorage.setItem(KEY, p); } catch (e) {}
+          var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (document.startViewTransition && !calm) document.startViewTransition(apply); else apply();
+        }
+      };
+    })();
+    /* Opening a record and going back, as Apple's zoom transition does it (Chrome and Edge): the record's pill grows
+       into its page while the list stays behind it, and Back shrinks the page into that same pill while the list is
+       already there under it. glass.js decides, as a page is left, whether this is such a move (sessionStorage
+       "roadsense-vt"); here, on the page that arrives, the two ends are named so the browser can morph one into the
+       other. Every other page change goes as before. */
+    (function () {
+      var d = document.documentElement;
+      window.addEventListener("pagereveal", function (e) {
+        var k = null;
+        try { k = JSON.parse(sessionStorage.getItem("roadsense-vt") || "null"); sessionStorage.removeItem("roadsense-vt"); } catch (x) {}
+        if (!e.viewTransition) return;
+        e.viewTransition.ready.catch(function () {});      // a change that is let through plainly is not an error
+        e.viewTransition.finished.catch(function () {});
+        var here = location.pathname + location.search, end = null;
+        if (!k || Date.now() - k.t > 6000 || k.to !== here) { e.viewTransition.skipTransition(); return; }
+        if (k.kind === "open" || k.kind === "page") end = document.querySelector(".main") || (k.pub ? document.querySelector(".auth-card, .hero") : null);
+        // the browser draws the first frame before the page has been read as far as its content: the morph still
+        // plays, with a page-coloured sheet where the page will be, which the page shows through as it lands
+        if (k.kind === "open" && !end && k.main && k.main.w) {
+          end = document.createElement("div"); end.className = "vt-ghost vt-slot";
+          end.style.cssText = "left:" + k.main.l + "px;top:" + k.main.t + "px;width:" + k.main.w + "px;height:" + k.main.h + "px";
+          (document.body || d).appendChild(end);
+          d.classList.add("vt-slotted");
+        }
+        if ((k.kind === "page" || k.kind === "open") && !end) { e.viewTransition.skipTransition(); return; }
+        else if (k.kind === "back") {
+          if (k.scroll) window.scrollTo(0, k.scroll);
+          var all = k.into ? document.querySelectorAll('.main form[action="' + k.into + '"] button[type=submit]') : [];
+          if (!all.length) all = document.querySelectorAll((k.pub ? '' : '.main ') + 'a[href="' + k.detail + '"]');
+          // a record can be linked more than once on a page (the dashboard's Latest violations and its "Listen"):
+          // the page closes into the one that was pressed, the one nearest to where it was
+          all = Array.prototype.slice.call(all);
+          if (all.length > 1 && typeof k.x === "number" && k.x >= 0) {
+            var dist = function (el) {
+              var q = el.getBoundingClientRect();
+              return Math.pow(q.left + q.width / 2 - k.x, 2) + Math.pow(q.top + q.height / 2 - k.y, 2);
+            };
+            all.sort(function (p, q) { return dist(p) - dist(q); });
+          }
+          for (var i = 0; i < all.length && !end; i++) {
+            var r = all[i].getBoundingClientRect();
+            if (r.width && r.bottom > 0 && r.top < innerHeight) {
+              var landing = all[i];
+              // a clear stand-in over the pill is where the page closes into (the pill keeps its glass meanwhile)
+              end = document.createElement("div"); end.className = "vt-ghost";
+              end.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+              document.body.appendChild(end);
+            }
+          }
+        }
+        // opened from the menu: the page that was open closes into its tab, here (glass.js names it on the old page)
+        var shut = null, shutAt = null;
+        if (k.kind === "open" && k.shut && k.shut.w) {
+          shut = document.createElement("div"); shut.className = "vt-ghost";
+          shut.style.cssText = "left:" + k.shut.l + "px;top:" + k.shut.t + "px;width:" + k.shut.w + "px;height:" + k.shut.h + "px";
+          document.body.appendChild(shut);
+          shut.style.viewTransitionName = "rs-shut";
+          var tabs = document.querySelectorAll(".side nav a, .side .who-pill");
+          for (var j = 0; j < tabs.length; j++) if (tabs[j].getAttribute("href") === k.shut.href) shutAt = tabs[j];
+        }
+        d.classList.add("vt-" + k.kind);
+        if (k.pub) {
+          d.classList.add("vt-pub");
+          // a card that arrives by the zoom is already in place: it does not play its own entrance as well, then or
+          // after the zoom has ended
+          var cards = document.querySelectorAll(".auth-card, .hero");
+          for (var c = 0; c < cards.length; c++) cards[c].style.animation = "none";
+        }
+        if (end) end.style.viewTransitionName = k.kind === "page" ? "rs-page-in" : "rs-card";
+        var tidy = function () {
+          d.classList.remove("vt-open", "vt-back", "vt-page", "vt-slotted", "vt-pub");
+          if (end) { end.style.viewTransitionName = ""; if (end.classList.contains("vt-ghost")) end.remove(); }
+          if (shut) shut.remove();
+        };
+        // the tab catches the page closing into it, as the pill does on Back
+        if (shutAt) setTimeout(function () {
+          shutAt.classList.add("rs-arrive");
+          setTimeout(function () { shutAt.classList.remove("rs-arrive"); }, 900);
+        }, 260);
+        // closing into a record's pill: the pill catches the page with a little spring, as a cell does on iOS
+        if (k.kind === "back" && typeof landing !== "undefined" && landing) {
+          setTimeout(function () {
+            landing.classList.add("rs-arrive");
+            setTimeout(function () { landing.classList.remove("rs-arrive"); }, 900);
+          }, 260);
+        }
+        e.viewTransition.finished.then(tidy, tidy);
+      });
+    })();
+    /* The home page shown under the app as it closes (logging out, app.html), and the same page arriving from it:
+       it opens still, with no entrance of its own, so the one can replace the other without a flicker (style.css). */
+    (function () {
+      var d = document.documentElement, h = null, framed = false;
+      try { framed = window.top !== window && window.top.location.origin === location.origin; } catch (x) {}
+      if (framed) { d.classList.add("home-still"); return; }
+      try { h = JSON.parse(sessionStorage.getItem("roadsense-home") || "null"); sessionStorage.removeItem("roadsense-home"); } catch (x) {}
+      if (h && Date.now() - h.t < 5000) d.classList.add("home-still");
+    })();
+  </script>
+  <link rel="expect" href="#rs-end" blocking="render">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg', v='1') }}">
+  <script>if (/Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent)) document.documentElement.classList.add("apple");</script>
+  <link rel="preload" href="/static/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='glass110') }}">
+  <script src="{{ url_for('static', filename='glass.js', v='36') }}" defer></script>
+  <script src="{{ url_for('static', filename='player.js', v='10') }}" defer></script>
+  <script src="{{ url_for('static', filename='island.js', v='2') }}" defer></script>
+  <script src="{{ url_for('static', filename='face.js', v='8') }}" defer></script>
+  <script src="{{ url_for('static', filename='confirm.js', v='7') }}" defer></script>
+  <script src="{{ url_for('static', filename='select.js', v='11') }}" defer></script>
+  <script src="{{ url_for('static', filename='calendar.js', v='6') }}" defer></script>
+  <script src="{{ url_for('static', filename='switch.js', v='1') }}" defer></script>
+  <script src="{{ url_for('static', filename='theme.js', v='2') }}" defer></script>
+  <script src="{{ url_for('static', filename='undo.js', v='3') }}" defer></script>
+  <script src="{{ url_for('static', filename='banners.js', v='8') }}" defer></script>
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+{% include "_flash.html" %}
+{% block body %}{% endblock %}
+<div id="rs-end" aria-hidden="true"></div>
+</body>
+</html>

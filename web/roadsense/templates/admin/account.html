@@ -1,0 +1,45 @@
+{% extends "app.html" %}
+{% block title %}Account | RoadSense{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My account</h1><p>Your own details and password. Reset codes can be sent to the mobile number and email below.</p></div></div>
+
+<section class="panel">
+  <h2>Your details</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="details">
+    <div class="grid-2">
+      <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" type="text" value="{{ g.user.full_name }}" required></div>
+      <div class="field"><label for="phone">Mobile number <span class="hint">(optional, for reset codes by SMS)</span></label><input id="phone" name="phone" type="tel" value="{{ g.user.phone or '' }}" placeholder="09171234567"></div>
+    </div>
+    <p class="muted">Email: {{ g.user.email }}. Reset codes are also sent here once the Gmail sender is set up in Settings.</p>
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+</section>
+
+{% set ep = 'admin' %}{% set push_when = 'when a record waits for your check' %}{% set push_on = 'On. This device is told when a record needs your check.' %}
+{% include "_security.html" %}
+
+<section class="panel">
+  <h2>Change password</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="password">
+    <div class="field"><label for="current">Current password</label><input id="current" name="current" type="password" autocomplete="current-password" required></div>
+    <div class="grid-2">
+      <div class="field"><label for="new">New password</label><input id="new" name="new" type="password" autocomplete="new-password" required></div>
+      <div class="field"><label for="confirm">Confirm new password</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" required></div>
+    </div>
+    <button class="btn btn-primary" type="submit">Change Password</button>
+  </form>
+</section>
+
+{# Only where the sidebar does not already show it: on a phone or tablet the sidebar is a top bar without it, so this
+   is the one place to change it there (style.css) #}
+<section class="panel appearance-panel">
+  <div class="appearance-row">
+    <div><h2>Appearance</h2><p class="muted">Automatic follows this device's light or dark setting. Your choice is remembered in this browser.</p></div>
+    {% include "_appearance.html" %}
+  </div>
+</section>
+{% endblock %}

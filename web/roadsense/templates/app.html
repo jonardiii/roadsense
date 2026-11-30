@@ -1,0 +1,535 @@
+{% extends "base.html" %}
+{% from "_brand.html" import brand %}
+{% from "_icons.html" import icon %}
+{% macro item(endpoint, label, ic, also=()) %}
+        <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or request.endpoint in also %}aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>
+{%- endmacro %}
+{% set launching = session.pop('launch', None) %}
+{% block html_attrs %}{% if launching %} data-launch{% endif %}{% endblock %}
+{% block head_extra %}
+  {# the first picture of a page waits until its content is in (#rs-painted, at the end of the content), so a page that
+     comes back to where it was scrolled (after Delete, Undo, Verify...) is drawn there at once, never first at the top #}
+  <link rel="expect" href="#rs-painted" blocking="render">
+{% endblock %}
+{% block body %}
+<div class="shell" data-alerts="{{ url_for('alerts.poll') }}" data-alerts-last="{{ alerts_last() }}"{% set back_rows = session.pop('restored', None) %}{% if back_rows %} data-restored="{{ back_rows | join(' ') }}"{% endif %}>
+  <aside class="side">
+    {{ brand(url_for('admin.dashboard' if g.user.role == 'admin' else 'user.dashboard'), 'btn brand-pill') }}{# signed in, the logo is home: the dashboard #}
+    <nav aria-label="Main">
+      {% if g.user.role == 'admin' %}
+        {# grouped as an iPadOS sidebar is, under small section headers (on a phone the menu is a tab bar: no headers) #}
+        {{ item('admin.dashboard', 'Dashboard', 'dashboard') }}
+        <p class="nav-sec" aria-hidden="true">Records</p>
+        {{ item('admin.violations', 'Violations', 'violations', ('admin.violation_detail',)) }}
+        {{ item('admin.repeat', 'Repeat plates', 'repeat') }}
+        <p class="nav-sec" aria-hidden="true">Monitoring</p>
+        {{ item('admin.live', 'Live feed', 'camera') }}
+        {{ item('admin.reports', 'Reports', 'reports') }}
+        <p class="nav-sec" aria-hidden="true">Manage</p>
+        {{ item('admin.users', 'Drivers', 'person') }}
+        {{ item('admin.vehicles', 'Vehicles', 'car') }}
+        {{ item('admin.settings', 'Settings', 'settings') }}
+      {% else %}
+        {{ item('user.dashboard', 'Dashboard', 'dashboard') }}
+        {{ item('user.violations', 'My violations', 'violations', ('user.violation_detail',)) }}
+        {{ item('user.vehicles', 'My vehicles', 'car') }}
+      {% endif %}
+    </nav>
+    <div class="side-foot">
+      <div class="who-wrap">
+        {# you: a glass pill with your name, that opens your account (or profile); its person icon nods when pressed #}
+        <a class="btn who-pill" href="{{ url_for('admin.account' if g.user.role == 'admin' else 'user.profile') }}" title="{{ g.user.full_name }}: {{ 'my account' if g.user.role == 'admin' else 'my profile' }}"{% if request.endpoint in ('admin.account', 'user.profile') %} aria-current="page"{% endif %}>
+          <span class="who-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9.6"/><g class="who-in"><circle class="i-head" cx="12" cy="9.6" r="3.1"/><path class="i-body" d="M6.4 18.6a6.6 6.6 0 0 1 11.2 0"/></g></svg></span>
+          <span class="who-text"><span class="who">{{ g.user.full_name }}</span><span class="role">{{ 'Administrator' if g.user.role == 'admin' else 'Driver' }}</span></span>
+        </a>
+      </div>
+      {% include "_appearance.html" %}
+      <form method="post" action="{{ url_for('auth.logout') }}" id="logout-form" data-home="{{ url_for('auth.landing') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost btn-sm logout-btn" type="submit" aria-label="Sign Out" title="Sign Out"><svg class="lo-ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4.5H7.2A2.2 2.2 0 0 0 5 6.7v10.6a2.2 2.2 0 0 0 2.2 2.2H10"/><path d="M14.5 8l4 4-4 4M18.3 12H9.5"/></svg><span class="lo-text">Sign Out</span></button>
+      </form>
+    </div>
+  </aside>
+  <div class="nav-lens" aria-hidden="true"><span class="nav-pill"></span></div>
+  <main class="main" id="main">
+    {# the navigation bar, as in an iOS app: clear at the top; once the page scrolls, a soft blur rises under it (the
+       scroll edge), and when the large title has gone under it, the title settles in its middle, small #}
+    <div class="navbar" aria-hidden="true"><span class="nav-title"></span></div>
+    <script>
+      /* opened from a click on another page: grow this page out of the spot that was clicked (runs before the first paint) */
+      (function () {
+        var o = null;
+        try { o = JSON.parse(sessionStorage.getItem("roadsense-open") || "null"); sessionStorage.removeItem("roadsense-open"); } catch (x) {}
+        if (window.__rsLaunch || !o || Date.now() - o.t > 4000 || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+        var m = document.getElementById("main"), r = m.getBoundingClientRect(), d = document.documentElement;
+        d.style.setProperty("--app-ox", (o.x - r.left).toFixed(0) + "px");
+        d.style.setProperty("--app-oy", (o.y - r.top).toFixed(0) + "px");
+        d.classList.add("app-open");              // hidden and small for now
+        var go = function () {                     // start once the page has set itself up (icons, calendar, tones)
+          requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add("app-go"); }); });
+        };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+        var done = function () { d.classList.remove("app-open", "app-go"); };
+        m.addEventListener("animationend", function (e) { if (e.target === m && e.animationName === "app-zoom") done(); });
+        setTimeout(done, 2000);                    // never left hidden, whatever happens
+      })();
+      /* come back with Back (glass.js): this page returns scrolled to where it was, and the row that was opened
+         lights up for a moment, as the page that was open closes back into it */
+      (function () {
+        var o = null, d = document.documentElement;
+        try { o = JSON.parse(sessionStorage.getItem("roadsense-return") || "null"); sessionStorage.removeItem("roadsense-return"); } catch (x) {}
+        if (!o || Date.now() - o.t > 4000 || o.href !== location.pathname + location.search) return;
+        var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // Back where pages cannot morph: the page that was open is shown as a sheet over this one, which then
+        // shrinks into the record's pill (Apple's zoom back); otherwise this page simply settles in
+        var cover = null;
+        if (o.zoom && !calm) {
+          cover = document.createElement("div"); cover.className = "zoom-sheet";
+          var mr = document.getElementById("main").getBoundingClientRect();
+          cover.style.cssText = "left:" + mr.left + "px;top:0;width:" + mr.width + "px;height:" + innerHeight + "px";
+          document.body.appendChild(cover);
+        } else if (!calm) d.classList.add("app-return");
+        var land = function () {
+          if (o.scroll) window.scrollTo(0, o.scroll);
+          var row = null;
+          if (o.detail && o.x >= 0 && o.y >= 0) {      /* the very link that was pressed, if the record is linked twice */
+            var at = document.elementFromPoint(o.x, o.y), hit = at && at.closest && at.closest('a[href="' + o.detail + '"]');
+            if (hit && hit.closest(".main")) row = hit;
+          }
+          if (!row && o.detail) {
+            var all = document.querySelectorAll('.main a[href="' + o.detail + '"]');
+            for (var i = 0; i < all.length && !row; i++) { var q = all[i].getBoundingClientRect(); if (q.width && q.bottom > 0 && q.top < innerHeight) row = all[i]; }
+          }
+          if (!row && o.x >= 0 && o.y >= 0) {
+            var el = document.elementFromPoint(o.x, o.y); row = el && el.closest && el.closest("tr, a.rec, .btn, li, a");
+            if (row && row.closest(".side")) row = null;
+          }
+          var lit = function () {                      /* the pill catches the page with a little spring */
+            var pill = row && (row.matches("a, .btn") ? row : row.querySelector("a.rec"));
+            if (pill) { pill.classList.add("rs-arrive"); setTimeout(function () { pill.classList.remove("rs-arrive"); }, 900); }
+          };
+          if (cover) {
+            var from = cover.getBoundingClientRect(), to = row ? row.getBoundingClientRect() : { left: from.left + from.width / 2 - 40, top: from.top + from.height / 2 - 30, width: 80, height: 60 };
+            cover.remove();
+            var go = function () { if (window.rsSheet) window.rsSheet(from, to, 1, lit); else lit(); };
+            if (window.rsSheet) go(); else window.addEventListener("load", go, { once: true });
+            return;
+          }
+          lit();
+          requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add("app-return-go"); }); });
+          setTimeout(function () { d.classList.remove("app-return", "app-return-go"); }, 900);
+        };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", land); else land();
+      })();
+    </script>
+    {% block content %}{% endblock %}
+    <script>
+      // back to where this page was scrolled, before it is first drawn (glass.js keeps the place when a form is sent)
+      (function () {
+        var k = null;
+        try { k = JSON.parse(sessionStorage.getItem("roadsense-keep-scroll") || "null"); } catch (e) {}
+        if (k && Date.now() - k.t < 15000 && k.at === location.pathname + location.search && k.y)
+          window.scrollTo(0, Math.min(k.y, document.documentElement.scrollHeight - innerHeight));
+      })();
+    </script>
+    <script>
+      (function () {
+        var d = document.documentElement, bar = document.querySelector(".navbar"), t = bar && bar.querySelector(".nav-title");
+        if (!bar) return;
+        var h = document.querySelector(".main .page-head h1") || document.querySelector(".main h1");
+        if (t && h) t.textContent = h.textContent.replace(/\s+/g, " ").trim();
+        var queued = false, docked = false, k = 0;
+        var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (t && h && !calm) d.classList.add("title-morph");
+        /* The page's name moves into the bar, as on iOS, following the scroll itself (so it is as smooth as the finger
+           and goes back the same way): as the large title reaches the bar, it becomes the bar's title, which travels
+           up from the large title's place and shrinks into the middle of the bar; scrolling back, it travels down and
+           grows into the large title again. Only one of the two shows at a time, in the full colour of a title. */
+        function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+        function ease(x) { return x * x * (3 - 2 * x); }
+        function look() {
+          queued = false;
+          d.classList.toggle("scrolled", window.scrollY > 2);
+          if (!h) return;
+          var r = h.getBoundingClientRect(), br = bar.getBoundingClientRect(), edge = br.bottom;
+          // 0: where the title rests; 1: in the bar. It starts moving when the page scrolls past the point where the
+          // title meets the bar (at once, where the title already sits under the clear bar at the top)
+          var start = Math.max(0, r.top + window.scrollY - edge - 6), span = Math.max(36, r.height * 2.2);
+          var p = r.height ? clamp((window.scrollY - start) / span) : 0;
+          var now = p > 0.5;
+          if (now !== docked) { docked = now; d.classList.toggle("title-docked", now); }
+          if (!d.classList.contains("title-morph")) return;
+          // where the bar's title sits by itself, and how much bigger the large one is (measured once, and again
+          // when the window changes: reading styles on every frame made the scroll stutter)
+          if (!k) k = (parseFloat(getComputedStyle(h).fontSize) || 34) / (parseFloat(getComputedStyle(t).fontSize) || 17);
+          var bx = br.left + t.offsetLeft, by = br.top + t.offsetTop;
+          var e = ease(p), s = k + (1 - k) * e;
+          var dx = (r.left - bx) * (1 - e), dy = (r.top + (r.height - t.offsetHeight * k) / 2 - by) * (1 - e);
+          var shown = clamp(p / 0.08);                               // the hand-over: only at the very start
+          // straight onto the two titles, as a transform and an opacity: the graphics card moves them, nothing
+          // else on the page is touched
+          t.style.opacity = shown.toFixed(3);
+          t.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0) scale(" + s.toFixed(4) + ")";
+          h.style.opacity = (1 - shown).toFixed(3);
+        }
+        window.addEventListener("scroll", function () { if (!queued) { queued = true; requestAnimationFrame(look); } }, { passive: true });
+        window.addEventListener("resize", function () { k = 0; look(); });
+        look();
+      })();
+    </script>
+    <i id="rs-painted" hidden></i>
+  </main>
+  {# Read the page's content first, then the menu's scripts: the browser may pause after a long script and draw
+     what it has read so far, and it then has the whole page instead of the menu alone. #}
+  <script>
+    /* Log out like closing an app on iOS. The part of the app on screen becomes a window that shrinks into the Log
+       out button on the app's one spring (style.css --spring-zoom), its corners rounding, and fades into the button,
+       which stays put (like the app's icon) and gives a little squeeze as it catches it, then dissolves. Behind it is
+       the real home page, already there: the sign-out is sent in the background, the landing page is drawn in a frame
+       underneath, settling from a touch larger as the home screen does, and when it has settled the browser moves to
+       that same page, which looks exactly the same, so nothing reloads or flashes at the end. If anything fails on
+       the way, the form is simply sent. (With Reduce Motion, or without this script, the form simply sends.) */
+    (function () {
+      var f = document.getElementById("logout-form");
+      if (!f) return;
+      var home = f.getAttribute("data-home") || "/";
+      f.addEventListener("submit", function (e) {
+        if (f.dataset.leaving) { e.preventDefault(); return; }
+        if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        var shell = document.querySelector(".shell"), btn = f.querySelector("button");
+        if (!shell || !btn || !window.fetch) return;
+        e.preventDefault();
+        f.dataset.leaving = "1";
+        try { if (window.rsForget) window.rsForget(); } catch (err) {}
+        try { sessionStorage.removeItem("roadsense-vt"); } catch (err) {}
+        var d = document.documentElement, b = btn.getBoundingClientRect(), s = shell.getBoundingClientRect();
+        var W = innerWidth, H = innerHeight, px = function (v) { return Math.max(0, v).toFixed(1) + "px"; };
+        // where it closes to, in the app's own box; and the part of the app that is on screen (the "window")
+        d.style.setProperty("--out-x", (b.left + b.width / 2 - s.left).toFixed(1) + "px");
+        d.style.setProperty("--out-y", (b.top + b.height / 2 - s.top).toFixed(1) + "px");
+        d.style.setProperty("--cl-t", px(-s.top)); d.style.setProperty("--cl-l", px(-s.left));
+        d.style.setProperty("--cl-b", px(s.bottom - H)); d.style.setProperty("--cl-r", px(s.right - W));
+        var k = Math.max(0.03, b.width / W);
+        d.style.setProperty("--out-s", k.toFixed(4));
+        d.style.setProperty("--out-r", (b.height / 2 / k).toFixed(0) + "px");   // ends as round as the button
+        // the button itself, lifted out of the app so it stays put while the app closes into it
+        var icon = btn.cloneNode(true);
+        icon.className += " logout-icon"; icon.setAttribute("aria-hidden", "true"); icon.tabIndex = -1;
+        var cs = getComputedStyle(btn);
+        icon.style.cssText = "left:" + b.left + "px;top:" + b.top + "px;width:" + b.width + "px;height:" + b.height + "px;color:" + cs.color + ";font:" + cs.font;
+        document.body.appendChild(icon);
+        btn.style.visibility = "hidden";
+        d.classList.add("app-close");
+        setTimeout(function () { icon.classList.add("rs-arrive"); }, 260);       // catches the app as it arrives
+        setTimeout(function () { icon.classList.add("gone"); }, 600);            // ...and dissolves, its work done
+
+        var plain = function () { if (f.dataset.sent) return; f.dataset.sent = "1"; f.submit(); };
+        var closed = false, settled = false, frame = null, moved = false;
+        var go = function () {                                                  // to the page that is already showing
+          if (moved || !closed || !settled) return;
+          moved = true;
+          try { sessionStorage.setItem("roadsense-home", JSON.stringify({ t: Date.now() })); } catch (err) {}
+          location.replace(home);
+        };
+        setTimeout(function () {                                                  // the window has gone: the page
+          closed = true;                                                          // keeps the home page's scrollbar
+          d.classList.add("app-gone");
+          go();
+        }, 720);
+        // sign out now, in the background, then put the home page under the closing app
+        var body = new FormData(f);
+        fetch(f.action, { method: "POST", body: body, credentials: "same-origin", redirect: "manual" })
+          .then(function (r) {
+            if (!(r.type === "opaqueredirect" || r.ok)) throw new Error("sign-out refused");
+            frame = document.createElement("iframe");
+            frame.className = "home-under"; frame.setAttribute("aria-hidden", "true"); frame.tabIndex = -1;
+            frame.src = home;
+            frame.addEventListener("load", function () {
+              var ok = false;
+              try { ok = frame.contentWindow.location.pathname === home; } catch (err) {}
+              if (!ok) { plain(); return; }                                       // not the home page: just send
+              frame.classList.add("in");
+              frame.addEventListener("animationend", function (ev) { if (ev.animationName === "home-settle") { settled = true; go(); } });
+            }, { once: true });
+            document.body.appendChild(frame);
+          })
+          .catch(plain);
+        setTimeout(function () { if (!moved) { settled = true; closed = true; go(); } }, 4000);   // never stuck
+      });
+      // coming back to this page from the browser's history: open, not closed
+      window.addEventListener("pageshow", function (e) {
+        if (!e.persisted) return;
+        var d = document.documentElement;
+        d.classList.remove("app-close", "app-gone");
+        Array.prototype.forEach.call(document.querySelectorAll(".logout-icon, .home-under"), function (x) { x.remove(); });
+        delete f.dataset.leaving; delete f.dataset.sent; var btn = f.querySelector("button"); if (btn) btn.style.visibility = "";
+      });
+    })();
+  </script>
+  <script>
+    /* The glass lens over the current menu item.
+       - It moves with spring physics: it has speed and weight, stretches as it speeds up,
+         overshoots a little and settles.
+       - When you open another page it carries on from where (and how fast) it was.
+       - With a mouse you can press and drag it along the menu; let go and it drops onto
+         the nearest item and opens that page.
+       - In Chrome and Edge it also bends what is under it, like thick glass.
+       The lens is not inside the sidebar. It sits in ".nav-lens", an overlay with the same
+       place and size as the sidebar, so that it can see (and bend) the whole sidebar. */
+    (function () {
+      var nav = document.querySelector('.side nav');
+      var pill = document.querySelector('.nav-lens .nav-pill');
+      if (!nav || !pill) return;
+      var layer = pill.parentNode;
+      var links = Array.prototype.slice.call(nav.querySelectorAll('a'));
+      /* the current page's item. The lens belongs to the menu only: on a page that is not in the menu (your account)
+         it stays on the menu item you came from, where it was, instead of disappearing */
+      var TAB_KEY = 'roadsense-last-tab', cur = nav.querySelector('a[aria-current="page"]');
+      try {
+        if (cur) sessionStorage.setItem(TAB_KEY, cur.getAttribute('href'));
+        else { var lastTab = sessionStorage.getItem(TAB_KEY); cur = links.filter(function (a) { return a.getAttribute('href') === lastTab; })[0] || links[0] || null; }
+      } catch (e) { cur = cur || links[0] || null; }
+      // on a page that is not in the menu (your account), the lens stays on the tab you came from, and that tab keeps
+      // its bold with it: what the glass sits on always reads as chosen
+      if (cur && !cur.hasAttribute('aria-current')) cur.classList.add('lens-held');
+      var KEY = 'roadsense-nav-pill';
+      var calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+      /* Where an item sits inside the overlay: centre point and size, to a fraction of a pixel. */
+      /* Measured on screen, then divided by how much the whole app is scaled at this moment (while it opens after
+         logging in it starts at 20%), so the lens always gets the item's real place and size. */
+      function scale() { var w = layer.offsetWidth; return w ? layer.getBoundingClientRect().width / w || 1 : 1; }
+      function box(a) {
+        var r = a.getBoundingClientRect(), n = layer.getBoundingClientRect(), k = scale();
+        return { x: (r.left - n.left + r.width / 2) / k, y: (r.top - n.top + r.height / 2) / k, w: r.width / k, h: r.height / k };
+      }
+      function sideways() { return getComputedStyle(nav).flexDirection === 'row'; }
+      function nearest(x, y) {
+        var best = null, bd = 1e9;
+        links.forEach(function (a) { var b = box(a), d = Math.abs(b.x - x) + Math.abs(b.y - y); if (d < bd) { bd = d; best = a; } });
+        return best;
+      }
+
+      /* ---- refraction: an SVG displacement map shaped like the rim of a glass capsule ---- */
+      var chromium = !!(window.chrome || (navigator.userAgentData && navigator.userAgentData.brands &&
+                        navigator.userAgentData.brands.some(function (b) { return /Chromium/i.test(b.brand); })));
+      var lensKey = '';
+      function lens(w, h) {
+        if (!chromium) return;
+        w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h));
+        if (lensKey === w + 'x' + h) return;
+        lensKey = w + 'x' + h;
+        try {
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var g = c.getContext('2d'), img = g.createImageData(w, h), d = img.data;
+          var r = Math.min(w, h) / 2, rim = Math.min(r, sideways() ? 5 : 9), i = 0;   /* (a tab's label sits near its lower edge: a thinner rim there) */
+          for (var y = 0; y < h; y++) {
+            for (var x = 0; x < w; x++, i += 4) {
+              var px = x + .5, py = y + .5;
+              var cx = Math.min(Math.max(px, r), w - r), cy = Math.min(Math.max(py, r), h - r);
+              var vx = px - cx, vy = py - cy, dist = Math.sqrt(vx * vx + vy * vy);
+              var inside = r - dist;                       /* pixels in from the edge */
+              var t = inside >= rim ? 0 : inside <= 0 ? 1 : 1 - inside / rim;
+              var m = t * t * (dist ? 1 / dist : 0);        /* strongest at the rim, none in the middle */
+              d[i] = 128 - vx * m * 127; d[i + 1] = 128 - vy * m * 127; d[i + 2] = 128; d[i + 3] = 255;
+            }
+          }
+          g.putImageData(img, 0, 0);
+          var NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('rs-lens-svg');
+          if (!svg) {
+            svg = document.createElementNS(NS, 'svg');
+            svg.id = 'rs-lens-svg'; svg.setAttribute('aria-hidden', 'true');
+            svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
+            svg.innerHTML =
+              '<filter id="rs-lens" x="0" y="0" width="100%" height="100%" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">' +
+              '<feImage id="rs-lens-map" x="0" y="0" preserveAspectRatio="none" result="map"/>' +
+              '<feDisplacementMap in="SourceGraphic" in2="map" scale="20" xChannelSelector="R" yChannelSelector="G"/>' +
+              '</filter>';
+            document.body.appendChild(svg);
+          }
+          var map = document.getElementById('rs-lens-map');
+          map.setAttribute('width', w); map.setAttribute('height', h);
+          map.setAttribute('href', c.toDataURL());
+          var f = 'url(#rs-lens) brightness(1.1) saturate(140%)';
+          pill.style.webkitBackdropFilter = f; pill.style.backdropFilter = f;
+        } catch (e) { chromium = false; }
+      }
+
+      /* ---- springs ---- */
+      function Spring(v) { this.v = v; this.to = v; this.s = 0; }
+      Spring.prototype.step = function (k, c, dt) { this.s += (-k * (this.v - this.to) - c * this.s) * dt; this.v += this.s * dt; };
+      Spring.prototype.still = function (eps) { return Math.abs(this.v - this.to) < eps && Math.abs(this.s) < eps * 20; };
+      var X = new Spring(0), Y = new Spring(0), SX = new Spring(1), SY = new Spring(1), LIFT = new Spring(0);
+      /* the jelly: held, it leans toward the pointer across the menu and stretches that way, and wobbles back when let go */
+      var JX = new Spring(0), JS = new Spring(0);
+      var size = { w: 0, h: 0 };          /* the size of the item the lens is heading for */
+      var seat = { x: 0, y: 0 };          /* where that item was when we last looked */
+      var goal = cur, dragging = false, pressed = null, start = null, swallowClick = false, raf = 0, last = 0;
+
+      function paint() {
+        var speed = Math.sqrt(X.s * X.s + Y.s * Y.s), st = Math.min(speed / 1700, .4), fx = 1, fy = 1;
+        if (Math.abs(X.s) > Math.abs(Y.s)) { fx = 1 + st; fy = 1 - st * .3; } else { fy = 1 + st; fx = 1 - st * .16; }
+        var up = 1 + .07 * LIFT.v, side = sideways(), jx = side ? 0 : JX.v, jy = side ? JX.v : 0;
+        var jsx = side ? 1 - JS.v * .4 : 1 + JS.v, jsy = side ? 1 + JS.v : 1 - JS.v * .4;
+        pill.style.width = size.w + 'px'; pill.style.height = size.h + 'px';
+        pill.style.transform = 'translate(' + (X.v - size.w / 2 + jx) + 'px,' + (Y.v - size.h / 2 + jy) + 'px) scale(' +
+          Math.max(.3, SX.v * fx * up * jsx) + ',' + Math.max(.3, SY.v * fy * up * jsy) + ')';
+      }
+      function aim(a) {                    /* head for an item; keep the lens the size it looks right now */
+        var b = box(a), lw = size.w * SX.v, lh = size.h * SY.v;
+        goal = a;
+        size.w = b.w; size.h = b.h;
+        if (lw > 0 && lh > 0) { SX.v = lw / b.w; SY.v = lh / b.h; }
+        SX.to = 1; SY.to = 1; X.to = b.x; Y.to = b.y; seat = b;
+        lens(b.w, b.h);
+      }
+      function tick(now) {
+        var dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
+        var k = dragging ? 520 : 230, c = dragging ? 34 : 21;       /* tighter while it follows the pointer */
+        for (var n = Math.max(1, Math.round(dt / .004)), h = dt / n; n--;) {
+          X.step(k, c, h); Y.step(k, c, h); SX.step(260, 24, h); SY.step(260, 24, h); LIFT.step(420, 26, h);
+          var jk = start ? 520 : 300, jc = start ? 30 : 13;         /* gentle while held, bouncy when let go */
+          JX.step(jk, jc, h); JS.step(jk, jc, h);
+        }
+        paint();
+        if (!dragging && !start && X.still(.05) && Y.still(.05) && SX.still(.002) && SY.still(.002) && LIFT.still(.002) && JX.still(.05) && JS.still(.0015)) {
+          X.v = X.to; Y.v = Y.to; SX.v = SY.v = 1; X.s = Y.s = SX.s = SY.s = 0; LIFT.v = LIFT.to; JX.v = JS.v = 0; JX.s = JS.s = 0; paint(); raf = 0; return;
+        }
+        raf = requestAnimationFrame(tick);
+      }
+      function run() { if (calm) { X.v = X.to; Y.v = Y.to; SX.v = SY.v = 1; LIFT.v = 0; paint(); return; } if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+      function remember() {                /* hand the lens over to the next page: place, size and speed */
+        try {
+          sessionStorage.setItem(KEY, JSON.stringify({ x: X.v, y: Y.v, w: size.w * SX.v, h: size.h * SY.v,
+            vx: X.s, vy: Y.s, s: nav.scrollLeft, t: Date.now() }));
+        } catch (e) {}
+      }
+      /* any page change (a record, a link, Back) hands the lens over too, so on the next page it glides on from
+         where it was instead of jumping */
+      window.rsRememberLens = remember;
+
+      /* ---- start: carry on from the last page, or simply sit on the current item ---- */
+      fit();
+      var from = null;
+      try { from = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) {}
+      nav.classList.add('has-pill');
+      if (!cur) { pill.hidden = true; return; }
+      var b0 = box(cur); seat = b0;
+      size.w = b0.w; size.h = b0.h; X.v = X.to = b0.x; Y.v = Y.to = b0.y; lens(b0.w, b0.h);
+      var fresh = !!from && Date.now() - from.t < 5000 && !calm;
+      if (nav.scrollWidth > nav.clientWidth + 1) {               /* on a phone the menu scrolls sideways */
+        var centre = Math.max(0, b0.x - nav.clientWidth / 2);
+        if (fresh && nav.scrollTo) { nav.scrollLeft = from.s || 0; nav.scrollTo({ left: centre, behavior: 'smooth' }); }
+        else { nav.scrollLeft = centre; }
+      }
+      if (fresh) {
+        X.v = from.x; Y.v = from.y; X.s = from.vx || 0; Y.s = from.vy || 0;
+        SX.v = from.w / size.w; SY.v = from.h / size.h;
+      }
+      paint(); run();
+
+      /* ---- press, drag, let go ---- */
+      nav.addEventListener('dragstart', function (e) { e.preventDefault(); });
+      nav.addEventListener('pointerdown', function (e) {
+        var a = e.target.closest ? e.target.closest('a') : null;
+        if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || calm) return;
+        pressed = a; start = { x: e.clientX, y: e.clientY, id: e.pointerId, mouse: e.pointerType !== 'touch' };
+        LIFT.to = 1; aim(a); run();                                /* the lens starts toward the pressed item at once */
+      });
+      nav.addEventListener('pointermove', function (e) {
+        if (!start || e.pointerId !== start.id || !start.mouse) return;
+        var across = sideways() ? e.clientY - start.y : e.clientX - start.x;   /* the jelly, across the menu */
+        JX.to = Math.max(-5, Math.min(5, across * .16)); JS.to = Math.min(Math.abs(across) / 400, .006); run();   /* (small: it stays inside the menu's edge) */
+        if (!dragging) {
+          if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) < 6) return;
+          dragging = true; nav.classList.add('dragging');
+          try { nav.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+        var n = layer.getBoundingClientRect(), first = box(links[0]), lastB = box(links[links.length - 1]);
+        var k = scale(), px = (e.clientX - n.left) / k, py = (e.clientY - n.top) / k;
+        var near = nearest(sideways() ? px : first.x, sideways() ? first.y : py), nb = box(near);
+        goal = near;
+        if (nb.w !== size.w || nb.h !== size.h) { var lw = size.w * SX.v, lh = size.h * SY.v; size.w = nb.w; size.h = nb.h; SX.v = lw / nb.w; SY.v = lh / nb.h; lens(nb.w, nb.h); }
+        if (sideways()) { X.to = Math.min(Math.max(px, first.x), lastB.x); Y.to = first.y; }
+        else { Y.to = Math.min(Math.max(py, first.y), lastB.y); X.to = first.x; }
+        run();
+      });
+      function release(e) {
+        if (!start || (e && e.pointerId !== start.id)) return;
+        var wasDrag = dragging; dragging = false; start = null; LIFT.to = 0; JX.to = 0; JS.to = 0;
+        nav.classList.remove('dragging');
+        if (wasDrag) {
+          swallowClick = true; setTimeout(function () { swallowClick = false; }, 0);
+          var a = nearest(X.v, Y.v); aim(a); run();
+          if (e && e.type === 'pointerup' && a !== cur) { remember(); try { var ar = a.getBoundingClientRect(); if (!(window.rsZoomTo && window.rsZoomTo(a))) sessionStorage.setItem('roadsense-open', JSON.stringify({ x: ar.left + ar.width / 2, y: ar.top + ar.height / 2, t: Date.now() })); } catch (err) {} window.location.href = a.href; }
+        } else if (e && e.type !== 'pointerup') { aim(cur); run(); }
+        pressed = null;
+      }
+      nav.addEventListener('pointerup', release);
+      nav.addEventListener('pointercancel', release);
+      nav.addEventListener('click', function (e) {
+        if (swallowClick) { e.preventDefault(); e.stopPropagation(); return; }
+        var a = e.target.closest ? e.target.closest('a') : null;
+        if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (a === cur) { aim(cur); run(); if (a.href === location.href.split('#')[0]) e.preventDefault(); return; }
+        remember();
+      }, true);
+      /* your name opens your account: the lens carries on from here and glides down to it on that page */
+      var who = document.querySelector('.side-foot .who-pill');
+      if (who && who !== cur) who.addEventListener('click', function (e) {
+        if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) remember();
+      });
+      window.addEventListener('pointerup', function (e) {          /* let go outside the menu without dragging */
+        if (start && e.pointerId === start.id && !nav.contains(e.target)) release({ pointerId: e.pointerId, type: 'pointercancel' });
+      });
+      window.addEventListener('pageshow', function (e) { if (e.persisted) { dragging = false; start = null; LIFT.to = 0; aim(cur); run(); } });
+      /* The menu items moved under the lens (the phone menu was scrolled, or the window changed):
+         move the lens with them, rigidly, without disturbing its speed. */
+      function follow() {
+        if (dragging || !goal) return;
+        var b = box(goal), dx = b.x - seat.x, dy = b.y - seat.y;
+        seat = b; X.v += dx; Y.v += dy; X.to = b.x; Y.to = b.y; paint();
+      }
+      nav.addEventListener('scroll', follow, { passive: true });
+      /* on a phone the menu is a floating tab bar as wide as its tabs; the lens's overlay takes the same size */
+      function fit() {
+        if (sideways()) { layer.style.width = nav.offsetWidth + 'px'; layer.style.height = nav.offsetHeight + 'px'; }
+        else { layer.style.width = ''; layer.style.height = ''; }
+      }
+      window.addEventListener('resize', function () { fit(); var b = box(goal || cur); seat = b; size.w = b.w; size.h = b.h; X.v = X.to = b.x; Y.v = Y.to = b.y; SX.v = SY.v = 1; lens(b.w, b.h); paint(); });
+    })();
+  </script>
+  {% if launching %}
+  <script>
+    /* Just logged in: the whole app opens like an app launching on iOS, growing out of the button that was pressed
+       on the login page (or the middle of the screen). The <html> tag already hides it, from the first frame. */
+    (function () {
+      var d = document.documentElement, sh = document.querySelector(".shell");
+      var done = function () { d.removeAttribute("data-launch"); d.classList.remove("app-go"); };
+      if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { done(); return; }
+      var o = null;
+      try { o = JSON.parse(sessionStorage.getItem("roadsense-login") || "null"); sessionStorage.removeItem("roadsense-login"); } catch (x) {}
+      if (!o || Date.now() - o.t > 600000) o = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      // where the app sits on the page, from the layout (it is already scaled down, which a measured box would include)
+      var left = 0, top = 0;
+      for (var el = sh; el; el = el.offsetParent) { left += el.offsetLeft; top += el.offsetTop; }
+      d.style.setProperty("--app-ox", (o.x + window.scrollX - left).toFixed(0) + "px");
+      d.style.setProperty("--app-oy", (o.y + window.scrollY - top).toFixed(0) + "px");
+      // it starts as the button: its size and its round ends; only the part of the app on screen is the window
+      var W = innerWidth, H = innerHeight, k = Math.max(0.03, Math.min(1, (o.w || 90) / W));
+      d.style.setProperty("--in-s", k.toFixed(4));
+      d.style.setProperty("--in-r", ((o.h || 40) / 2 / k).toFixed(0) + "px");
+      d.style.setProperty("--cl-t", "0px"); d.style.setProperty("--cl-l", "0px");
+      d.style.setProperty("--cl-r", Math.max(0, sh.offsetWidth - W) + "px");
+      d.style.setProperty("--cl-b", Math.max(0, sh.offsetHeight - H) + "px");
+      window.__rsLaunch = true;                    // the page-open animation below stays out of the way
+      var go = function () { requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add("app-go"); }); }); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+      sh.addEventListener("animationend", function (e) { if (e.target === sh && e.animationName === "app-launch") done(); });
+      setTimeout(done, 2000);
+    })();
+  </script>
+  {% endif %}
+</div>
+{% include "_undo.html" %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{# Appearance: Automatic (follow this device), Light or Dark. theme.js runs it (a glass lens over the choices, like the
+   sidebar's: press, drag, let go). The lens is drawn on the current choice from the very first frame (style.css reads
+   data-theme-pref, set by the script at the top of base.html), so it never blinks when another page opens. #}
+<div class="appearance" role="radiogroup" aria-label="Appearance">
+  <button type="button" role="radio" data-theme-set="auto" aria-label="Automatic: follow this device" title="Automatic (follow this device)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><g class="i-auto"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor" stroke="none"/></g></svg>
+  </button>
+  <button type="button" role="radio" data-theme-set="light" aria-label="Light" title="Light">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle class="i-core" cx="12" cy="12" r="4"/><g class="i-rays"><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M5.5 18.5L7 17M17 7l1.5-1.5"/></g></svg>
+  </button>
+  <button type="button" role="radio" data-theme-set="dark" aria-label="Dark" title="Dark">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path class="i-moon" d="M19.5 14.6A7.9 7.9 0 0 1 9.4 4.5a7.9 7.9 0 1 0 10.1 10.1z"/><path class="i-star" d="M18 4.2l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z" fill="currentColor" stroke="none"/></svg>
+  </button>
+  <span class="ap-lens" aria-hidden="true"></span>
+</div>

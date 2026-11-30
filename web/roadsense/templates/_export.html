@@ -1,0 +1,5 @@
+{# Apple's "square and arrow down" for Export: pressing the button drops the arrow into the tray, which gives a little
+   under it, and the arrow springs back up (see .dl in style.css; glass.js plays it). #}
+{% macro export_icon() -%}
+<svg class="dl" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="dl-arrow"><path d="M12 3.5v11"/><path d="m7.8 10.6 4.2 4.2 4.2-4.2"/></g><path class="dl-tray" d="M4.5 14.5v3.2a2.3 2.3 0 0 0 2.3 2.3h10.4a2.3 2.3 0 0 0 2.3-2.3v-3.2"/></svg>
+{%- endmacro %}

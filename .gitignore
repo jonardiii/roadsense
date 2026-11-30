@@ -1,0 +1,42 @@
+# RoadSense: what never goes to GitHub
+
+# --- secrets (the camera's password, the detector's API key, the website's key and its records) ---
+detector/detector_config*.json
+web/instance/
+instance/
+*.db
+*.db-journal
+*.sqlite3
+secret_key
+.env
+*.pem
+
+# --- Python environments and caches (install_all.bat makes them again) ---
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# --- what the system makes while it runs, or downloads again by itself ---
+detector/logs/
+detector/outbox/
+# the live feed's last minutes: video of the gate, remade every 2 seconds
+detector/live/
+detector/runs/
+detector/runs.txt
+detector/plate_test_out/
+detector/easyocr/
+detector/datasets/
+detector/data/
+detector/frames/
+logs/
+
+# --- Windows, editors, and old packages ---
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.zip
+*.log

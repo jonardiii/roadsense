@@ -1,0 +1,35 @@
+{% extends "public.html" %}
+{% from "_brand.html" import mark %}
+{% block title %}Finish signing up | RoadSense{% endblock %}
+{% block content %}
+<main class="auth-wrap">
+  <div class="auth-card wide">
+    <div class="auth-icon" aria-hidden="true">{{ mark() }}</div>
+    <h1>One more step</h1>
+    <p class="muted">Google confirmed <strong>{{ email }}</strong>. Add the mobile number that should receive violation alerts.</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="grid-2">
+        <div class="field"><label for="full_name">Full name</label>
+          <input id="full_name" name="full_name" type="text" value="{{ form.get('full_name', '') }}" autocomplete="name" required></div>
+        <div class="field"><label for="phone">Mobile number</label>
+          <input id="phone" name="phone" type="tel" placeholder="09171234567" value="{{ form.get('phone', '') }}" autocomplete="tel" required autofocus></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="gate_pass_no">Gate pass number <span class="hint">(optional)</span></label>
+          <input id="gate_pass_no" name="gate_pass_no" type="text" value="{{ form.get('gate_pass_no', '') }}"></div>
+        <div class="field"><label for="plate">Plate number <span class="hint">(you can add it later)</span></label>
+          <input id="plate" name="plate" type="text" autocomplete="off" placeholder="ABC 1234" value="{{ form.get('plate', '') }}"></div>
+      </div>
+      <div class="field"><label for="vehicle_type">Vehicle type</label>
+        <select id="vehicle_type" name="vehicle_type">
+          {% for v, t in (('car', 'Car'), ('motorcycle', 'Motorcycle'), ('other', 'Other')) %}
+            <option value="{{ v }}" {{ 'selected' if form.get('vehicle_type') == v }}>{{ t }}</option>
+          {% endfor %}
+        </select></div>
+      <button class="btn btn-primary" type="submit">Create Account</button>
+    </form>
+    <p class="auth-foot"><a class="btn btn-sm auth-link" data-close href="{{ url_for('auth.login') }}">Cancel</a></p>
+  </div>
+</main>
+{% endblock %}

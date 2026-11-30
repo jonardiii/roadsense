@@ -1,0 +1,11 @@
+{# The back button, as at the top left of an iOS screen: a glass pill with a chevron and the name of the page you
+   came from ("‹ Violations"). glass.js points it at the exact page you came from (with its filters and scroll), and
+   pressing it closes this page back into the spot you opened it from. Without the script it goes to fallback. #}
+{% macro back(fallback, label) -%}
+<nav class="back-bar" aria-label="Back">
+  <a class="btn btn-sm btn-back" href="{{ fallback }}" data-back data-back-label="{{ label }}">
+    <svg class="bk" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.8 5.2 8 12l6.8 6.8"/></svg>
+    <span class="bk-label">{{ label }}</span>
+  </a>
+</nav>
+{%- endmacro %}

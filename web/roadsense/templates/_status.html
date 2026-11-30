@@ -1,0 +1,12 @@
+{# One word on the page; the detail is in the tooltip (hover, or long-press on a phone).
+   Online needs the camera, the microphone and the text messages all active at the same time. #}
+{% set cam = 'Camera online' if status.camera else ('Camera offline (reconnecting)' if status.running else ('Camera not in use, last seen ' ~ (status.beat | dt) if status.beat else 'Camera has not connected yet')) %}
+{% set mic = 'Microphone online' if status.mic else ('Microphone off (horn detection is turned off)' if status.mic_state == 'off' else ('Microphone offline' if status.mic_known else ('Microphone not reported (update the detector)' if status.running else 'Microphone offline'))) %}
+{% set txt = 'SMS sending' if status.sms else ('SMS in test mode' if status.sms_mode == 'log' else ('SMS has no API key' if status.sms_mode == 'live' else 'SMS off')) %}
+{% set mail = 'Email sending' if status.email else ('Email in test mode' if status.email_mode == 'log' else ('Email needs Gmail set up' if status.email_mode == 'live' else 'Email off')) %}
+{% set missing = [] %}
+{% if not status.camera %}{% set _ = missing.append('camera') %}{% endif %}
+{% if not status.mic %}{% set _ = missing.append('microphone') %}{% endif %}
+{% if not status.sms %}{% set _ = missing.append('SMS') %}{% endif %}
+{% set why = '' if status.online else ' Offline because the ' ~ missing | join(', ') ~ (' is' if missing | length == 1 else ' are') ~ ' not active.' %}
+<div class="status {{ 'on' if status.online else 'off' }}" role="status" title="{{ cam }}. {{ mic }}. {{ txt }}. {{ mail }}.{{ why }}" aria-label="{{ 'Online' if status.online else 'Offline' }}. {{ cam }}. {{ mic }}. {{ txt }}. {{ mail }}.{{ why }}"><span class="dot {{ 'on' if status.online else 'off' }}"></span>{{ 'Online' if status.online else 'Offline' }}</div>

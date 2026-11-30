@@ -1,0 +1,153 @@
+{# Click a photo, or press "Enlarge" on a video, to open it full screen with zoom. Include once per page. #}
+<style>
+  .zoomable{cursor:zoom-in}
+  #zv{position:fixed;inset:0;z-index:1000;display:none}
+  #zv.on{display:block}
+  #zv .stage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center}
+  #zv .stage.drag{cursor:grabbing}
+  #zv .item{max-width:96vw;max-height:88vh;object-fit:contain;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-drag:none}
+  #zv .zbar{position:absolute;top:14px;right:14px;display:flex;gap:10px;z-index:2}
+  #zv .hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#c9ced3;font-size:13px;pointer-events:none}
+  #zv .gbar{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);width:min(720px,92vw);z-index:2}
+</style>
+<div id="zv" role="dialog" aria-label="Zoom view">
+  <div class="zbar">
+    <div class="zgroup" role="group" aria-label="Zoom">
+      <button type="button" data-z="out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button type="button" data-z="reset" title="Fit to screen" class="zfit">Fit</button>
+      <button type="button" data-z="in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12M12 6v12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <button type="button" data-z="close" class="zclose" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="stage"></div>
+  <div class="hint">Scroll or use + / &minus; to zoom &middot; drag to move &middot; double-click to zoom in &middot; Esc to close</div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById("zv"), stage = box.querySelector(".stage");
+  var item = null, s = 1, x = 0, y = 0, drag = null, moved = false;
+  // Opening and closing, as Photos does it: the picture grows out of where it sits on the page, and on close
+  // shrinks back into the same spot (the page's copy is hidden meanwhile, so it reads as one picture moving)
+  var from = null, ratio = 16 / 9, closing = false, sourceVideo = null;
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var EASE = getComputedStyle(document.documentElement).getPropertyValue("--spring-zoom").trim() || "cubic-bezier(.2, .85, .25, 1)";
+  var MS = 520;
+  function apply() { if (item) item.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")"; }
+  function zoom(f, cx, cy) {
+    var n = Math.min(12, Math.max(1, s * f));
+    if (cx !== undefined) {                      // keep the point under the cursor in place
+      var r = stage.getBoundingClientRect(), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2;
+      x = px - (px - x) * (n / s); y = py - (py - y) * (n / s);
+    }
+    s = n; if (s === 1) { x = 0; y = 0; } apply();
+  }
+  // the picture's size in the window: as large as fits (96% wide, 88% high), its own shape
+  function fit() {
+    if (!item) return;
+    var w = Math.min(innerWidth * 0.96, innerHeight * 0.88 * ratio);
+    item.style.width = w + "px"; item.style.height = w / ratio + "px";
+  }
+  function rest() {                              // where the picture sits in the window, before any zoom
+    var w = parseFloat(item.style.width), h = parseFloat(item.style.height);
+    return { left: (innerWidth - w) / 2, top: (innerHeight - h) / 2, width: w, height: h };
+  }
+  function onto(a, b) {                          // the transform that lays b (the picture at rest) over a
+    return "translate(" + (a.left + a.width / 2 - b.left - b.width / 2) + "px," + (a.top + a.height / 2 - b.top - b.height / 2) +
+           "px) scale(" + a.width / b.width + "," + a.height / b.height + ")";
+  }
+  function visible(r) { return r && r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }
+  function corner(el) { return parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0; }
+  function frameOf(v) {                          // the paused frame, so the enlarged video starts on it at once
+    try {
+      var c = document.createElement("canvas"), k = Math.min(1, 1280 / (v.videoWidth || 1));
+      c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.85);
+    } catch (e) { return ""; }
+  }
+  function open(src, isVideo, time, source) {
+    if (closing) finish();
+    stage.innerHTML = "";
+    item = document.createElement(isVideo ? "video" : "img");
+    item.className = "item"; item.draggable = false;
+    var r = source ? source.getBoundingClientRect() : null;
+    ratio = r && r.width && r.height ? r.width / r.height : ratio;
+    if (isVideo) {
+      if (sourceVideo && sourceVideo.videoWidth) { ratio = sourceVideo.videoWidth / sourceVideo.videoHeight; item.poster = frameOf(sourceVideo); }
+      item.src = src; item.autoplay = true; item.loop = true; item.muted = false; item.playsInline = true;
+      item.addEventListener("loadedmetadata", function () { if (time) item.currentTime = time; });
+      // glass controls that stay put while the picture is zoomed (the browser's own controls if the script is missing)
+      if (window.RoadsensePlayer) { box.appendChild(window.RoadsensePlayer.bar(item, null)); } else { item.controls = true; }
+    } else {
+      item.src = src;
+      if (source && source.naturalWidth) ratio = source.naturalWidth / source.naturalHeight;
+    }
+    stage.appendChild(item); s = 1; x = 0; y = 0; fit(); apply();
+    box.classList.add("on"); document.body.style.overflow = "hidden";
+    from = visible(r) ? source : null;
+    void box.offsetWidth;                        // (so the backdrop and the controls fade in, not just appear)
+    box.classList.add("shown");
+    if (from && !calm && item.animate) {
+      var at = rest(), k = r.width / at.width;
+      from.style.visibility = "hidden";
+      item.animate([{ transform: onto(r, at), borderRadius: corner(from) / k + "px" },
+                    { transform: item.style.transform, borderRadius: "0px" }], { duration: MS, easing: EASE });
+    } else if (item.animate) {
+      item.animate([{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: item.style.transform }], { duration: 320, easing: EASE });
+    }
+  }
+  function finish() {
+    closing = false;
+    box.classList.remove("on", "shown", "closing"); stage.innerHTML = ""; item = null; document.body.style.overflow = "";
+    var b = box.querySelector(".gbar"); if (b) b.remove();
+    if (from) from.style.visibility = "";
+    from = null; sourceVideo = null;
+  }
+  function close() {
+    if (!item || closing) return;
+    closing = true;
+    if (sourceVideo && item.tagName === "VIDEO" && isFinite(item.currentTime)) {
+      try { sourceVideo.currentTime = item.currentTime; } catch (e) {}   // the page's video lands on the same moment
+    }
+    if (item.tagName === "VIDEO") item.pause();
+    box.classList.add("closing"); box.classList.remove("shown");
+    var now = getComputedStyle(item).transform, r = from ? from.getBoundingClientRect() : null;
+    item.getAnimations && item.getAnimations().forEach(function (a) { a.cancel(); });
+    if (!item.animate || calm || !visible(r)) {
+      if (item.animate && !calm) {
+        item.animate([{ opacity: 1, transform: now }, { opacity: 0, transform: now + " scale(.94)" }], { duration: 220, easing: "ease-out" }).onfinish = finish;
+      } else finish();
+      return;
+    }
+    var at = rest(), k = r.width / at.width;
+    var a = item.animate([{ transform: now, borderRadius: "0px" }, { transform: onto(r, at), borderRadius: corner(from) / k + "px" }],
+                         { duration: MS * 0.85, easing: EASE, fill: "forwards" });
+    a.onfinish = finish;
+    setTimeout(function () { if (closing) finish(); }, MS + 400);        // (in case the animation never reports back)
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-zoom]");
+    if (t) { sourceVideo = null; open(t.getAttribute("data-zoom"), false, 0, t.tagName === "IMG" ? t : null); return; }
+    var b = e.target.closest("[data-zoomvideo]");
+    if (b) {
+      var v = document.getElementById(b.getAttribute("data-zoomvideo"));
+      if (v) { v.pause(); sourceVideo = v; open(v.currentSrc || v.src, true, v.currentTime, v.closest(".gplayer") || v); }
+    }
+  });
+  window.addEventListener("resize", function () { if (item && !closing) fit(); });
+  box.querySelector(".zbar").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-z]"), a = btn && btn.getAttribute("data-z");   // the click may land on the icon
+    if (a === "in") zoom(1.5); else if (a === "out") zoom(1 / 1.5); else if (a === "reset") { s = 1; x = 0; y = 0; apply(); } else if (a === "close") close();
+  });
+  stage.addEventListener("wheel", function (e) { e.preventDefault(); if (!closing) zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
+  stage.addEventListener("dblclick", function (e) { if (closing) return; if (s > 1) { s = 1; x = 0; y = 0; apply(); } else zoom(3, e.clientX, e.clientY); });
+  stage.addEventListener("pointerdown", function (e) { if (!closing && (s > 1 || e.target === stage)) { drag = { x: e.clientX - x, y: e.clientY - y }; stage.classList.add("drag"); } });
+  window.addEventListener("pointermove", function (e) { if (drag) { x = e.clientX - drag.x; y = e.clientY - drag.y; apply(); } });
+  window.addEventListener("pointerup", function () { drag = null; stage.classList.remove("drag"); });
+  stage.addEventListener("click", function (e) { if (e.target === stage) close(); });
+  document.addEventListener("keydown", function (e) {
+    if (!box.classList.contains("on") || closing) return;
+    if (e.key === "Escape") close(); else if (e.key === "+" || e.key === "=") zoom(1.5); else if (e.key === "-") zoom(1 / 1.5);
+  });
+})();
+</script>

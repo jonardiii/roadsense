@@ -1,0 +1,6 @@
+# What the RoadSense website needs (the detector has its own list in detector\requirements.txt).
+# Install into the project's environment with:   .venv\Scripts\python.exe -m pip install -r web\requirements.txt
+Flask>=3.0,<4
+waitress>=3.0
+segno>=1.6
+pywebpush>=2.0

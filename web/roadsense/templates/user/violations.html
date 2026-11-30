@@ -1,0 +1,45 @@
+{% extends "app.html" %}
+{% block title %}My violations | RoadSense{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My violations</h1><p>{% if args %}{{ rows | length }} record{{ '' if rows | length == 1 else 's' }} match.{% else %}Open a record to see the photo and send an appeal.{% endif %}</p></div>
+</div>
+{# the same filters as the Security Services office's list #}
+<form class="panel filters" method="get">
+  <div class="field"><label for="q">Plate</label><input id="q" name="q" type="text" autocomplete="off" value="{{ args.get('q', '') }}" placeholder="ABC1234"></div>
+  <div class="field"><label for="type">Type</label>
+    <select id="type" name="type"><option value="">All</option>
+      <option value="speeding" {{ 'selected' if args.get('type') == 'speeding' }}>Speeding</option>
+      <option value="honking" {{ 'selected' if args.get('type') == 'honking' }}>Honking</option></select></div>
+  <div class="field"><label for="status">Status</label>
+    <select id="status" name="status"><option value="">All</option>
+      {% for s in ('flagged', 'under_review', 'resolved', 'dismissed') %}
+        <option value="{{ s }}" {{ 'selected' if args.get('status') == s }}>{{ s | label }}</option>
+      {% endfor %}</select></div>
+  <div class="field"><label for="date_from">From</label><input id="date_from" name="date_from" type="date" value="{{ args.get('date_from', '') }}"></div>
+  <div class="field"><label for="date_to">To</label><input id="date_to" name="date_to" type="date" value="{{ args.get('date_to', '') }}"></div>
+  <div class="filter-actions"><button class="btn btn-primary" type="submit">Filter</button>
+  <a class="btn btn-ghost" href="{{ url_for('user.violations') }}">Clear</a></div>
+</form>
+<section class="panel">
+  {% if rows %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Record</th><th>When</th><th>Type</th><th>Plate</th><th>Offense</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for v in rows %}
+        <tr>
+          <td><a class="rec" href="{{ url_for('user.violation_detail', vid=v.id) }}">{{ v.record_id }}</a></td>
+          <td>{{ v.detected_at | when }}</td>
+          <td>{{ v.type | label }}</td>
+          <td><span class="plate">{{ v.plate | plate }}</span></td>
+          <td data-label="Offense">{{ ('#' ~ v.offense_no) if v.offense_no else '-' }}</td>
+          <td><span class="chip chip-{{ v.status }}">{{ v.status | label }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="empty">{{ 'No violations match this filter.' if args else 'No violations on your record.' }}</p>
+  {% endif %}
+</section>
+{% endblock %}

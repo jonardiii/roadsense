@@ -1,0 +1,46 @@
+{% extends "app.html" %}
+{% from "_trash.html" import trash %}
+{% block title %}Drivers | RoadSense{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Drivers</h1><p>Every driver with an account. Deactivate a driver to pause the account, or delete one who has left the school.</p></div></div>
+{# a long list (more than one page) gets a search; a short one looks as it always did #}
+{% if searchable %}
+<form class="panel filters list-search" method="get" role="search">
+  <div class="field"><label for="q">Find a driver</label><input id="q" name="q" type="text" enterkeyhint="search" autocomplete="off" value="{{ q }}" placeholder="Name, email, mobile, gate pass or plate"></div>
+  <div class="filter-actions"><button class="btn btn-primary" type="submit">Search</button>
+  {% if q %}<a class="btn btn-ghost" href="{{ url_for('admin.users') }}">Clear</a>{% endif %}</div>
+</form>
+{% endif %}
+<section class="panel">
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th class="opt">Gate pass</th><th class="r">Vehicles</th><th class="r">Violations</th><th>Account</th><th></th></tr></thead>
+    <tbody>
+    {% for u in rows %}
+      <tr data-row="user-{{ u.id }}">
+        <td><span class="nw">{{ u.full_name }}</span>{% if u.role == 'admin' %} <span class="chip chip-resolved">Admin</span>{% endif %}</td>
+        <td>{{ u.email }}</td>
+        <td class="num">{{ u.phone or '-' }}</td>
+        <td class="opt" data-label="Gate pass">{{ u.gate_pass_no or '-' }}</td>
+        <td class="r num" data-label="Vehicles">{{ u.vehicles }}</td>
+        <td class="r num" data-label="Violations">{{ u.violations }}</td>
+        <td>{% if u.active %}<span class="chip chip-ok">Active</span>{% else %}<span class="chip chip-flagged">Deactivated</span>{% endif %}</td>
+        <td class="actions">{% if u.id != g.user.id %}
+          <form class="inline" method="post" action="{{ url_for('admin.toggle_user', uid=u.id) }}" data-confirm="{% if u.active %}{{ u.full_name }} can't sign in until the account is reactivated. Their plates and records stay as they are.{% else %}{{ u.full_name }} can sign in again.{% endif %} You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="{{ 'Deactivate' if u.active else 'Reactivate' }} {{ u.full_name }}?" data-confirm-ok="{{ 'Deactivate' if u.active else 'Reactivate' }}"{% if u.active %} data-confirm-tone="danger"{% endif %}>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-ghost btn-sm btn-pair" type="submit">{{ 'Deactivate' if u.active else 'Reactivate' }}</button>
+          </form>
+          {% if u.role == 'user' %}<a class="btn btn-ghost btn-sm btn-danger btn-icon" href="{{ url_for('admin.delete_user', uid=u.id) }}" title="Delete" aria-label="Delete {{ u.full_name }}">{{ trash() }}</a>{% else %}<span class="icon-gap" aria-hidden="true"></span>{% endif %}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if pages > 1 %}<div class="pager">
+    {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.users', page=page - 1, q=q or None) }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.users', page=page + 1, q=q or None) }}">Next</a>{% endif %}
+  </div>{% endif %}
+  {% elif q %}<p class="empty">No driver matches "{{ q }}".</p>
+  {% else %}<p class="empty">No drivers have signed up yet.</p>{% endif %}
+</section>
+{% endblock %}

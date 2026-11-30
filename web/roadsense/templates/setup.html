@@ -1,0 +1,46 @@
+{% extends "public.html" %}
+{% from "_brand.html" import mark %}
+{% block title %}Set up RoadSense{% endblock %}
+{% block content %}
+<main class="auth-wrap">
+  <div class="auth-card wide">
+    <div class="auth-icon" aria-hidden="true">{{ mark() }}</div>
+    <h1>Set up the first administrator</h1>
+    {% if pending %}
+    <p class="muted">Enter the 6-digit code we sent for <strong>{{ pending.masked }}</strong>. The account is created only after the code is right. It expires in 10 minutes.</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="verify">
+      <div class="field"><label for="code">6-digit code</label>
+        <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></div>
+      <button class="btn btn-primary" type="submit">Create Administrator</button>
+    </form>
+    <div class="setup-links">
+      <form class="inline" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="resend"><button class="btn btn-ghost btn-sm" type="submit">Send New Code</button></form>
+      <form class="inline" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel"><button class="btn btn-ghost btn-sm" type="submit">Change My Details</button></form>
+    </div>
+    {% else %}
+    <p class="muted">There is no administrator yet. Enter your details. A 6-digit code is sent to your email (and to your phone if you add one) to prove they are yours, then the account is created. This page disappears once an administrator exists.</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="start">
+      <div class="grid-2">
+        <div class="field"><label for="full_name">Full name</label>
+          <input id="full_name" name="full_name" type="text" value="{{ form.get('full_name', '') }}" autocomplete="name" required autofocus></div>
+        <div class="field"><label for="email">Email <span class="hint">(gets the code)</span></label>
+          <input id="email" name="email" type="email" value="{{ form.get('email', '') }}" autocomplete="username" required></div>
+      </div>
+      <div class="field"><label for="phone">Mobile number <span class="hint">(optional, also gets the code by SMS)</span></label>
+        <input id="phone" name="phone" type="tel" value="{{ form.get('phone', '') }}" placeholder="09171234567" autocomplete="tel"></div>
+      <div class="grid-2">
+        <div class="field"><label for="password">Password <span class="hint">(at least 8 characters)</span></label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div class="field"><label for="confirm">Confirm password</label>
+          <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+      </div>
+      <button class="btn btn-primary" type="submit">Send Code</button>
+    </form>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,152 @@
+/* The Live feed page: plays the detector's live picture with the microphone's sound (HLS, through hls.js), which
+   can be paused and rewound like CCTV, and keeps the camera and microphone status up to date.
+   If the detector has no stream with sound (an older detector, or no ffmpeg), the picture alone is shown.
+
+   What covers the player depends on the camera, because the loading indicator is about the picture:
+     offline       neither the camera nor the microphone is online (or the detector is not running):
+                   a still card, no spinner, no controls
+     reconnecting  the camera dropped while the detector runs: the spinner over the picture, while the
+                   microphone's sound (if it is online) keeps playing
+     loading       the camera is online and the picture is on its way (connecting, or the video is buffering)
+     playing       nothing covers it */
+(function () {
+  "use strict";
+  var stage = document.getElementById("live-stage");
+  var pill = document.getElementById("devstat");
+  var pillText = document.getElementById("devstat-text");
+  var details = document.getElementById("devstat-details");
+  var statusUrl = (stage && stage.getAttribute("data-status")) || (pill && "/admin/live/status");
+
+  var dev = {
+    running: !stage || stage.getAttribute("data-running") === "1",
+    camera: !!stage && stage.getAttribute("data-camera") === "1",
+    mic: !!stage && stage.getAttribute("data-mic") === "1"
+  };
+  var streamOk = false, buffering = false;
+
+  /* ---- what covers the player ---- */
+  var loadText = document.getElementById("live-load-text");
+  var offSub = document.getElementById("live-off-sub");
+  function render() {
+    if (!stage) return;
+    var mode;
+    if (!dev.running || (!dev.camera && !dev.mic)) mode = "offline";
+    else if (!dev.camera) mode = "reconnecting";
+    else if (!streamOk || buffering) mode = "loading";
+    else mode = "playing";
+    if (stage.getAttribute("data-mode") !== mode) stage.setAttribute("data-mode", mode);
+    if (loadText) loadText.textContent = mode === "reconnecting" ? "Camera reconnecting…" : "Connecting…";
+    if (offSub) offSub.textContent = dev.running ? "The camera and microphone are reconnecting." : "It starts when the detector is running.";
+  }
+
+  /* ---- camera and microphone status, every 5 s ---- */
+  function poll() {
+    if (!statusUrl || document.hidden) return;
+    fetch(statusUrl, { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (st) {
+      if (!st) return;
+      if (pill) {
+        pillText.textContent = st.sentence;
+        pill.classList.remove("ok", "warn", "bad");
+        pill.classList.add(st.level);
+      }
+      if (details) details.textContent = st.details || "";
+      var wasOff = !dev.running || (!dev.camera && !dev.mic);
+      dev = { running: !!st.running, camera: !!st.camera, mic: !!st.mic };
+      render();
+      // the detector came back: connect now instead of waiting for the next retry
+      if (wasOff && dev.running && (dev.camera || dev.mic) && !streamOk) { failures = 0; clearTimeout(timer); start(); }
+    }).catch(function () {});
+  }
+  if (pill) { setInterval(poll, 5000); document.addEventListener("visibilitychange", poll); }
+
+  if (!stage) return;
+  var video = document.getElementById("live-video");
+  var hlsUrl = stage.getAttribute("data-hls"), mjpegUrl = stage.getAttribute("data-mjpeg");
+  var hls = null, img = null, failures = 0, timer = 0;
+
+  function play() {
+    // with sound if the browser allows it; otherwise start muted (the volume button turns the sound on)
+    video.muted = false;
+    var p = video.play();
+    if (p && p.catch) p.catch(function () { video.muted = true; var q = video.play(); if (q && q.catch) q.catch(function () {}); });
+  }
+
+  function pictureOnly() {
+    /* the stream with sound is not there: show the picture alone (no sound, no rewind) and keep trying */
+    if (img || !mjpegUrl) return;
+    img = new Image();
+    img.className = "live-img";
+    img.alt = "Live view of the monitored road (picture only)";
+    img.onload = function () { streamOk = true; stage.classList.add("picture-only"); render(); };
+    img.onerror = function () { if (img) img.remove(); img = null; };
+    img.src = mjpegUrl;
+    stage.appendChild(img);
+  }
+  function dropPicture() { if (img) { img.onerror = null; img.src = ""; img.remove(); img = null; stage.classList.remove("picture-only"); } }
+
+  function retry() {
+    streamOk = false; render();
+    failures++;
+    clearTimeout(timer);
+    // while nothing is online there is nothing to fetch: poll() starts it again when the detector is back
+    if (!dev.running || (!dev.camera && !dev.mic)) return;
+    if (failures >= 2) pictureOnly();
+    timer = setTimeout(start, Math.min(15000, 3000 * failures));
+  }
+
+  function start() {
+    if (hls) { hls.destroy(); hls = null; }
+    if (window.Hls && window.Hls.isSupported()) {
+      hls = new window.Hls({
+        liveSyncDurationCount: 2,          // about 4 s behind the camera, like a CCTV recorder
+        // no liveMaxLatency: a rewound or paused feed stays where it was put until LIVE is pressed
+        backBufferLength: 90,              // older minutes are fetched again when rewound, not kept in memory
+        // a busy laptop or Wi-Fi can be late with a piece for a few seconds: wait and ask again before
+        // calling the stream lost (the spinner used to flash "reconnecting" while the camera was fine)
+        manifestLoadingMaxRetry: 6, levelLoadingMaxRetry: 8, fragLoadingMaxRetry: 8,
+        manifestLoadingRetryDelay: 800, levelLoadingRetryDelay: 800, fragLoadingRetryDelay: 800
+      });
+      var soft = 0;
+      hls.on(window.Hls.Events.MANIFEST_PARSED, function () { failures = 0; dropPicture(); play(); });
+      hls.on(window.Hls.Events.FRAG_LOADED, function () { soft = 0; });
+      hls.on(window.Hls.Events.ERROR, function (_e, data) {
+        if (!data.fatal) return;
+        if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) { hls.recoverMediaError(); return; }
+        // a network hiccup: carry on with the same stream, quietly, twice before starting it again
+        if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && soft < 2 && dev.running && dev.camera) {
+          soft++; setTimeout(function () { if (hls) hls.startLoad(); }, 1200); return;
+        }
+        hls.destroy(); hls = null; retry();
+      });
+      video.rsClock = function () { return hls ? hls.playingDate : null; };
+      video.rsLiveEdge = function () { return hls ? hls.liveSyncPosition : null; };
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(video);
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = hlsUrl;                  // Safari plays HLS by itself
+      video.addEventListener("loadedmetadata", play, { once: true });
+      video.addEventListener("error", retry, { once: true });
+    } else {
+      pictureOnly();
+    }
+  }
+
+  // the picture is on screen / waiting for more of it (a pause by the user is not waiting)
+  // a short wait (a jump while rewinding, a piece arriving a little late) does not flash the spinner: it appears
+  // only when the picture has been waiting for more than half a second, as Apple's players do
+  var waitTimer = 0;
+  var settled = function () { clearTimeout(waitTimer); waitTimer = 0; if (buffering) { buffering = false; render(); } };
+  video.addEventListener("playing", function () { streamOk = true; settled(); render(); });
+  video.addEventListener("waiting", function () {
+    clearTimeout(waitTimer);
+    waitTimer = setTimeout(function () { if (video.readyState < 3 && !video.paused) { buffering = true; render(); } }, 500);
+  });
+  ["pause", "seeked", "canplay", "timeupdate"].forEach(function (n) {
+    video.addEventListener(n, function () { if (n !== "timeupdate" || video.readyState >= 3) settled(); });
+  });
+
+  render();
+  if (dev.running && (dev.camera || dev.mic)) start();
+})();

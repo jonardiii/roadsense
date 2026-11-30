@@ -1,0 +1,29 @@
+{% extends "public.html" %}
+{% block title %}Recover the administrator | RoadSense{% endblock %}
+{% block content %}
+<main class="auth-wrap">
+  <div class="auth-card">
+    <h1>Recover the administrator</h1>
+    {% include "_flash.html" %}
+    {% if on %}
+    <p class="muted">For an administrator who cannot get a reset code by email or SMS. Enter the server's recovery code, the administrator's email, and a new password.</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="code">Server recovery code</label>
+        <input id="code" name="code" type="password" autocomplete="off" required autofocus></div>
+      <div class="field"><label for="email">Administrator email</label>
+        <input id="email" name="email" type="email" value="{{ form.get('email', '') }}" autocomplete="username" required></div>
+      <div class="field"><label for="password">New password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="confirm">Confirm new password</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button class="btn" type="submit">Set new password</button>
+    </form>
+    {% else %}
+    <p>This is switched off because the server has no recovery code. The person who runs the server turns it on by setting a long secret as <code>ROADSENSE_SETUP_CODE</code> and restarting RoadSense. Anyone who knows that secret can reset an administrator password, so keep it private.</p>
+    <p class="muted">Other ways back in: another administrator can reset your password on the Drivers page, or use Forgot password if email or SMS is set up.</p>
+    {% endif %}
+    <p class="auth-foot"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+  </div>
+</main>
+{% endblock %}

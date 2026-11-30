@@ -1,0 +1,20 @@
+{% extends "public.html" %}
+{% from "_brand.html" import mark %}
+{% block title %}Forgot password | RoadSense{% endblock %}
+{% block content %}
+<main class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-icon" aria-hidden="true">{{ mark() }}</div>
+    <h1>Forgot password</h1>
+    <p>Enter your email. We will send a 6-digit code to the mobile number and the email on your account.</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username" required autofocus></div>
+      {% include "_turnstile.html" %}
+      <button class="btn btn-primary" type="submit">Send Code</button>
+    </form>
+    <p class="auth-foot"><a class="btn btn-sm auth-link" data-close href="{{ url_for('auth.login') }}">Back to Sign In</a></p>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,173 @@
+{% extends "app.html" %}
+{% from "_trash.html" import trash %}
+{% from "_back.html" import back %}
+{% block title %}{{ v.record_id }} | RoadSense{% endblock %}
+{% block content %}
+{# what happened to the text message and the email, in plain words #}
+{% macro sent_state(st) -%}
+{%- if st == 'awaiting_review' -%}
+{{ 'Waiting for the horn review' if v.type == 'honking' else 'Waiting for the review (speed and plate)' if v.type == 'speeding' else 'Waiting for the review' }}
+{%- else -%}
+{{ {'sent': 'Sent', 'queued': 'Waiting for the internet (tried every minute)', 'failed': 'Not delivered',
+    'logged': 'Test mode: written to the log, not sent', 'skipped': 'Off: not sent', 'cancelled': 'Cancelled',
+    'awaiting_review': 'Waiting for the horn review', 'not_registered': 'Not sent: plate not registered',
+    'no_phone': 'Not sent: the driver has no mobile number', 'no_email': 'Not sent: the driver has no email'}
+   .get(st, 'Not sent') }}
+{%- endif -%}
+{%- endmacro %}
+{{ back(url_for('admin.violations'), 'Violations') }}
+<div class="page-head">
+  <div><h1>{{ v.type | label }} violation</h1><p class="num"><span class="rec-id">{{ v.record_id }}</span> &middot; {{ v.detected_at | dt }}</p></div>
+  <span class="chip chip-{{ v.status }}">{{ v.status | label }}</span>
+</div>
+
+<div class="detail">
+  <section class="panel evidence">
+    <h2>Photo evidence</h2>
+    {% if v.image_path %}
+      <img class="zoomable" data-zoom="{{ url_for('admin.evidence', vid=v.id) }}" title="Click to zoom" src="{{ url_for('admin.evidence', vid=v.id) }}" alt="Captured image for {{ v.record_id }}" onerror="this.outerHTML='&lt;div class=&quot;noimg&quot;&gt;The photo file is missing on this computer.&lt;/div&gt;'">
+    {% else %}
+      <div class="noimg">{% if v.evidence_removed_at %}The photo and clips were deleted on {{ v.evidence_removed_at | dt }}, when the record was older than the time they are kept.{% else %}No image was sent with this record.{% endif %}</div>
+    {% endif %}
+    {% if v.video_path %}
+      <h2 style="margin-top:1rem">Video clip</h2>
+      <video id="clip" controls preload="metadata" playsinline style="width:100%" src="{{ url_for('admin.clip', vid=v.id) }}"></video>
+      <button type="button" class="btn btn-ghost btn-sm zoombtn" data-zoomvideo="clip">Enlarge Video</button>
+      <p class="muted">About 10 seconds around the event. Use it when the photo is not clear.</p>
+    {% endif %}
+    {% if v.audio_path %}
+      <h2 style="margin-top:1rem">Sound from the microphone</h2>
+      <audio controls preload="metadata" style="width:100%" src="{{ url_for('admin.sound', vid=v.id) }}"></audio>
+      <p class="muted">The same 10 seconds, recorded by the external microphone only{% if v.type == 'honking' %}. Listen for the horn{% endif %}.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Details</h2>
+    <dl class="facts-list">
+      <dt>Plate</dt><dd>{% if v.plate %}<span class="plate">{{ v.plate | plate }}</span>{% if v.plate_confidence is not none %} <span class="muted">({{ (v.plate_confidence * 100) | round | int }}% read confidence)</span>{% endif %}{% else %}Not read{% endif %}</dd>
+      <dt>Vehicle</dt><dd>{% if v.horn_source == 'none' %}Not in view{% else %}{{ (v.vehicle_class or 'Not identified') | capitalize }}{% endif %}</dd>
+      {% if v.horn_source %}<dt>Horn source</dt><dd>{% if v.horn_source == 'none' %}No vehicle was in view when the horn was heard. It came from outside the picture.{% elif v.horn_source == 'entering' %}Heard before the vehicle came into view. It is the vehicle that appeared next, so check the clip.{% elif v.horn_source == 'several' %}Several vehicles in view. Which one honked is not known.{% if v.nearest_plate %} The nearest one was {{ v.nearest_plate | plate }}.{% endif %}{% elif v.horn_source == 'nearest' %}Several vehicles in view: the clearly nearest one is taken as the one that honked (Settings).{% else %}Identified by an administrator.{% endif %}</dd>{% endif %}
+      <dt>Driver</dt><dd>{% if v.user_id %}{{ v.full_name }}<br><span class="muted">{{ v.email }} &middot; {{ v.phone }}</span>{% else %}Not registered{% endif %}</dd>
+      {% if v.type == 'speeding' %}
+        <dt>Speed</dt><dd class="num">{{ '%.1f' | format(v.speed_kmh) }} km/h <span class="muted">(limit {{ '%g' | format(v.speed_limit) }})</span></dd>
+      {% elif v.db_level %}
+        <dt>Horn level</dt><dd class="num">{{ '%.1f' | format(v.db_level) }} dB</dd>
+      {% endif %}
+      {% if v.sound_note %}<dt>Sound heard</dt><dd>{{ v.sound_note }} <span class="muted">(sound model, score 0 to 1)</span></dd>{% endif %}
+      <dt>Offense</dt><dd>{{ ('#' ~ v.offense_no) if v.offense_no else '-' }}{% if v.offense_no and not v.plate %} <span class="muted">(plate not read yet, counted on its own)</span>{% elif v.offense_no and not v.user_id %} <span class="muted">(counted by plate, owner not registered)</span>{% endif %}</dd>
+      {% if v.auto_sent %}<dt>Checked by</dt><dd>The detector: it was sure{% if v.plate_confidence is not none %} (plate {{ '%.2f' | format(v.plate_confidence) }}{% if v.horn_score is not none %}, horn {{ '%.2f' | format(v.horn_score) }}{% endif %}){% elif v.horn_score is not none %} (horn {{ '%.2f' | format(v.horn_score) }}){% endif %}, so it went out without waiting for an administrator.</dd>{% endif %}
+      <dt>SMS</dt><dd>{{ sent_state(v.sms_status) }}</dd>
+      <dt>Email</dt><dd>{{ sent_state(v.email_status) }}</dd>
+    </dl>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>{{ 'Correct the plate' if v.plate else 'Identify the vehicle' }}</h2>
+  <p class="muted">{% if v.horn_source == 'none' and not v.plate %}No vehicle was in view for this horn. Watch the clip and listen. If you can tell who honked (a vehicle that comes in right after, say), enter its plate: the record then counts under that plate or its driver. If not, dismiss it.{% elif v.plate %}If the system misread the plate, look at the photo or the video clip and enter the right one. The record moves to that plate, or to its driver if the plate is registered.{% else %}The system could not read the plate. If you can see it in the photo or the video clip, enter it here. The record will then count under that plate, or under the driver if the plate is registered.{% endif %}</p>
+  <form method="post" action="{{ url_for('admin.set_plate', vid=v.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="plate">Plate number</label>
+      <input id="plate" name="plate" type="text" autocomplete="off" maxlength="12" placeholder="ABC 1234" required{% if v.nearest_plate and not v.plate %} value="{{ v.nearest_plate | plate }}"{% endif %}></div>
+    <button class="btn" type="submit">{{ 'Correct plate' if v.plate else 'Set plate' }}</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Appeals</h2>
+  {% if appeals %}
+    {% for a in appeals %}
+      <p><strong>{{ 'Letter of apology' if a.kind == 'apology' else 'Dispute' }}</strong> <span class="muted">sent {{ a.created_at | dt }}</span></p>
+      <div class="quote">{{ a.message }}</div>
+      {% if a.status == 'reviewed' %}
+        <p class="muted">Reviewed {{ a.reviewed_at | dt }}{% if a.admin_note %}. Note: {{ a.admin_note }}{% endif %}</p>
+      {% endif %}
+    {% endfor %}
+  {% else %}
+    <p class="muted">The driver hasn't sent an appeal.</p>
+  {% endif %}
+
+</section>
+
+<section class="panel">
+  <h2>Review this detection</h2>
+  {% if awaiting and v.review_reason %}
+    <div class="review-why"><strong>Why it is waiting for you</strong><p>{{ v.review_reason }}</p></div>
+  {% endif %}
+  {% if awaiting and v.horn_source == 'none' %}
+    <p class="muted">This horn was heard but no vehicle was in view. It is kept so you can review it. It does not count toward any driver's offenses unless you identify the vehicle above.</p>
+  {% elif awaiting and v.type == 'honking' %}
+    <p class="muted">One microphone cannot tell which vehicle honked. Watch the clip with sound. If the vehicle marked in it really honked, confirm and the driver is texted and emailed. If the horn came from another vehicle, dismiss it.</p>
+    <form method="post" action="{{ url_for('admin.confirm_horn', vid=v.id) }}" style="margin-bottom:1rem">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary" type="submit">Confirm horn{% if v.user_id %} and notify the driver{% endif %}</button>
+    </form>
+  {% elif awaiting %}
+    <p class="muted">The camera can misjudge a speed or misread a plate. Look at the photo and the clip: is the marked vehicle the one that went by, is the speed believable{% if v.plate %}, and is the plate the one shown{% endif %}? If so, confirm and the driver is texted and emailed. If only the plate is wrong, correct it above first. If the detection is wrong, dismiss it.</p>
+    <form method="post" action="{{ url_for('admin.confirm_horn', vid=v.id) }}" style="margin-bottom:1rem">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary" type="submit">Confirm {{ 'speed and plate' if v.type == 'speeding' and v.plate else 'speed' if v.type == 'speeding' else 'plate' }}{% if v.user_id %} and notify the driver{% endif %}</button>
+    </form>
+  {% endif %}
+  <p class="muted">{% if v.status == 'dismissed' %}This violation was dismissed. It does not count toward the driver's offenses and no text or email is sent for it.{% else %}If the detection is wrong (no vehicle there, the wrong vehicle, a wrong speed or a wrong plate, or a sound that was not a horn), dismiss it. It stops counting toward offenses and no text or email is sent.{% endif %}</p>
+  <form method="post" action="{{ url_for('admin.decide', vid=v.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if v.status != 'dismissed' %}
+    <div class="field"><label for="note">Note for the record <span class="hint">(optional)</span></label>
+      <input id="note" name="note" type="text" maxlength="500"></div>
+    {% if can_review %}<button class="btn{{ ' btn-primary' if not awaiting }}" name="decision" value="resolved" type="submit">Close as Resolved</button>{% endif %}
+    <button class="btn btn-danger" name="decision" value="dismissed" type="submit">Dismiss as False Detection</button>
+    {% else %}
+    <button class="btn btn-primary" name="decision" value="restored" type="submit">Restore Violation</button>
+    {% endif %}
+  </form>
+</section>
+
+{% if sms_rows %}
+<section class="panel">
+  <h2>SMS log</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>To</th><th>Status</th><th>Message</th></tr></thead>
+    <tbody>{% for s in sms_rows %}
+      <tr><td>{{ s.created_at | dt }}</td><td class="num">{{ s.phone }}</td><td>{{ s.status | capitalize }}{% if s.status in ('queued', 'failed') and s.detail %}<br><span class="muted">{{ s.detail }}</span>{% endif %}{% if s.attempts > 1 %}<br><span class="muted">{{ s.attempts }} attempts</span>{% endif %}</td><td>{{ s.message }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if v.sms_status in ('queued', 'failed') %}
+  <form method="post" action="{{ url_for('admin.resend_sms', vid=v.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="muted">{% if v.sms_status == 'queued' %}Waiting for the internet. It is tried again every minute.{% else %}This text was not delivered.{% endif %}</p>
+    <button class="btn" type="submit">Resend Text</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if email_rows %}
+<section class="panel">
+  <h2>Email log</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>To</th><th>Status</th><th>Message</th></tr></thead>
+    <tbody>{% for e in email_rows %}
+      <tr><td>{{ e.created_at | dt }}</td><td>{{ e.address }}</td><td>{{ e.status | capitalize }}{% if e.status in ('queued', 'failed') and e.detail %}<br><span class="muted">{{ e.detail }}</span>{% endif %}{% if e.attempts > 1 %}<br><span class="muted">{{ e.attempts }} attempts</span>{% endif %}</td>
+        <td><details class="mail-body"><summary>{{ e.subject }}</summary><div class="quote">{{ e.body }}</div></details></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if v.email_status in ('queued', 'failed') %}
+  <form method="post" action="{{ url_for('admin.resend_email', vid=v.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="muted">{% if v.email_status == 'queued' %}Waiting for the internet. It is tried again every minute.{% else %}This email was not delivered.{% endif %}</p>
+    <button class="btn" type="submit">Resend Email</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+<section class="panel">
+  <h2>Delete this record</h2>
+  <p class="muted">Removes this violation, its photo, its appeals and its text message and email logs. You can undo it for {{ undo_seconds }} seconds afterwards. Use it for test records or false detections you do not need to keep.</p>
+  <form method="post" action="{{ url_for('admin.delete_violation', vid=v.id) }}" data-confirm="This removes the {{ v.type }} violation {{ v.record_id or v.id }}. You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="Delete this {{ v.type }} violation?" data-confirm-ok="Delete" data-confirm-tone="danger">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-danger" type="submit">{{ trash() }}Delete violation</button>
+  </form>
+</section>
+{% include "_zoom.html" %}
+{% endblock %}

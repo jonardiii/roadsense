@@ -1,0 +1,45 @@
+{% extends "app.html" %}
+{% block title %}Profile | RoadSense{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Profile</h1><p>Violation alerts go to the mobile number below and to your email.</p></div></div>
+
+<section class="panel">
+  <h2>Your details</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="details">
+    <div class="grid-2">
+      <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" type="text" value="{{ g.user.full_name }}" required></div>
+      <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" value="{{ g.user.phone or '' }}" required></div>
+    </div>
+    <p class="muted">Email: {{ g.user.email }}</p>
+    <button class="btn btn-primary" type="submit">Save Profile</button>
+  </form>
+</section>
+
+{% set ep = 'user' %}{% set push_when = 'when a violation is recorded for your vehicle' %}{% set push_on = 'On. This device is told when a violation is recorded for your vehicle.' %}
+{% include "_security.html" %}
+
+<section class="panel">
+  <h2>Change password</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="password">
+    <div class="field"><label for="current">Current password</label><input id="current" name="current" type="password" autocomplete="current-password" required></div>
+    <div class="grid-2">
+      <div class="field"><label for="new">New password</label><input id="new" name="new" type="password" autocomplete="new-password" required></div>
+      <div class="field"><label for="confirm">Confirm new password</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" required></div>
+    </div>
+    <button class="btn btn-primary" type="submit">Change Password</button>
+  </form>
+</section>
+
+{# Only where the sidebar does not already show it: on a phone or tablet the sidebar is a top bar without it, so this
+   is the one place to change it there (style.css) #}
+<section class="panel appearance-panel">
+  <div class="appearance-row">
+    <div><h2>Appearance</h2><p class="muted">Automatic follows this device's light or dark setting. Your choice is remembered in this browser.</p></div>
+    {% include "_appearance.html" %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,277 @@
+"""Shared helpers: time, validation, CSRF, access control, template filters."""
+import functools
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from flask import abort, g, redirect, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from . import db
+
+PH_TZ = timezone(timedelta(hours=8))  # Philippines has no daylight saving
+FMT = "%Y-%m-%d %H:%M:%S"
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+# ---------- time ----------
+def now_str():
+    return datetime.now(PH_TZ).strftime(FMT)
+
+
+def today_str():
+    return now_str()[:10]
+
+
+def last_days(n):
+    today = datetime.now(PH_TZ).date()
+    return [(today - timedelta(days=i)).isoformat() for i in range(n - 1, -1, -1)]
+
+
+def parse_dt(value):
+    """Accept an ISO 8601 string from the detector and return local time text."""
+    if not value:
+        return now_str()
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError("detected_at must be an ISO 8601 date and time")
+    if dt.tzinfo:
+        dt = dt.astimezone(PH_TZ)
+    return dt.strftime(FMT)
+
+
+def fmt_dt(value):
+    if not value:
+        return ""
+    try:
+        dt = datetime.strptime(value, FMT)
+    except ValueError:
+        return value
+    return f"{dt.day} {dt:%b %Y}, {dt.strftime('%I:%M %p').lstrip('0')}"
+
+
+def fmt_when(value):
+    """The date and the time for a table cell: each stays whole, and a narrow column breaks only between them."""
+    from markupsafe import Markup, escape
+    text = fmt_dt(value)
+    if ", " not in text:
+        return text
+    day, time = text.rsplit(", ", 1)
+    return Markup('<span class="nw">{},</span> <span class="nw">{}</span>').format(escape(day), escape(time))
+
+
+def fmt_day(value):
+    """2026-11-19 -> 19 Nov 2026, the way dates read everywhere else."""
+    try:
+        d = datetime.strptime(str(value)[:10], "%Y-%m-%d")
+    except ValueError:
+        return value or ""
+    return f"{d.day} {d:%b %Y}"
+
+
+# ---------- validation ----------
+def normalize_plate(text):
+    return re.sub(r"[^A-Z0-9]", "", (text or "").upper())
+
+
+VEHICLE_CLASSES = ("car", "motorcycle", "other", "van", "jeepney", "tricycle", "bus", "truck", "multicab")   # the last six are older records
+
+
+def format_plate(plate):
+    """How a plate is shown. It is stored without spaces so it can be matched, but a car plate is
+    printed with a space (ABC 1234) and a motorcycle plate without one (1234AB). A temporary plate of
+    ten digits is shown as 1201-401686. Anything else is shown as it is."""
+    plate = plate or ""
+    if re.fullmatch(r"[A-Z]{3}\d{3,4}", plate):
+        return f"{plate[:3]} {plate[3:]}"
+    if re.fullmatch(r"\d{10}", plate):
+        return f"{plate[:4]}-{plate[4:]}"
+    return plate
+
+
+def valid_plate(plate):
+    return bool(5 <= len(plate) <= 8 and re.search(r"[A-Z]", plate) and re.search(r"\d", plate))
+
+
+def normalize_phone(text):
+    digits = re.sub(r"[\s\-()]", "", text or "")
+    m = re.fullmatch(r"(?:\+?63|0)(9\d{9})", digits)
+    return "0" + m.group(1) if m else None
+
+
+def violation_filters(args):
+    """The WHERE clause and its values for the violation filters (plate, type, status, from and to dates), the same
+    for the administrator's list and the driver's own. A From date later than the To date is read the other way round
+    instead of matching nothing."""
+    where, params = [], []
+    plate = normalize_plate(args.get("q", ""))
+    if plate:
+        where.append("v.plate LIKE ?")
+        params.append(f"%{plate}%")
+    if args.get("type") in ("speeding", "honking"):
+        where.append("v.type = ?")
+        params.append(args["type"])
+    if args.get("status") in ("flagged", "under_review", "resolved", "dismissed"):
+        where.append("v.status = ?")
+        params.append(args["status"])
+    start = args.get("date_from", "") if DATE_RE.match(args.get("date_from", "")) else ""
+    end = args.get("date_to", "") if DATE_RE.match(args.get("date_to", "")) else ""
+    if start and end and start > end:
+        start, end = end, start
+    if start:
+        where.append("v.detected_at >= ?")
+        params.append(start)
+    if end:
+        where.append("v.detected_at < ?")
+        params.append(day_span(end, end)[1])
+    return where, params
+
+
+def day_span(first, last):
+    """Days first..last (YYYY-MM-DD, both included) as a range on detected_at: (first, just after last). The same
+    rows as comparing substr(detected_at,1,10), but the database can use its index on detected_at instead of reading
+    every row (detected_at always starts with the date, and "~" sorts after anything that follows the date)."""
+    return first, last + "~"
+
+
+def next_step(offense_no):
+    """What the campus rules require after the nth offense."""
+    if not offense_no:
+        return ""
+    if offense_no == 1:
+        return "Send an appeal or a letter of apology."
+    if offense_no == 2:
+        return "Report to the Security Services office in person."
+    return "Your gate pass is suspended."
+
+
+# ---------- images ----------
+def image_extension(data):
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    return None
+
+
+def is_mp4(data):
+    return len(data) > 12 and data[4:8] == b"ftyp"
+
+
+def is_wav(data):
+    return len(data) > 44 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+
+
+# ---------- CSRF ----------
+def csrf_token():
+    if "_csrf" not in session:
+        session["_csrf"] = secrets.token_urlsafe(32)
+    return session["_csrf"]
+
+
+def csrf_protect():
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.blueprint != "api":
+        sent = request.form.get("csrf_token", "")
+        expected = session.get("_csrf", "")
+        if not sent or not expected or not secrets.compare_digest(sent, expected):
+            abort(400, "Your session expired. Reload the page and try again.")
+
+
+# ---------- current user ----------
+def load_user():
+    g.user = None
+    uid = session.get("uid")
+    if uid:
+        row = db.get_db().execute(
+            "SELECT * FROM users WHERE id = ? AND active = 1", (uid,)
+        ).fetchone()
+        if row is None:
+            session.clear()
+        g.user = row
+
+
+def update_account(user, form, phone_required):
+    """Save the name and mobile number, or change the password, from an account form.
+    Returns (category, message) to flash. Used by the driver Profile page and the administrator Account page."""
+    conn = db.get_db()
+    if form.get("action") == "password":
+        if not check_password_hash(user["password_hash"], form.get("current", "")):
+            return "error", "Your current password is incorrect."
+        new = form.get("new", "")
+        if len(new) < 8 or new != form.get("confirm", ""):
+            return "error", "Use a new password of at least 8 characters, entered twice the same."
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                     (generate_password_hash(new), user["id"]))
+        conn.commit()
+        return "ok", "Password changed."
+    name = form.get("full_name", "").strip()
+    raw_phone = form.get("phone", "").strip()
+    phone = normalize_phone(raw_phone) if raw_phone else None
+    if not 2 <= len(name) <= 80 or (raw_phone and not phone) or (phone_required and not phone):
+        return "error", ("Enter your name and a Philippine mobile number, like 09171234567." if phone_required
+                         else "Enter your name, and a Philippine mobile number like 09171234567 (or leave it empty).")
+    conn.execute("UPDATE users SET full_name = ?, phone = ? WHERE id = ?", (name, phone, user["id"]))
+    conn.commit()
+    return "ok", "Profile saved." if phone_required else "Account saved."
+
+
+def home_for(user):
+    return url_for("admin.dashboard" if user["role"] == "admin" else "user.dashboard")
+
+
+def login_required(view):
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        if g.user is None:
+            return redirect(url_for("auth.login"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def count_phrase(speeding, honking):
+    """'1 speeding violation', '2 honking violations', or, when both kinds are there, '3 speeding and 2 honking violations'."""
+    if speeding and honking:
+        return f"{speeding} speeding and {honking} honking violations"
+    for n, name in ((speeding, "speeding"), (honking, "honking")):
+        if n:
+            return f"{n} {name} violation{'' if n == 1 else 's'}"
+    return "no violations"
+
+
+def inject_globals():
+    return {"csrf_token": csrf_token, "violation_count": count_phrase}
+
+
+LABELS = {
+    "flagged": "Flagged",
+    "under_review": "Under review",
+    "resolved": "Resolved",
+    "dismissed": "Dismissed",
+    "speeding": "Speeding",
+    "honking": "Honking",
+}
+
+
+def label(value):
+    return LABELS.get(value, value)
+
+
+def one_address():
+    """The website has one address on this laptop: http://localhost:<port>. Opened as http://127.0.0.1:<port>, a page
+    moves to the same page on localhost. Google's sign-in only accepts the exact return address registered in Google
+    Cloud, so an address that changed with how the site was opened made it refuse ("redirect_uri_mismatch"). The
+    detector's calls (/api) and files (/static) are answered on either address."""
+    if request.method not in ("GET", "HEAD") or request.path.startswith(("/api/", "/static/")):
+        return None
+    host = request.host or ""
+    name, _, port = host.rpartition(":") if not host.endswith("]") else (host, "", "")
+    if not name:
+        name, port = host, ""
+    if name in ("127.0.0.1", "[::1]"):
+        from flask import redirect
+        to = request.url.replace("//" + host, "//localhost" + (":" + port if port else ""), 1)
+        return redirect(to, code=302)
+    return None

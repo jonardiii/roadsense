@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_brand.html" import brand %}
+{% block body %}
+<header class="public-top">
+  {{ brand(url_for('auth.landing'), 'btn brand-pill') }}
+  <nav>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('auth.login') }}">Sign In</a>
+    <a class="btn btn-zone btn-sm" href="{{ url_for('auth.signup') }}">Sign Up</a>
+  </nav>
+</header>
+{% block content %}{% endblock %}
+<script>
+  /* Logging in or signing up: remember where the button was, so the app can open out of it, and let the card
+     recede a little while the server checks (if the login fails, the page comes back as usual). */
+  (function () {
+    function remember(el) {
+      try { var r = el.getBoundingClientRect(); sessionStorage.setItem("roadsense-login", JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, t: Date.now() })); } catch (x) {}
+    }
+    var card = document.querySelector(".auth-card");
+    if (!card) return;
+    card.addEventListener("submit", function (e) {
+      var b = e.submitter || e.target.querySelector("button[type=submit]");
+      if (b) remember(b);
+      card.classList.add("auth-leaving");
+    });
+    var g = card.querySelector(".btn-google");
+    if (g) g.addEventListener("click", function () { remember(g); card.classList.add("auth-leaving"); });
+    // coming back to this page with the back button: the card is whole again
+    window.addEventListener("pageshow", function () { card.classList.remove("auth-leaving"); });
+  })();
+</script>
+{% endblock %}

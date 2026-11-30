@@ -1,0 +1,19 @@
+{% extends "public.html" %}
+{% from "_brand.html" import mark %}
+{% block title %}Connect Google | RoadSense{% endblock %}
+{% block content %}
+<main class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-icon" aria-hidden="true">{{ mark() }}</div>
+    <h1>Connect Google</h1>
+    <p class="muted"><strong>{{ email }}</strong> already has a RoadSense account. Enter its password once to connect your Google account. After that, Continue with Google signs you in directly.</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="password">RoadSense password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required autofocus></div>
+      <button class="btn btn-primary" type="submit">Connect and Sign In</button>
+    </form>
+    <p class="auth-foot"><a class="btn btn-sm auth-link" href="{{ url_for('auth.forgot') }}">Forgot Password?</a> <a class="btn btn-sm auth-link" data-close href="{{ url_for('auth.login') }}">Cancel</a></p>
+  </div>
+</main>
+{% endblock %}

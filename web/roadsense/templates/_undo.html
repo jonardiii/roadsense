@@ -1,0 +1,21 @@
+{# The undo toast: for a few seconds after a delete (or turning an account off), a glass capsule at the bottom of the
+   window says what happened and offers Undo, then sinks away when its time is up (no countdown, as on Apple's undo
+   bars). Pressed, Undo turns into the spinning activity indicator until the page comes back. It follows the person to the next page while time is left. undo.js runs it; undo.py does the undoing. #}
+{% if undo_toast %}
+<div class="undo-toast" role="status" aria-live="polite" data-left="{{ undo_toast.left }}">
+  <span class="undo-msg">{{ undo_toast.message }}</span>
+  <form method="post" action="{{ url_for('undo.undo') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="token" value="{{ undo_toast.token }}">
+    <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+    <button class="btn btn-sm undo-btn" type="submit">
+      <svg class="undo-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+      <span class="undo-label">Undo</span>
+      <span class="spinner" aria-hidden="true">{% for i in range(8) %}<i style="--i:{{ i }}"></i>{% endfor %}</span>
+    </button>
+  </form>
+  <button class="undo-close" type="button" aria-label="Hide">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+</div>
+{% endif %}

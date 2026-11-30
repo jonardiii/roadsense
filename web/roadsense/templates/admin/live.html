@@ -1,0 +1,51 @@
+{% extends "app.html" %}
+{% block title %}Live feed | RoadSense{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Live feed</h1><p>The feed comes from the camera and microphone.</p></div>
+  {% include "_status.html" %}
+</div>
+<section class="panel">
+  {% if stream_url %}
+    {% set mode = 'offline' if not dev.camera and not dev.mic else ('reconnecting' if not dev.camera else 'loading') %}
+    <div class="live-frame live-stage" id="live-stage" data-mode="{{ mode }}" data-hls="{{ hls_url }}"
+         data-mjpeg="{{ mjpeg_url }}" data-status="{{ url_for('admin.live_status') }}"
+         data-running="{{ 1 if dev.running else 0 }}" data-camera="{{ 1 if dev.camera else 0 }}" data-mic="{{ 1 if dev.mic else 0 }}">
+      <video id="live-video" class="live-video" data-live playsinline muted autoplay controls
+             aria-label="Live feed of the monitored road, with the microphone's sound"></video>
+      {# waiting for the picture: Apple's activity indicator on a disc of liquid glass #}
+      <div class="live-load" id="live-load" role="status" aria-live="polite">
+        <span class="glass-spin" aria-hidden="true">{% for i in range(12) %}<i style="--i:{{ i }}"></i>{% endfor %}</span>
+        <p id="live-load-text">{{ 'Camera reconnecting…' if mode == 'reconnecting' else 'Connecting…' }}</p>
+      </div>
+      {# nothing to show: a still card, no spinner #}
+      <div class="live-off" id="live-off" role="status">
+        <div class="live-off-card">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M15 15.5V17a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 17V8a1.5 1.5 0 0 1 1.5-1.5H6"/><path d="M10 6.5h3.5A1.5 1.5 0 0 1 15 8v3.5l5-3.5v8.5"/></svg>
+          <p class="live-off-title">Live feed is offline</p>
+          <p class="live-off-sub" id="live-off-sub">{{ 'It starts when the detector is running.' if not dev.running else 'The camera and microphone are reconnecting.' }}</p>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="live-frame live-stage" data-mode="offline">
+      <div class="live-off">
+        <div class="live-off-card">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M15 15.5V17a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 17V8a1.5 1.5 0 0 1 1.5-1.5H6"/><path d="M10 6.5h3.5A1.5 1.5 0 0 1 15 8v3.5l5-3.5v8.5"/></svg>
+          <p class="live-off-title">No live feed address yet</p>
+          <p class="live-off-sub">Add the detector's address in Settings, like http://localhost:5001.</p>
+          <a class="btn btn-sm btn-primary live-off-btn" href="{{ url_for('admin.settings') }}">Open Settings</a>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+  <div class="live-info">
+    <div class="status devstat {{ dev.level }}" id="devstat" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span><span id="devstat-text">{{ dev.sentence }}</span>
+    </div>
+    <span class="muted live-details" id="devstat-details">{{ dev.details }}</span>
+  </div>
+</section>
+<script src="{{ url_for('static', filename='hls.light.min.js') }}?v=1.6.13"></script>
+<script src="{{ url_for('static', filename='live.js') }}?v=4"></script>
+{% endblock %}

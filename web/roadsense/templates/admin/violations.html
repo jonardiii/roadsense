@@ -1,0 +1,80 @@
+{% extends "app.html" %}
+{% from "_export.html" import export_icon %}
+{% from "_trash.html" import trash %}
+{% block title %}Violations | RoadSense{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Violations</h1><p>{{ total }} record{{ '' if total == 1 else 's' }} match.</p></div>
+  <a class="btn btn-ghost btn-sm btn-export" href="{{ url_for('admin.reports_csv', date_from=args.get('date_from'), date_to=args.get('date_to')) }}">{{ export_icon() }}Export CSV</a>
+</div>
+
+<form class="panel filters" method="get">
+  <div class="field"><label for="q">Plate</label><input id="q" name="q" type="text" autocomplete="off" value="{{ args.get('q', '') }}" placeholder="ABC1234"></div>
+  <div class="field"><label for="type">Type</label>
+    <select id="type" name="type"><option value="">All</option>
+      <option value="speeding" {{ 'selected' if args.get('type') == 'speeding' }}>Speeding</option>
+      <option value="honking" {{ 'selected' if args.get('type') == 'honking' }}>Honking</option></select></div>
+  <div class="field"><label for="status">Status</label>
+    <select id="status" name="status"><option value="">All</option>
+      {% for s in ('flagged', 'under_review', 'resolved', 'dismissed') %}
+        <option value="{{ s }}" {{ 'selected' if args.get('status') == s }}>{{ s | label }}</option>
+      {% endfor %}</select></div>
+  <div class="field"><label for="date_from">From</label><input id="date_from" name="date_from" type="date" value="{{ args.get('date_from', '') }}"></div>
+  <div class="field"><label for="date_to">To</label><input id="date_to" name="date_to" type="date" value="{{ args.get('date_to', '') }}"></div>
+  <div class="filter-actions"><button class="btn btn-primary" type="submit">Filter</button>
+  <a class="btn btn-ghost" href="{{ url_for('admin.violations') }}">Clear</a></div>
+</form>
+
+<section class="panel">
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Record</th><th>Detected</th><th>Type</th><th class="opt">Vehicle</th><th>Plate</th><th>Driver</th><th>Reading</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for v in rows %}
+      <tr data-row="violation-{{ v.id }}">
+        <td><a class="rec" href="{{ url_for('admin.violation_detail', vid=v.id) }}">{{ v.record_id or v.id }}</a></td>
+        <td>{{ v.detected_at | when }}</td>
+        <td>{{ v.type | label }}</td>
+        <td class="opt">{% if v.horn_source == 'none' %}<span class="muted">Not in view</span>{% else %}{{ (v.vehicle_class or '-') | capitalize }}{% endif %}</td>
+        <td>{% if v.plate %}<span class="plate">{{ v.plate | plate }}</span>{% else %}<span class="muted">Not read</span>{% endif %}</td>
+        <td>{{ v.full_name or 'Not registered' }}</td>
+        <td class="num">{% if v.type == 'speeding' %}{{ '%.1f' | format(v.speed_kmh) }} km/h{% elif v.db_level %}{{ '%.1f' | format(v.db_level) }} dB{% else %}-{% endif %}</td>
+        <td><span class="chip chip-{{ v.status }}">{{ v.status | label }}</span></td>
+        <td class="actions">
+          <form class="inline" method="post" action="{{ url_for('admin.delete_violation', vid=v.id) }}" data-confirm="This removes the {{ v.type }} violation {{ v.record_id or v.id }}. You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="Delete this {{ v.type }} violation?" data-confirm-ok="Delete" data-confirm-tone="danger">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+            <button class="btn btn-ghost btn-sm btn-danger btn-icon" type="submit" title="Delete" aria-label="Delete violation {{ v.record_id or v.id }}">{{ trash() }}</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="pager">
+    {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.violations', page=page - 1, **args) }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.violations', page=page + 1, **args) }}">Next</a>{% endif %}
+  </div>
+  {% else %}
+    <p class="empty">No violations match these filters.</p>
+  {% endif %}
+</section>
+{% if total %}
+<section class="panel">
+  <h2>Delete records</h2>
+  <p class="muted">Deletes all {{ total }} record{{ '' if total == 1 else 's' }} that match the filters above, together with their photos, appeals and text message logs. Clear the filters first to delete everything. You can undo it for {{ undo_seconds }} seconds afterwards. Use it to remove test data.</p>
+  {#- the bold title names what is deleted: "Delete this speeding violation?", "Delete this honking violation?",
+      or, when both kinds are there, "Delete this speeding and honking violation?" (plural when there are more) #}
+  {%- set kinds = 'speeding and honking' if n_speeding and n_honking else ('speeding' if n_speeding else 'honking') %}
+  {%- set one_each = total == 1 or (n_speeding == 1 and n_honking == 1) %}
+  {%- set delete_title = ('Delete this ' ~ kinds ~ ' violation?') if one_each else ('Delete these ' ~ kinds ~ ' violations?') %}
+  <form method="post" action="{{ url_for('admin.delete_matching_violations') }}" data-confirm="This removes {{ violation_count(n_speeding, n_honking) }}. You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="{{ delete_title }}" data-confirm-ok="Delete all" data-confirm-tone="danger">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, val in args.items() %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endfor %}
+    <div class="field"><label for="confirm">Type DELETE to confirm</label><input id="confirm" name="confirm" type="text" autocomplete="off" placeholder="DELETE"></div>
+    <button class="btn btn-danger" type="submit">{{ trash() }}Delete {{ total }} record{{ '' if total == 1 else 's' }}</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

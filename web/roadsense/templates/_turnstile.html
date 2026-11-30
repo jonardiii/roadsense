@@ -1,0 +1,6 @@
+{# The "I am human" check (captcha.py), only when Turnstile keys are saved in Settings #}
+{% set ts_key = turnstile_site_key() %}
+{% if ts_key %}
+  <div class="turnstile"><div class="cf-turnstile" data-sitekey="{{ ts_key }}" data-theme="auto" data-size="flexible"></div></div>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{% endif %}

@@ -1,0 +1,1001 @@
+file,kind,is_horn,freq,horn,voice,alarm,heard
+100032-3-0-0.wav,dog_bark,False,False,0.9283638757346525,0.0,0.0,"Domestic animals, pets 0.45; Dog 0.42; Animal 0.29"
+100263-2-0-117.wav,children_playing,False,False,0.7777520714887342,0.0,0.0,Speech 0.68; Screaming 0.20; Animal 0.10
+100263-2-0-121.wav,children_playing,False,False,0.17203279169805027,0.0,0.0,Speech 0.54; Crow 0.36; Caw 0.29
+100263-2-0-126.wav,children_playing,False,False,0.4990587039978212,0.0,0.0,"Speech 0.99; Outside, urban or manmade 0.02; Television 0.01"
+100263-2-0-137.wav,children_playing,False,False,0.21473750291914712,0.0,0.0,"Speech 0.46; Livestock, farm animals, working animals 0.15; Children playing 0.09"
+100263-2-0-143.wav,children_playing,False,False,0.1069563336559496,0.0,0.0,Speech 0.85; Crow 0.20; Animal 0.20
+100263-2-0-161.wav,children_playing,False,False,0.15614363790068334,0.0,0.0,Speech 0.59; Silence 0.46; Animal 0.14
+100263-2-0-3.wav,children_playing,False,False,0.8783827651683224,0.0,0.0,"Animal 0.76; Livestock, farm animals, working animals 0.42; Fowl 0.38"
+100263-2-0-36.wav,children_playing,False,False,0.25137733294742176,0.0,0.0,"Silence 0.45; Animal 0.34; Livestock, farm animals, working animals 0.32"
+100648-1-0-0.wav,car_horn,True,False,0.32438739326070076,0.0,0.0,"Speech 0.21; Television 0.04; Inside, public space 0.03"
+100648-1-1-0.wav,car_horn,True,False,0.6624033599224367,0.0,0.0,Speech 0.83; Crowd 0.04; Chatter 0.04
+100648-1-2-0.wav,car_horn,True,False,0.4875548577392129,0.0,0.0,"Chink, clink 0.11; Glass 0.11; Speech 0.08"
+100648-1-3-0.wav,car_horn,True,False,0.9617090867156864,0.0,0.0,"Traffic noise, roadway noise 0.49; Vehicle 0.33; Motor vehicle (road) 0.19"
+100648-1-4-0.wav,car_horn,True,True,0.9983604475819687,0.0,0.0,"Vehicle horn, car horn, honking 0.58; Traffic noise, roadway noise 0.44; Toot 0.29"
+100652-3-0-0.wav,dog_bark,False,False,0.05941034601806883,0.0,0.0,"Animal 1.00; Domestic animals, pets 1.00; Dog 0.99"
+100652-3-0-1.wav,dog_bark,False,False,0.0628318325995352,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.98"
+100652-3-0-2.wav,dog_bark,False,False,0.1629857190034273,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.98"
+100652-3-0-3.wav,dog_bark,False,False,0.05624533188807766,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.99"
+100795-3-0-0.wav,dog_bark,False,False,0.13811194272126995,0.0,0.0,"Animal 1.00; Domestic animals, pets 1.00; Dog 0.99"
+100795-3-1-0.wav,dog_bark,False,False,0.07503340588292802,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.98"
+100795-3-1-1.wav,dog_bark,False,False,0.049802719839279544,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.98"
+100795-3-1-2.wav,dog_bark,False,False,0.07968660946662677,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.99"
+100852-0-0-0.wav,air_conditioner,False,False,0.03559856407513805,0.0,0.0,Vehicle 0.81; Engine 0.23; Motor vehicle (road) 0.21
+100852-0-0-1.wav,air_conditioner,False,False,0.030658427779059787,0.0,0.0,Vehicle 0.76; Engine 0.25; Car 0.21
+100852-0-0-10.wav,air_conditioner,False,False,0.028850542004179722,0.0,0.0,Vehicle 0.70; Engine 0.25; Motor vehicle (road) 0.18
+100852-0-0-11.wav,air_conditioner,False,False,0.011132510342795339,0.0,0.0,Vehicle 0.63; Fire 0.25; Engine 0.21
+100852-0-0-12.wav,air_conditioner,False,False,0.012946933675343398,0.0,0.0,Vehicle 0.73; Motor vehicle (road) 0.15; Engine 0.13
+100852-0-0-13.wav,air_conditioner,False,False,0.004172960013176081,0.0,0.0,Vehicle 0.71; Water 0.21; Waterfall 0.20
+100852-0-0-14.wav,air_conditioner,False,False,0.008125151215309122,0.0,0.0,Vehicle 0.76; Engine 0.22; Rain 0.20
+100852-0-0-15.wav,air_conditioner,False,False,0.021647371650798643,0.0,0.0,Vehicle 0.72; Car 0.24; Motor vehicle (road) 0.20
+100852-0-0-16.wav,air_conditioner,False,False,0.020500996770157917,0.0,0.0,Vehicle 0.71; Rain 0.22; Car 0.19
+100852-0-0-17.wav,air_conditioner,False,False,0.019873383864133797,0.0,0.0,Vehicle 0.81; Engine 0.27; Motor vehicle (road) 0.21
+100852-0-0-18.wav,air_conditioner,False,False,0.011269138244890932,0.0,0.0,Vehicle 0.66; Engine 0.20; Car 0.19
+100852-0-0-19.wav,air_conditioner,False,False,0.021456425924907128,0.0,0.0,Vehicle 0.75; Car 0.26; White noise 0.26
+100852-0-0-2.wav,air_conditioner,False,False,0.05428801853393848,0.0,0.0,Vehicle 0.79; Engine 0.24; Idling 0.19
+100852-0-0-20.wav,air_conditioner,False,False,0.04179554879792227,0.0,0.0,Vehicle 0.69; Engine 0.43; Idling 0.36
+100852-0-0-21.wav,air_conditioner,False,False,0.06830697428920227,0.0,0.0,Vehicle 0.77; Engine 0.31; Idling 0.26
+100852-0-0-22.wav,air_conditioner,False,False,0.04966977631215709,0.0,0.0,Vehicle 0.73; Engine 0.32; Car 0.24
+100852-0-0-23.wav,air_conditioner,False,False,0.00953197847950108,0.0,0.0,Vehicle 0.66; White noise 0.31; Engine 0.29
+100852-0-0-24.wav,air_conditioner,False,False,0.02248843112291543,0.0,0.0,Vehicle 0.63; White noise 0.23; Engine 0.21
+100852-0-0-25.wav,air_conditioner,False,False,0.05016484558442406,0.0,0.0,Vehicle 0.69; Engine 0.22; Car 0.18
+100852-0-0-26.wav,air_conditioner,False,False,0.04748078052807035,0.0,0.0,Vehicle 0.73; Engine 0.19; Car 0.17
+100852-0-0-27.wav,air_conditioner,False,False,0.014549363318815345,0.0,0.0,Vehicle 0.77; White noise 0.22; Engine 0.18
+100852-0-0-28.wav,air_conditioner,False,False,0.021849665240293314,0.0,0.0,Vehicle 0.82; Engine 0.22; Idling 0.21
+100852-0-0-29.wav,air_conditioner,False,False,0.03591797054007606,0.0,0.0,Vehicle 0.83; Engine 0.43; Idling 0.22
+100852-0-0-3.wav,air_conditioner,False,False,0.06559673706568173,0.0,0.0,Vehicle 0.81; Engine 0.35; Idling 0.20
+100852-0-0-30.wav,air_conditioner,False,False,0.01532244880163673,0.0,0.0,Vehicle 0.64; Engine 0.40; Car 0.18
+100852-0-0-4.wav,air_conditioner,False,False,0.07144410892242525,0.0,0.0,Vehicle 0.86; Engine 0.26; Motor vehicle (road) 0.17
+100852-0-0-5.wav,air_conditioner,False,False,0.02878075508706119,0.0,0.0,Vehicle 0.81; Motor vehicle (road) 0.18; Car 0.18
+100852-0-0-6.wav,air_conditioner,False,False,0.02979371035361107,0.0,0.0,Vehicle 0.75; Engine 0.28; Idling 0.25
+100852-0-0-7.wav,air_conditioner,False,False,0.44422714880032815,0.0,0.0,Vehicle 0.84; Engine 0.17; Motor vehicle (road) 0.16
+100852-0-0-8.wav,air_conditioner,False,False,0.07287569327838045,0.0,0.0,Vehicle 0.86; Engine 0.21; Motor vehicle (road) 0.19
+100852-0-0-9.wav,air_conditioner,False,False,0.024275094702880258,0.0,0.0,Vehicle 0.75; Car 0.29; Engine 0.22
+101281-3-0-0.wav,dog_bark,False,False,0.0015356604292311735,0.0,0.0,"Music 0.39; Domestic animals, pets 0.35; Dog 0.32"
+101281-3-0-14.wav,dog_bark,False,False,0.12384353150574529,0.0,0.0,"Animal 0.75; Dog 0.68; Domestic animals, pets 0.66"
+101281-3-0-5.wav,dog_bark,False,False,0.019260159264598568,0.0,0.0,Speech 0.82; Steam 0.65; Water 0.63
+101382-2-0-10.wav,children_playing,False,False,0.9608387496473642,0.0,0.0,Speech 0.97; Children playing 0.34; Laughter 0.32
+101382-2-0-12.wav,children_playing,False,False,0.9838526268019777,0.0,0.0,Speech 0.97; Laughter 0.36; Snicker 0.27
+101382-2-0-20.wav,children_playing,False,False,0.6179351760265681,0.0,0.0,"Speech 0.95; Children playing 0.69; Child speech, kid speaking 0.60"
+101382-2-0-21.wav,children_playing,False,False,0.7424688511083449,0.0,0.0,"Speech 0.92; Children playing 0.65; Child speech, kid speaking 0.29"
+101382-2-0-29.wav,children_playing,False,False,0.48978854894779245,0.0,0.0,"Speech 0.98; Children playing 0.78; Child speech, kid speaking 0.64"
+101382-2-0-33.wav,children_playing,False,False,0.9676349308368604,0.0,0.0,"Speech 0.83; Children playing 0.31; Child speech, kid speaking 0.20"
+101382-2-0-42.wav,children_playing,False,False,0.917021835782521,0.0,0.0,"Speech 0.93; Child speech, kid speaking 0.40; Children playing 0.30"
+101382-2-0-45.wav,children_playing,False,False,0.09709512001429124,0.0,0.0,"Speech 0.93; Child speech, kid speaking 0.18; Animal 0.14"
+101415-3-0-2.wav,dog_bark,False,False,0.006293495471032591,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+101415-3-0-3.wav,dog_bark,False,False,0.05723754069102542,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.98"
+101415-3-0-8.wav,dog_bark,False,False,0.0650337028472356,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.99"
+101729-0-0-1.wav,air_conditioner,False,False,0.008046432198333371,0.0,0.0,Insect 0.98; Cricket 0.97; Wild animals 0.95
+101729-0-0-11.wav,air_conditioner,False,False,0.054955736489659505,0.0,0.0,Cricket 0.98; Insect 0.98; Wild animals 0.96
+101729-0-0-12.wav,air_conditioner,False,False,0.010778059669355423,0.0,0.0,Insect 0.98; Wild animals 0.96; Cricket 0.96
+101729-0-0-13.wav,air_conditioner,False,False,0.001488045666681511,0.0,0.0,Animal 0.86; Cricket 0.84; Insect 0.84
+101729-0-0-14.wav,air_conditioner,False,False,8.345876824687593e-05,0.0,0.0,Insect 0.96; Cricket 0.95; Wild animals 0.93
+101729-0-0-16.wav,air_conditioner,False,False,0.03973852086658496,0.0,0.0,Insect 0.95; Cricket 0.95; Wild animals 0.94
+101729-0-0-17.wav,air_conditioner,False,False,0.006381351787487148,0.0,0.0,Insect 0.97; Cricket 0.96; Wild animals 0.96
+101729-0-0-18.wav,air_conditioner,False,False,0.011538700333126338,0.0,0.0,Wild animals 0.99; Insect 0.98; Animal 0.98
+101729-0-0-19.wav,air_conditioner,False,False,2.7379057655804366e-05,0.0,0.0,Insect 0.95; Cricket 0.94; Wild animals 0.92
+101729-0-0-21.wav,air_conditioner,False,True,0.0012580665581812416,0.0,0.0,Cricket 0.95; Animal 0.94; Insect 0.94
+101729-0-0-22.wav,air_conditioner,False,False,0.0001740094291874551,0.0,0.0,Insect 0.99; Wild animals 0.99; Cricket 0.99
+101729-0-0-23.wav,air_conditioner,False,False,0.000836660180836495,0.0,0.0,Wild animals 0.99; Animal 0.99; Insect 0.99
+101729-0-0-24.wav,air_conditioner,False,True,0.024740697322498707,0.0,0.0,Wild animals 0.97; Animal 0.97; Insect 0.97
+101729-0-0-26.wav,air_conditioner,False,False,0.0012226117121561153,0.0,0.0,Insect 0.98; Cricket 0.97; Wild animals 0.97
+101729-0-0-28.wav,air_conditioner,False,True,0.029464056548360002,0.0,0.0,Animal 0.92; Wild animals 0.91; Cricket 0.90
+101729-0-0-29.wav,air_conditioner,False,False,0.04815835142889125,0.0,0.0,Insect 0.99; Wild animals 0.98; Animal 0.97
+101729-0-0-3.wav,air_conditioner,False,False,0.02447411430084786,0.0,0.0,Insect 0.99; Cricket 0.98; Wild animals 0.98
+101729-0-0-32.wav,air_conditioner,False,False,3.6012415510015107e-06,0.0,0.0,Insect 0.98; Cricket 0.96; Wild animals 0.95
+101729-0-0-33.wav,air_conditioner,False,False,0.001441874882539612,0.0,0.0,Animal 0.92; Wild animals 0.91; Cricket 0.90
+101729-0-0-36.wav,air_conditioner,False,False,3.3424837071252706e-07,0.0,0.0,Insect 0.99; Cricket 0.98; Wild animals 0.98
+101729-0-0-37.wav,air_conditioner,False,False,0.00030518450009908737,0.0,0.0,Wild animals 0.97; Animal 0.96; Insect 0.95
+101729-0-0-38.wav,air_conditioner,False,False,8.15637337309576e-05,0.0,0.0,Insect 0.98; Cricket 0.97; Wild animals 0.96
+101729-0-0-39.wav,air_conditioner,False,False,0.00010177462718143494,0.0,0.0,Insect 0.98; Cricket 0.96; Wild animals 0.96
+101729-0-0-4.wav,air_conditioner,False,False,0.012074640398542294,0.0,0.0,Insect 0.95; Cricket 0.94; Wild animals 0.93
+101729-0-0-40.wav,air_conditioner,False,False,4.794914087419349e-05,0.0,0.0,Cricket 0.94; Wild animals 0.93; Insect 0.93
+101729-0-0-6.wav,air_conditioner,False,False,0.004334513686280083,0.0,0.0,Animal 0.91; Cricket 0.89; Insect 0.89
+101729-0-0-9.wav,air_conditioner,False,False,5.1340545473524505e-06,0.0,0.0,Insect 0.99; Wild animals 0.98; Cricket 0.98
+101848-9-0-0.wav,street_music,False,True,0.3304850224694044,0.0,0.0,Music 0.99; Flamenco 0.63; Music of Latin America 0.48
+101848-9-0-1.wav,street_music,False,True,0.42889763719572177,0.0,0.0,Music 1.00; Speech 0.56; Flamenco 0.27
+101848-9-0-2.wav,street_music,False,False,0.5216814229296529,0.0,0.0,Music 0.99; Flamenco 0.24; Music of Latin America 0.21
+101848-9-0-3.wav,street_music,False,False,0.600883017303273,0.0,0.0,Music 1.00; Musical instrument 0.37; Flamenco 0.35
+101848-9-0-8.wav,street_music,False,True,0.3130627070963259,0.0,0.0,Music 0.93; Speech 0.80; Singing 0.05
+101848-9-0-9.wav,street_music,False,False,0.9849063292539149,0.0,0.0,Music 0.87; Speech 0.34; Steelpan 0.09
+102102-3-0-0.wav,dog_bark,False,False,0.29818463374975673,0.0,0.0,Speech 0.79; Clip-clop 0.51; Horse 0.45
+102103-3-0-0.wav,dog_bark,False,False,0.3758311757491738,0.0,0.0,"Speech 0.09; Outside, rural or natural 0.05; Bicycle 0.05"
+102103-3-1-0.wav,dog_bark,False,False,0.6783616360897743,0.0,0.0,Vehicle 0.06; Motor vehicle (road) 0.05; Speech 0.04
+102104-3-0-0.wav,dog_bark,False,False,0.12562536587472595,0.0,0.0,"Splash, splatter 0.26; Dog 0.22; Slosh 0.20"
+102105-3-0-0.wav,dog_bark,False,False,0.012707140943033818,0.0,0.0,"Dog 0.64; Domestic animals, pets 0.55; Speech 0.52"
+102106-3-0-0.wav,dog_bark,False,False,0.128277744772679,0.0,0.0,"Animal 0.63; Dog 0.62; Domestic animals, pets 0.54"
+102305-6-0-0.wav,gun_shot,False,False,0.6207624101310059,0.0,0.0,Fireworks 0.92; Explosion 0.87; Silence 0.85
+102547-3-0-2.wav,dog_bark,False,False,0.0585851890617835,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+102547-3-0-7.wav,dog_bark,False,False,0.7634717104711022,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+102547-3-0-8.wav,dog_bark,False,False,0.2118239439762315,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 1.00"
+102842-3-0-1.wav,dog_bark,False,False,0.08553190984916557,0.0,0.0,Owl 0.87; Whimper 0.61; Hoot 0.51
+102842-3-1-0.wav,dog_bark,False,True,0.08491748831881803,0.0,0.0,"Speech 0.84; Insect 0.47; Bee, wasp, etc. 0.34"
+102842-3-1-5.wav,dog_bark,False,True,0.36927839073731217,0.0,0.0,"Rowboat, canoe, kayak 0.70; Animal 0.70; Speech 0.64"
+102842-3-1-6.wav,dog_bark,False,True,0.10169287377783233,0.0,0.0,"Speech 0.82; Animal 0.74; Domestic animals, pets 0.52"
+102853-8-0-0.wav,siren,False,False,0.7570341319251792,0.0,0.0,Emergency vehicle 0.86; Police car (siren) 0.74; Ambulance (siren) 0.74
+102853-8-0-1.wav,siren,False,False,0.7665008729711564,0.0,0.0,Emergency vehicle 0.84; Motor vehicle (road) 0.70; Siren 0.66
+102853-8-0-2.wav,siren,False,False,0.6150410709183424,0.0,0.0,Emergency vehicle 0.79; Siren 0.64; Motor vehicle (road) 0.63
+102853-8-0-3.wav,siren,False,False,0.7676741954541233,0.0,0.0,Emergency vehicle 0.86; Vehicle 0.78; Motor vehicle (road) 0.70
+102853-8-0-4.wav,siren,False,False,0.2543580908728352,0.0,0.0,Emergency vehicle 0.83; Vehicle 0.76; Motor vehicle (road) 0.66
+102853-8-0-5.wav,siren,False,False,0.11338147263199834,0.0,0.0,Vehicle 0.68; Emergency vehicle 0.40; Ambulance (siren) 0.38
+102853-8-0-6.wav,siren,False,False,0.17971807485762706,0.0,0.0,"Vehicle 0.64; Traffic noise, roadway noise 0.51; Motor vehicle (road) 0.33"
+102853-8-1-0.wav,siren,False,False,0.3795986422142203,0.0,0.0,Vehicle 0.80; Emergency vehicle 0.61; Motor vehicle (road) 0.45
+102857-5-0-0.wav,engine_idling,False,False,0.06241516602520493,0.0,0.0,Engine 0.47; Idling 0.36; Medium engine (mid frequency) 0.28
+102857-5-0-1.wav,engine_idling,False,False,0.07167003078407574,0.0,0.0,Engine 0.55; Vibration 0.37; Idling 0.36
+102857-5-0-10.wav,engine_idling,False,False,0.015643196844078704,0.0,0.0,Vehicle 0.58; Engine 0.54; Idling 0.38
+102857-5-0-11.wav,engine_idling,False,False,0.01675292361319674,0.0,0.0,Engine 0.62; Idling 0.47; Medium engine (mid frequency) 0.41
+102857-5-0-12.wav,engine_idling,False,False,0.01583816777019903,0.0,0.0,Engine 0.52; Idling 0.43; Medium engine (mid frequency) 0.33
+102857-5-0-13.wav,engine_idling,False,False,0.014313753506793125,0.0,0.0,Engine 0.61; Idling 0.42; Medium engine (mid frequency) 0.39
+102857-5-0-14.wav,engine_idling,False,False,0.008675609534634265,0.0,0.0,Engine 0.57; Idling 0.45; Medium engine (mid frequency) 0.34
+102857-5-0-15.wav,engine_idling,False,False,0.024816456893142633,0.0,0.0,Engine 0.61; Idling 0.44; Medium engine (mid frequency) 0.34
+102857-5-0-16.wav,engine_idling,False,False,0.025543267724908367,0.0,0.0,Engine 0.61; Idling 0.42; Medium engine (mid frequency) 0.35
+102857-5-0-17.wav,engine_idling,False,False,0.039209579346899615,0.0,0.0,Engine 0.54; Idling 0.35; Medium engine (mid frequency) 0.30
+102857-5-0-18.wav,engine_idling,False,False,0.014751758405172172,0.0,0.0,Engine 0.47; Idling 0.33; Medium engine (mid frequency) 0.26
+102857-5-0-19.wav,engine_idling,False,False,0.0017300978859654736,0.0,0.0,Engine 0.58; Idling 0.41; Medium engine (mid frequency) 0.35
+102857-5-0-2.wav,engine_idling,False,False,0.04714070462042938,0.0,0.0,Engine 0.64; Idling 0.56; Medium engine (mid frequency) 0.39
+102857-5-0-20.wav,engine_idling,False,False,0.008862348889254525,0.0,0.0,Engine 0.42; Pump (liquid) 0.37; Idling 0.30
+102857-5-0-21.wav,engine_idling,False,False,0.0312539823557489,0.0,0.0,"Engine 0.56; Idling 0.40; Motorboat, speedboat 0.35"
+102857-5-0-22.wav,engine_idling,False,False,0.02924748711806194,0.0,0.0,Engine 0.59; Idling 0.40; Vehicle 0.35
+102857-5-0-23.wav,engine_idling,False,False,0.010340694242898978,0.0,0.0,"Engine 0.45; Vehicle 0.41; Motorboat, speedboat 0.38"
+102857-5-0-24.wav,engine_idling,False,False,0.02006968786924755,0.0,0.0,Engine 0.61; Idling 0.44; Vehicle 0.38
+102857-5-0-25.wav,engine_idling,False,False,0.040814779215373444,0.0,0.0,Engine 0.69; Idling 0.56; Medium engine (mid frequency) 0.45
+102857-5-0-26.wav,engine_idling,False,False,0.037466398370112744,0.0,0.0,Engine 0.50; Idling 0.38; Medium engine (mid frequency) 0.30
+102857-5-0-27.wav,engine_idling,False,False,0.013449382816396361,0.0,0.0,Engine 0.49; Sewing machine 0.34; Idling 0.34
+102857-5-0-28.wav,engine_idling,False,False,0.019292130419320486,0.0,0.0,Engine 0.42; Idling 0.30; Vibration 0.29
+102857-5-0-29.wav,engine_idling,False,False,0.026352814445042165,0.0,0.0,Engine 0.71; Idling 0.60; Medium engine (mid frequency) 0.48
+102857-5-0-3.wav,engine_idling,False,False,0.023940985461707934,0.0,0.0,Engine 0.70; Idling 0.49; Medium engine (mid frequency) 0.43
+102857-5-0-30.wav,engine_idling,False,False,0.03299153438413581,0.0,0.0,Engine 0.65; Idling 0.43; Medium engine (mid frequency) 0.38
+102857-5-0-4.wav,engine_idling,False,False,0.01383098771311619,0.0,0.0,Engine 0.55; Idling 0.39; Sewing machine 0.39
+102857-5-0-5.wav,engine_idling,False,False,0.015451497624672817,0.0,0.0,Engine 0.53; Idling 0.40; Mechanisms 0.38
+102857-5-0-6.wav,engine_idling,False,False,0.03574338573920667,0.0,0.0,Engine 0.74; Idling 0.55; Mechanisms 0.49
+102857-5-0-7.wav,engine_idling,False,False,0.036868154379731614,0.0,0.0,Mechanisms 0.58; Engine 0.57; Sewing machine 0.52
+102857-5-0-8.wav,engine_idling,False,False,0.018374706338239302,0.0,0.0,Sewing machine 0.66; Engine 0.63; Mechanisms 0.60
+102857-5-0-9.wav,engine_idling,False,False,0.029583090827451558,0.0,0.0,Engine 0.57; Idling 0.38; Medium engine (mid frequency) 0.34
+102858-5-0-0.wav,engine_idling,False,False,0.05119213090654863,0.0,0.0,Sewing machine 0.55; Mechanisms 0.49; Engine 0.45
+102858-5-0-1.wav,engine_idling,False,False,0.1006804917675302,0.0,0.0,Engine 0.57; Sewing machine 0.52; Vehicle 0.37
+102871-8-0-0.wav,siren,False,False,0.7726163905881922,0.0,0.0,Siren 0.89; Alarm 0.86; Emergency vehicle 0.85
+102871-8-0-1.wav,siren,False,False,0.7324751821990866,0.0,0.0,Siren 0.86; Alarm 0.85; Emergency vehicle 0.84
+102871-8-0-10.wav,siren,False,False,0.8191397714137807,0.0,0.0,Siren 0.96; Alarm 0.95; Emergency vehicle 0.93
+102871-8-0-11.wav,siren,False,True,0.6125402458456108,0.0,0.0,Siren 0.92; Alarm 0.91; Emergency vehicle 0.82
+102871-8-0-12.wav,siren,False,False,0.7859218521898211,0.0,0.0,Siren 0.92; Ambulance (siren) 0.89; Alarm 0.89
+102871-8-0-13.wav,siren,False,False,0.6664440645971605,0.0,0.0,Siren 0.90; Ambulance (siren) 0.89; Alarm 0.87
+102871-8-0-14.wav,siren,False,False,0.7320096192725243,0.0,0.0,Emergency vehicle 0.76; Siren 0.60; Vehicle 0.59
+102871-8-0-15.wav,siren,False,False,0.36873967590593065,0.0,0.0,Emergency vehicle 0.69; Ambulance (siren) 0.60; Siren 0.58
+102871-8-0-2.wav,siren,False,True,0.8071460101280168,0.0,0.0,Emergency vehicle 0.87; Siren 0.83; Vehicle 0.82
+102871-8-0-3.wav,siren,False,False,0.70402475567158,0.0,0.0,Emergency vehicle 0.91; Siren 0.88; Alarm 0.87
+102871-8-0-4.wav,siren,False,False,0.732387344386381,0.0,0.0,Emergency vehicle 0.92; Ambulance (siren) 0.92; Alarm 0.91
+102871-8-0-5.wav,siren,False,False,0.7350635620486787,0.0,0.0,Emergency vehicle 0.92; Siren 0.89; Ambulance (siren) 0.88
+102871-8-0-6.wav,siren,False,False,0.7524396710360701,0.0,0.0,Siren 0.94; Alarm 0.94; Emergency vehicle 0.92
+102871-8-0-7.wav,siren,False,False,0.7244376772349278,0.0,0.0,Ambulance (siren) 0.95; Emergency vehicle 0.95; Siren 0.94
+102871-8-0-8.wav,siren,False,False,0.8185838938544218,0.0,0.0,Emergency vehicle 0.96; Ambulance (siren) 0.94; Siren 0.93
+102871-8-0-9.wav,siren,False,False,0.843481367466674,0.0,0.0,Siren 0.95; Emergency vehicle 0.94; Alarm 0.94
+103074-7-0-0.wav,jackhammer,False,False,0.017868316344948103,0.0,0.0,Sewing machine 0.97; Mechanisms 0.94; Engine 0.49
+103074-7-0-1.wav,jackhammer,False,False,0.008591478357106103,0.0,0.0,Sewing machine 0.41; Engine 0.31; Vehicle 0.30
+103074-7-0-2.wav,jackhammer,False,False,0.009792251384757892,0.0,0.0,Engine 0.58; Sewing machine 0.43; Idling 0.40
+103074-7-1-0.wav,jackhammer,False,False,0.014475323052505533,0.0,0.0,Sewing machine 0.92; Mechanisms 0.76; Engine 0.47
+103074-7-1-1.wav,jackhammer,False,True,0.015321661254860732,0.0,0.0,Sewing machine 0.44; Mechanisms 0.38; Vehicle 0.34
+103074-7-1-2.wav,jackhammer,False,True,0.011706974634248916,0.0,0.0,Engine 0.66; Idling 0.47; Medium engine (mid frequency) 0.40
+103074-7-1-3.wav,jackhammer,False,True,0.012712190582375804,0.0,0.0,Engine 0.58; Idling 0.37; Medium engine (mid frequency) 0.35
+103074-7-1-4.wav,jackhammer,False,False,0.020206338876023817,0.0,0.0,Engine 0.60; Mechanisms 0.56; Idling 0.40
+103074-7-1-5.wav,jackhammer,False,True,0.009956652872290861,0.0,0.0,Mechanisms 0.67; Sewing machine 0.46; Jackhammer 0.33
+103074-7-1-6.wav,jackhammer,False,False,0.007661043524119527,0.0,0.0,"Vehicle 0.72; Jackhammer 0.49; Motorboat, speedboat 0.28"
+103074-7-2-0.wav,jackhammer,False,False,0.024659545615158217,0.0,0.0,Jackhammer 0.51; Vehicle 0.33; Rattle 0.13
+103074-7-3-0.wav,jackhammer,False,False,0.07494845723199466,0.0,0.0,Engine 0.40; Vehicle 0.40; Idling 0.25
+103074-7-3-1.wav,jackhammer,False,False,0.016213591111506758,0.0,0.0,Pump (liquid) 0.41; Vehicle 0.40; Engine 0.34
+103074-7-3-2.wav,jackhammer,False,False,0.0015905113804882721,0.0,0.0,Engine 0.50; Medium engine (mid frequency) 0.37; Pump (liquid) 0.34
+103074-7-3-3.wav,jackhammer,False,False,0.004972785172184589,0.0,0.0,Vehicle 0.52; Sewing machine 0.43; Mechanisms 0.39
+103074-7-4-0.wav,jackhammer,False,False,0.035606645330411205,0.0,0.0,Sewing machine 0.89; Mechanisms 0.56; Engine 0.44
+103074-7-4-1.wav,jackhammer,False,False,0.016409048007982697,0.0,0.0,Sewing machine 0.57; Vehicle 0.47; Engine 0.44
+103074-7-4-2.wav,jackhammer,False,True,0.00935470858624052,0.0,0.0,Engine 0.44; Vehicle 0.35; Idling 0.28
+103074-7-4-3.wav,jackhammer,False,True,0.024207846210216887,0.0,0.0,Engine 0.55; Vehicle 0.51; Idling 0.38
+103074-7-4-4.wav,jackhammer,False,False,0.08846826538191678,0.0,0.0,Engine 0.66; Vehicle 0.50; Medium engine (mid frequency) 0.32
+103074-7-4-5.wav,jackhammer,False,False,0.059009087904493614,0.0,0.0,Engine 0.70; Medium engine (mid frequency) 0.42; Idling 0.40
+103074-7-4-6.wav,jackhammer,False,False,0.03047383312042028,0.0,0.0,Jackhammer 0.52; Engine 0.32; Vehicle 0.19
+103076-3-0-0.wav,dog_bark,False,False,0.14810915757146928,0.0,0.0,"Silence 1.00; Animal 0.97; Domestic animals, pets 0.94"
+103076-3-1-0.wav,dog_bark,False,False,0.1705124216212316,0.0,0.0,"Animal 0.86; Domestic animals, pets 0.85; Dog 0.85"
+103076-3-2-0.wav,dog_bark,False,False,0.0766057261510015,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.98; Dog 0.97"
+103199-4-0-0.wav,drilling,False,False,0.015184320233060595,0.0,0.0,Vehicle 0.57; Aircraft 0.38; Car 0.37
+103199-4-0-3.wav,drilling,False,False,0.006924294990339027,0.0,0.0,Vehicle 0.61; Car 0.35; Motor vehicle (road) 0.29
+103199-4-0-4.wav,drilling,False,False,0.0025969788948730175,0.0,0.0,Vehicle 0.79; Motor vehicle (road) 0.51; Car 0.50
+103199-4-0-5.wav,drilling,False,False,0.015974431314756374,0.0,0.0,Vehicle 0.85; Car 0.60; Motor vehicle (road) 0.58
+103199-4-0-6.wav,drilling,False,False,0.003453640860148491,0.0,0.0,Vehicle 0.71; Car 0.45; Motor vehicle (road) 0.42
+103199-4-1-0.wav,drilling,False,False,0.00906039300101546,0.0,0.0,Music 0.22; Vehicle 0.19; Motor vehicle (road) 0.15
+103199-4-2-0.wav,drilling,False,False,0.17351027015811463,0.0,0.0,Music 0.52; Vehicle 0.33; Car 0.30
+103199-4-2-1.wav,drilling,False,False,0.0302978896995753,0.0,0.0,Vehicle 0.60; Car 0.51; Motor vehicle (road) 0.48
+103199-4-2-10.wav,drilling,False,False,0.24159145264343068,0.0,0.0,Snake 0.57; Hiss 0.49; Vehicle 0.47
+103199-4-2-11.wav,drilling,False,False,0.12058376355917717,0.0,0.0,"Hiss 0.50; Steam 0.46; Whoosh, swoosh, swish 0.37"
+103199-4-2-2.wav,drilling,False,False,0.005427762635762947,0.0,0.0,Vehicle 0.57; Tools 0.46; Power tool 0.31
+103199-4-2-3.wav,drilling,False,False,1.3189283416408418e-05,0.0,0.0,Vehicle 0.65; Car 0.33; Motor vehicle (road) 0.31
+103199-4-2-4.wav,drilling,False,True,4.153397960938036e-08,0.0,0.0,Vehicle 0.75; Car 0.35; Motor vehicle (road) 0.33
+103199-4-2-5.wav,drilling,False,False,0.0006633278608753273,0.0,0.0,"Aircraft 0.56; Vehicle 0.50; Fixed-wing aircraft, airplane 0.38"
+103199-4-2-6.wav,drilling,False,False,2.0628257161719002e-05,0.0,0.0,Vehicle 0.33; Music 0.31; Tools 0.29
+103199-4-2-7.wav,drilling,False,False,2.164095110075673e-05,0.0,0.0,Rattle 0.46; Snake 0.45; Tools 0.38
+103199-4-2-8.wav,drilling,False,False,0.07436730097105035,0.0,0.0,Rail transport 0.46; Train 0.46; Vehicle 0.44
+103199-4-2-9.wav,drilling,False,False,0.030966252773701915,0.0,0.0,Hiss 0.45; Steam 0.45; Aircraft 0.43
+103199-4-4-0.wav,drilling,False,False,0.0034296734785167426,0.0,0.0,"Vehicle 0.21; Music 0.20; Whoosh, swoosh, swish 0.16"
+103199-4-6-0.wav,drilling,False,False,0.028060340115923926,0.0,0.0,Tools 0.24; Vehicle 0.23; Engine 0.19
+103199-4-7-2.wav,drilling,False,False,0.01297804288828101,0.0,0.0,Hiss 0.40; Pig 0.36; Steam 0.35
+103249-5-0-0.wav,engine_idling,False,False,0.3949484130052855,0.0,0.0,Vehicle 0.86; Motor vehicle (road) 0.25; Car 0.24
+103249-5-0-1.wav,engine_idling,False,False,0.37004497779763607,0.0,0.0,Vehicle 0.87; Motor vehicle (road) 0.28; Car 0.27
+103249-5-0-10.wav,engine_idling,False,False,0.40549574896139756,0.0,0.0,Vehicle 0.73; Motor vehicle (road) 0.26; Car 0.24
+103249-5-0-11.wav,engine_idling,False,False,0.21405060408910784,0.0,0.0,Vehicle 0.81; Motor vehicle (road) 0.30; Car 0.29
+103249-5-0-12.wav,engine_idling,False,False,0.30640007809321956,0.0,0.0,Vehicle 0.78; Truck 0.29; Motor vehicle (road) 0.22
+103249-5-0-13.wav,engine_idling,False,False,0.36658330031517694,0.0,0.0,Vehicle 0.87; Car 0.26; Motor vehicle (road) 0.25
+103249-5-0-14.wav,engine_idling,False,False,0.3760748303191471,0.0,0.0,Vehicle 0.89; Motor vehicle (road) 0.32; Car 0.22
+103249-5-0-15.wav,engine_idling,False,True,0.30634689635390705,0.0,0.0,Vehicle 0.91; Motor vehicle (road) 0.26; Car 0.24
+103249-5-0-16.wav,engine_idling,False,False,0.4706661423967813,0.0,0.0,Vehicle 0.86; Motor vehicle (road) 0.27; Car 0.25
+103249-5-0-17.wav,engine_idling,False,True,0.31174236954553763,0.0,0.0,Vehicle 0.90; Motor vehicle (road) 0.32; Car 0.32
+103249-5-0-18.wav,engine_idling,False,False,0.34420559220227503,0.0,0.0,Vehicle 0.73; Motor vehicle (road) 0.28; Car 0.24
+103249-5-0-19.wav,engine_idling,False,False,0.5344977813466437,0.0,0.0,Vehicle 0.71; Motor vehicle (road) 0.27; Car 0.22
+103249-5-0-2.wav,engine_idling,False,False,0.2806912715824098,0.0,0.0,Vehicle 0.86; Motor vehicle (road) 0.26; Car 0.24
+103249-5-0-3.wav,engine_idling,False,False,0.4077385850672103,0.0,0.0,Vehicle 0.82; Car 0.24; Motor vehicle (road) 0.22
+103249-5-0-4.wav,engine_idling,False,False,0.2702936279948038,0.0,0.0,Vehicle 0.85; Motor vehicle (road) 0.26; Car 0.25
+103249-5-0-5.wav,engine_idling,False,False,0.321616286050268,0.0,0.0,Vehicle 0.86; Motor vehicle (road) 0.27; Car 0.26
+103249-5-0-6.wav,engine_idling,False,False,0.26202037643591386,0.0,0.0,Vehicle 0.85; Car 0.39; Motor vehicle (road) 0.37
+103249-5-0-7.wav,engine_idling,False,False,0.15898480742543297,0.0,0.0,Vehicle 0.84; Motor vehicle (road) 0.31; Car 0.31
+103249-5-0-8.wav,engine_idling,False,False,0.17615128578307754,0.0,0.0,Vehicle 0.81; Motor vehicle (road) 0.31; Car 0.31
+103249-5-0-9.wav,engine_idling,False,False,0.36981934508045383,0.0,0.0,Vehicle 0.82; Motor vehicle (road) 0.31; Car 0.30
+103258-5-0-0.wav,engine_idling,False,False,0.05540268481270065,0.0,0.0,Vehicle 0.42; Car 0.18; Motor vehicle (road) 0.17
+103258-5-0-1.wav,engine_idling,False,False,0.07682959584167513,0.0,0.0,Wind 0.36; Vehicle 0.26; Rustling leaves 0.21
+103258-5-0-10.wav,engine_idling,False,False,0.08015474984572257,0.0,0.0,"Outside, rural or natural 0.22; Wind 0.20; Vehicle 0.20"
+103258-5-0-11.wav,engine_idling,False,False,0.050591236568147124,0.0,0.0,"Outside, rural or natural 0.24; Vehicle 0.24; Outside, urban or manmade 0.15"
+103258-5-0-12.wav,engine_idling,False,False,0.16669075885869236,0.0,0.0,"Vehicle 0.35; Silence 0.22; Outside, rural or natural 0.19"
+103258-5-0-13.wav,engine_idling,False,False,0.3894961170179886,0.0,0.0,White noise 0.48; Vehicle 0.32; Noise 0.22
+103258-5-0-14.wav,engine_idling,False,False,0.44192415905762894,0.0,0.0,Vehicle 0.36; White noise 0.24; Car 0.22
+103258-5-0-15.wav,engine_idling,False,False,0.0653871660828908,0.0,0.0,Vehicle 0.44; Motor vehicle (road) 0.21; Car 0.21
+103258-5-0-16.wav,engine_idling,False,True,0.19527750772040978,0.0,0.0,Vehicle 0.44; Car 0.21; Motor vehicle (road) 0.21
+103258-5-0-17.wav,engine_idling,False,True,0.2351023350186757,0.0,0.0,Vehicle 0.43; Motor vehicle (road) 0.22; Car 0.19
+103258-5-0-18.wav,engine_idling,False,True,0.6866640576044715,0.0,0.0,Vehicle 0.38; Silence 0.23; Car 0.18
+103258-5-0-19.wav,engine_idling,False,True,0.7992659479679591,0.0,0.0,Vehicle 0.38; Silence 0.23; Chime 0.22
+103258-5-0-2.wav,engine_idling,False,False,0.04977269594825862,0.0,0.0,Vehicle 0.41; Car 0.24; Motor vehicle (road) 0.23
+103258-5-0-3.wav,engine_idling,False,True,0.07246374827968946,0.0,0.0,Vehicle 0.33; Motor vehicle (road) 0.17; Car 0.17
+103258-5-0-4.wav,engine_idling,False,True,0.09307852255336418,0.0,0.0,"Vehicle 0.32; Wind 0.29; Outside, urban or manmade 0.21"
+103258-5-0-5.wav,engine_idling,False,False,0.2111434282899535,0.0,0.0,"Vehicle 0.42; Outside, urban or manmade 0.18; Car 0.17"
+103258-5-0-6.wav,engine_idling,False,True,0.17603335859198468,0.0,0.0,Vehicle 0.56; Car 0.23; Motor vehicle (road) 0.20
+103258-5-0-7.wav,engine_idling,False,False,0.18986288808005544,0.0,0.0,Vehicle 0.61; Wind 0.39; White noise 0.26
+103258-5-0-8.wav,engine_idling,False,True,0.12608092847809058,0.0,0.0,"Wind 0.26; Vehicle 0.19; Outside, urban or manmade 0.16"
+103258-5-0-9.wav,engine_idling,False,True,0.09587898477931177,0.0,0.0,"Vehicle 0.25; Outside, rural or natural 0.20; Outside, urban or manmade 0.15"
+103357-4-0-0.wav,drilling,False,True,0.03386072778888169,0.0,0.0,Tools 0.81; Power tool 0.68; Drill 0.67
+103357-4-0-1.wav,drilling,False,True,0.02397378702519327,0.0,0.0,Chainsaw 0.83; Tools 0.80; Light engine (high frequency) 0.78
+103438-5-0-0.wav,engine_idling,False,False,0.004296892408550853,0.0,0.0,"Ratchet, pawl 0.80; Gears 0.77; Vehicle 0.58"
+103438-5-0-1.wav,engine_idling,False,False,0.0049256726523014575,0.0,0.0,"Vehicle 0.65; Ratchet, pawl 0.59; Bicycle 0.54"
+103438-5-0-2.wav,engine_idling,False,False,0.006582193262165941,0.0,0.0,"Speech 0.66; Ratchet, pawl 0.48; Gears 0.38"
+104327-2-0-15.wav,children_playing,False,False,0.009552869432520797,0.0,0.0,Rain 0.87; Water 0.82; Stream 0.80
+104327-2-0-19.wav,children_playing,False,False,0.07590966021419265,0.0,0.0,Water 0.58; Stream 0.52; Speech 0.50
+104327-2-0-26.wav,children_playing,False,False,0.032395676381346356,0.0,0.0,Stream 0.96; Water 0.86; Gurgling 0.40
+104327-2-0-28.wav,children_playing,False,False,0.061480546024329306,0.0,0.0,Water 0.88; Stream 0.87; Speech 0.48
+104327-2-0-3.wav,children_playing,False,False,0.008300004149916818,0.0,0.0,Water 0.74; Stream 0.69; Rain 0.57
+104327-2-0-30.wav,children_playing,False,False,0.04392112203438826,0.0,0.0,Stream 0.83; Water 0.75; Speech 0.74
+104327-2-0-34.wav,children_playing,False,False,0.08418930062667249,0.0,0.0,Speech 0.59; Water 0.49; Ocean 0.33
+104327-2-0-4.wav,children_playing,False,False,0.04808620279952992,0.0,0.0,"Speech 0.80; Boat, Water vehicle 0.73; Water 0.72"
+104421-2-0-1.wav,children_playing,False,False,0.26588106558450403,0.0,0.0,Rail transport 0.75; Train 0.75; Vehicle 0.70
+104421-2-0-15.wav,children_playing,False,False,0.6481132724834606,0.0,0.0,Hiss 0.82; Steam 0.82; Water 0.52
+104421-2-0-20.wav,children_playing,False,False,0.0813596679259055,0.0,0.0,Hiss 0.92; Steam 0.92; Water 0.68
+104421-2-0-29.wav,children_playing,False,False,0.16412612098661863,0.0,0.0,Steam 0.92; Hiss 0.89; Water 0.64
+104421-2-0-3.wav,children_playing,False,False,0.7573527700486555,0.0,0.0,"Rail transport 0.78; Train 0.76; Railroad car, train wagon 0.49"
+104421-2-0-5.wav,children_playing,False,False,0.17135826033353266,0.0,0.0,Steam 0.53; Hiss 0.49; Rail transport 0.45
+104421-2-0-7.wav,children_playing,False,False,0.7813479063909494,0.0,0.0,Steam 0.60; Hiss 0.48; Rail transport 0.42
+104421-2-1-3.wav,children_playing,False,False,0.9990326656753783,0.0,0.0,"Music 0.97; Alarm 0.80; Violin, fiddle 0.65"
+104625-4-0-15.wav,drilling,False,False,0.0030928389586012354,0.0,0.0,Motorcycle 0.62; Vehicle 0.55; Tools 0.48
+104625-4-0-21.wav,drilling,False,False,0.023263217272405816,0.0,0.0,Steam 0.58; Hiss 0.47; Speech 0.41
+104625-4-0-27.wav,drilling,False,False,0.001996088844449331,0.0,0.0,Chainsaw 0.57; Light engine (high frequency) 0.44; Vehicle 0.43
+104625-4-0-29.wav,drilling,False,True,0.0029290160682750982,0.0,0.0,Motorcycle 0.57; Vehicle 0.56; Power tool 0.48
+104625-4-0-3.wav,drilling,False,False,0.004264324866839013,0.0,0.0,Tools 0.61; Power tool 0.36; Vehicle 0.30
+104625-4-0-35.wav,drilling,False,False,0.025904242492851948,0.0,0.0,Scrape 0.86; Engine 0.54; Tools 0.44
+104625-4-0-40.wav,drilling,False,False,0.09583456693976083,0.0,0.0,Rub 0.75; Tools 0.72; Pump (liquid) 0.68
+104625-4-0-41.wav,drilling,False,False,0.025260805945175078,0.0,0.0,Rub 0.45; Tools 0.45; Wood 0.44
+104625-4-0-45.wav,drilling,False,False,0.00449515177049482,0.0,0.0,Tools 0.74; Jackhammer 0.65; Engine 0.64
+104625-4-0-48.wav,drilling,False,False,0.0024236643640485472,0.0,0.0,Vehicle 0.68; Motorcycle 0.49; Chainsaw 0.33
+104625-4-0-51.wav,drilling,False,False,0.010663002607579847,0.0,0.0,Vehicle 0.59; Motorcycle 0.56; Tools 0.51
+104625-4-0-52.wav,drilling,False,False,0.003791852415871397,0.0,0.0,Vehicle 0.58; Blender 0.46; Tools 0.45
+104625-4-0-53.wav,drilling,False,False,0.001145059271284679,0.0,0.0,Blender 0.55; Vehicle 0.48; Whir 0.45
+104625-4-0-55.wav,drilling,False,True,0.005951556041760397,0.0,0.0,Vehicle 0.65; Motorcycle 0.51; Tools 0.35
+104625-4-0-57.wav,drilling,False,False,0.0015549639608681708,0.0,0.0,"Water tap, faucet 0.59; Sink (filling or washing) 0.47; Tools 0.43"
+104625-4-0-66.wav,drilling,False,False,0.011764849923229246,0.0,0.0,Vehicle 0.68; Tools 0.61; Power tool 0.48
+104625-4-1-20.wav,drilling,False,False,0.005067305453125908,0.0,0.0,Vehicle 0.62; Pump (liquid) 0.43; Tools 0.28
+104625-4-1-8.wav,drilling,False,False,0.010687805093815825,0.0,0.0,Chainsaw 0.92; Light engine (high frequency) 0.89; Engine 0.59
+104817-4-0-0.wav,drilling,False,False,0.021938785756474392,0.0,0.0,Helicopter 0.91; Aircraft 0.89; Tools 0.77
+104817-4-0-1.wav,drilling,False,False,0.03441744783780113,0.0,0.0,Tools 0.79; Helicopter 0.48; Aircraft 0.37
+104817-4-0-10.wav,drilling,False,False,0.30131391601478497,0.0,0.0,Helicopter 0.70; Tools 0.68; Aircraft 0.56
+104817-4-0-11.wav,drilling,False,False,0.2937605362756938,0.0,0.0,Tools 0.72; Power tool 0.59; Drill 0.42
+104817-4-0-2.wav,drilling,False,False,0.04853523980598033,0.0,0.0,Tools 0.80; Power tool 0.65; Drill 0.47
+104817-4-0-3.wav,drilling,False,False,0.02198346997635117,0.0,0.0,Tools 0.81; Power tool 0.62; Aircraft 0.60
+104817-4-0-4.wav,drilling,False,False,0.42294909387702256,0.0,0.0,Tools 0.85; Helicopter 0.56; Power tool 0.56
+104817-4-0-5.wav,drilling,False,False,0.06043529417027266,0.0,0.0,Tools 0.67; Helicopter 0.63; Aircraft 0.52
+104817-4-0-6.wav,drilling,False,False,0.08178115286751447,0.0,0.0,Helicopter 0.81; Aircraft 0.75; Vehicle 0.45
+104817-4-0-7.wav,drilling,False,False,0.02148902243120082,0.0,0.0,Helicopter 0.94; Aircraft 0.91; Vehicle 0.56
+104817-4-0-8.wav,drilling,False,False,0.0184570817122884,0.0,0.0,Tools 0.86; Power tool 0.65; Drill 0.58
+104817-4-0-9.wav,drilling,False,False,0.03983413110927088,0.0,0.0,Helicopter 0.82; Tools 0.81; Aircraft 0.72
+104998-7-0-5.wav,jackhammer,False,False,0.08007367129499426,0.0,0.0,Engine 0.85; Idling 0.39; Mechanisms 0.31
+104998-7-10-1.wav,jackhammer,False,False,0.33341779070544414,0.0,0.0,"Ratchet, pawl 0.85; Mechanisms 0.73; Gears 0.59"
+104998-7-10-10.wav,jackhammer,False,False,0.24225772969711373,0.0,0.0,Engine 0.81; Jackhammer 0.60; Alarm 0.51
+104998-7-10-13.wav,jackhammer,False,False,0.11087860192237509,0.0,0.0,Engine 0.84; Jackhammer 0.62; Idling 0.34
+104998-7-10-15.wav,jackhammer,False,False,0.08927038099451479,0.0,0.0,Jackhammer 0.86; Tools 0.65; Engine 0.63
+104998-7-10-8.wav,jackhammer,False,False,0.07091346409364309,0.0,0.0,Jackhammer 0.60; Engine 0.54; Pump (liquid) 0.32
+104998-7-10-9.wav,jackhammer,False,False,0.7511502228397606,0.0,0.0,Engine 0.55; Alarm 0.48; Idling 0.34
+104998-7-11-0.wav,jackhammer,False,False,0.09538842037427507,0.0,0.0,Jackhammer 0.95; Engine 0.63; Tools 0.51
+104998-7-11-2.wav,jackhammer,False,False,0.045882637577149755,0.0,0.0,Jackhammer 0.77; Engine 0.43; Tools 0.40
+104998-7-12-2.wav,jackhammer,False,False,0.024903719581397296,0.0,0.0,Engine 0.78; Jackhammer 0.36; Idling 0.32
+104998-7-14-1.wav,jackhammer,False,False,0.4083662291046059,0.0,0.0,"Alarm 0.67; Engine 0.59; Ratchet, pawl 0.53"
+104998-7-14-5.wav,jackhammer,False,False,0.4652814753293121,0.0,0.0,Jackhammer 0.94; Engine 0.56; Mechanisms 0.39
+104998-7-14-6.wav,jackhammer,False,False,0.6697063766892208,0.0,0.0,"Ratchet, pawl 0.70; Mechanisms 0.68; Gears 0.39"
+104998-7-15-1.wav,jackhammer,False,False,0.46526269913476054,0.0,0.0,"Ratchet, pawl 0.79; Gears 0.69; Jackhammer 0.51"
+104998-7-15-3.wav,jackhammer,False,False,0.00892073902120668,0.0,0.0,"Ratchet, pawl 0.68; Mechanisms 0.56; Gears 0.55"
+104998-7-15-5.wav,jackhammer,False,False,0.00834376210699969,0.0,0.0,"Ratchet, pawl 0.80; Gears 0.74; Jackhammer 0.58"
+104998-7-15-9.wav,jackhammer,False,False,0.004406701843916031,0.0,0.0,"Ratchet, pawl 0.78; Gears 0.75; Jackhammer 0.66"
+104998-7-16-0.wav,jackhammer,False,False,0.06343628062558858,0.0,0.0,"Jackhammer 0.84; Ratchet, pawl 0.65; Mechanisms 0.50"
+104998-7-16-10.wav,jackhammer,False,False,0.03826151352089026,0.0,0.0,Engine 0.74; Idling 0.45; Medium engine (mid frequency) 0.40
+104998-7-16-11.wav,jackhammer,False,False,0.04510940843082346,0.0,0.0,Engine 0.74; Idling 0.36; Medium engine (mid frequency) 0.30
+104998-7-16-5.wav,jackhammer,False,False,0.14366255116365642,0.0,0.0,Jackhammer 0.40; Engine 0.34; Tools 0.32
+104998-7-16-6.wav,jackhammer,False,False,0.07231795931293983,0.0,0.0,Jackhammer 0.42; Engine 0.30; Tools 0.26
+104998-7-16-7.wav,jackhammer,False,False,0.13980225010409744,0.0,0.0,Jackhammer 0.65; Engine 0.65; Tools 0.38
+104998-7-17-0.wav,jackhammer,False,False,0.042992470932566806,0.0,0.0,"Ratchet, pawl 0.98; Gears 0.95; Mechanisms 0.77"
+104998-7-17-1.wav,jackhammer,False,False,0.6449926774911172,0.0,0.0,"Ratchet, pawl 0.76; Engine 0.65; Mechanisms 0.65"
+104998-7-17-12.wav,jackhammer,False,False,0.010156801478364914,0.0,0.0,Engine 0.82; Idling 0.50; Medium engine (mid frequency) 0.47
+104998-7-17-14.wav,jackhammer,False,False,0.002414965648776835,0.0,0.0,"Engine 0.87; Ratchet, pawl 0.71; Jackhammer 0.69"
+104998-7-17-4.wav,jackhammer,False,False,0.02645290322876398,0.0,0.0,Jackhammer 0.87; Tools 0.55; Engine 0.44
+104998-7-17-7.wav,jackhammer,False,False,0.038519857787020585,0.0,0.0,Jackhammer 0.95; Engine 0.79; Tools 0.62
+104998-7-17-8.wav,jackhammer,False,False,0.05287353254223971,0.0,0.0,Jackhammer 0.93; Tools 0.59; Engine 0.55
+104998-7-18-12.wav,jackhammer,False,False,0.06646229516528618,0.0,0.0,Jackhammer 0.80; Engine 0.64; Idling 0.26
+104998-7-18-13.wav,jackhammer,False,False,0.10479449874586005,0.0,0.0,Jackhammer 0.89; Engine 0.63; Alarm 0.32
+104998-7-18-3.wav,jackhammer,False,False,0.7834337427450982,0.0,0.0,Jackhammer 0.85; Fire alarm 0.68; Tools 0.50
+104998-7-18-9.wav,jackhammer,False,False,0.08095180766953833,0.0,0.0,Jackhammer 0.67; Engine 0.63; Idling 0.40
+104998-7-19-0.wav,jackhammer,False,True,0.01666285174149698,0.0,0.0,"Coin (dropping) 0.68; Engine 0.33; Ratchet, pawl 0.29"
+104998-7-19-3.wav,jackhammer,False,False,0.5440895514116444,0.0,0.0,Engine 0.40; Mechanisms 0.25; Idling 0.24
+104998-7-19-6.wav,jackhammer,False,False,0.5538097644615786,0.0,0.0,Engine 0.39; Mechanisms 0.29; Idling 0.25
+104998-7-19-7.wav,jackhammer,False,False,0.4038781428000652,0.0,0.0,Engine 0.39; Idling 0.25; Alarm 0.25
+104998-7-19-8.wav,jackhammer,False,False,0.03673502006080996,0.0,0.0,Tools 0.25; Engine 0.21; Jackhammer 0.19
+104998-7-19-9.wav,jackhammer,False,False,0.5075187528675448,0.0,0.0,Engine 0.65; Mechanisms 0.38; Idling 0.37
+104998-7-2-4.wav,jackhammer,False,False,0.09729687646087011,0.0,0.0,"Jackhammer 0.82; Engine 0.72; Ratchet, pawl 0.51"
+104998-7-2-5.wav,jackhammer,False,False,0.06801314158895296,0.0,0.0,Jackhammer 0.82; Engine 0.61; Tools 0.30
+104998-7-2-6.wav,jackhammer,False,False,0.025360226705147662,0.0,0.0,Jackhammer 0.93; Engine 0.39; Tools 0.33
+104998-7-3-1.wav,jackhammer,False,False,0.20083494794111875,0.0,0.0,"Alarm 0.69; Ratchet, pawl 0.59; Mechanisms 0.42"
+104998-7-7-0.wav,jackhammer,False,False,0.009446109009610033,0.0,0.0,"Engine 0.57; Ratchet, pawl 0.42; Jackhammer 0.32"
+104998-7-7-1.wav,jackhammer,False,False,0.024249023121123547,0.0,0.0,Engine 0.44; Jackhammer 0.40; Idling 0.27
+104998-7-7-4.wav,jackhammer,False,False,0.010218537762231285,0.0,0.0,Jackhammer 0.98; Tools 0.47; Engine 0.40
+104998-7-7-7.wav,jackhammer,False,False,0.020719039588294828,0.0,0.0,"Engine 0.84; Ratchet, pawl 0.82; Gears 0.79"
+104998-7-7-9.wav,jackhammer,False,False,0.19831474008966288,0.0,0.0,Engine 0.70; Idling 0.29; Medium engine (mid frequency) 0.23
+104998-7-8-13.wav,jackhammer,False,False,0.0029950711314760893,0.0,0.0,Engine 0.78; Jackhammer 0.57; Idling 0.46
+104998-7-8-14.wav,jackhammer,False,False,0.013595944465688636,0.0,0.0,Jackhammer 0.87; Engine 0.78; Medium engine (mid frequency) 0.42
+104998-7-8-15.wav,jackhammer,False,False,0.007943192584163787,0.0,0.0,Jackhammer 0.82; Tools 0.49; Engine 0.38
+104998-7-8-17.wav,jackhammer,False,False,0.05261416344451683,0.0,0.0,Engine 0.58; Jackhammer 0.47; Tools 0.31
+104998-7-8-4.wav,jackhammer,False,False,0.06087131678373582,0.0,0.0,"Jackhammer 0.86; Ratchet, pawl 0.80; Gears 0.66"
+104998-7-8-6.wav,jackhammer,False,False,0.12338028308008805,0.0,0.0,Jackhammer 0.87; Tools 0.63; Engine 0.46
+104998-7-8-7.wav,jackhammer,False,False,0.04580199510864678,0.0,0.0,Jackhammer 0.90; Tools 0.61; Rattle 0.52
+104998-7-9-0.wav,jackhammer,False,False,0.09965563415969121,0.0,0.0,"Jackhammer 0.87; Ratchet, pawl 0.54; Tools 0.48"
+104998-7-9-13.wav,jackhammer,False,False,0.11516157190333644,0.0,0.0,Engine 0.62; Idling 0.30; Medium engine (mid frequency) 0.26
+104998-7-9-9.wav,jackhammer,False,False,0.03421431334948579,0.0,0.0,Engine 0.61; Jackhammer 0.51; Tools 0.30
+105029-7-0-0.wav,jackhammer,False,False,0.004682027137638769,0.0,0.0,"Engine 0.85; Ratchet, pawl 0.66; Gears 0.59"
+105029-7-0-1.wav,jackhammer,False,False,0.06601337077377042,0.0,0.0,Engine 0.80; Idling 0.28; Medium engine (mid frequency) 0.22
+105029-7-0-2.wav,jackhammer,False,False,0.13676100223878346,0.0,0.0,Engine 0.72; Engine knocking 0.25; Idling 0.24
+105029-7-0-3.wav,jackhammer,False,False,0.08021777136885706,0.0,0.0,Engine 0.76; Idling 0.34; Medium engine (mid frequency) 0.32
+105029-7-0-4.wav,jackhammer,False,False,0.09147249868033624,0.0,0.0,Engine 0.91; Idling 0.46; Medium engine (mid frequency) 0.42
+105029-7-0-5.wav,jackhammer,False,False,0.1019584079519321,0.0,0.0,Engine 0.87; Idling 0.41; Medium engine (mid frequency) 0.30
+105029-7-0-6.wav,jackhammer,False,False,0.01320130185084996,0.0,0.0,"Jackhammer 0.73; Engine 0.62; Ratchet, pawl 0.47"
+105029-7-1-0.wav,jackhammer,False,False,0.13547081526810553,0.0,0.0,"Ratchet, pawl 0.91; Gears 0.77; Jackhammer 0.74"
+105029-7-1-1.wav,jackhammer,False,False,0.09337555855196869,0.0,0.0,"Ratchet, pawl 0.83; Gears 0.67; Mechanisms 0.57"
+105029-7-1-10.wav,jackhammer,False,False,0.05502597318688176,0.0,0.0,Jackhammer 0.51; Engine 0.50; Tools 0.24
+105029-7-1-11.wav,jackhammer,False,False,0.04141414752422048,0.0,0.0,Engine 0.58; Jackhammer 0.55; Tools 0.40
+105029-7-1-12.wav,jackhammer,False,False,0.0972665686304721,0.0,0.0,Engine 0.58; Idling 0.28; Pump (liquid) 0.22
+105029-7-1-13.wav,jackhammer,False,False,0.12349128755349201,0.0,0.0,Engine 0.75; Idling 0.32; Medium engine (mid frequency) 0.25
+105029-7-1-2.wav,jackhammer,False,False,0.14185977298404742,0.0,0.0,Engine 0.68; Idling 0.32; Medium engine (mid frequency) 0.25
+105029-7-1-3.wav,jackhammer,False,False,0.09304908456817047,0.0,0.0,Engine 0.41; Pump (liquid) 0.24; Idling 0.22
+105029-7-1-4.wav,jackhammer,False,False,0.17043887924113846,0.0,0.0,"Engine 0.47; Ratchet, pawl 0.42; Mechanisms 0.30"
+105029-7-1-5.wav,jackhammer,False,False,0.16946354612112266,0.0,0.0,"Engine 0.70; Ratchet, pawl 0.42; Idling 0.35"
+105029-7-1-6.wav,jackhammer,False,False,0.11063900532536283,0.0,0.0,Engine 0.46; Mechanisms 0.37; Pump (liquid) 0.24
+105029-7-1-7.wav,jackhammer,False,False,0.18462040833458018,0.0,0.0,Engine 0.69; Idling 0.48; Medium engine (mid frequency) 0.41
+105088-3-0-10.wav,dog_bark,False,False,0.7475579428250576,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.98; Dog 0.97"
+105088-3-0-11.wav,dog_bark,False,False,0.5985269458821063,0.0,0.0,"Silence 1.00; Animal 0.98; Domestic animals, pets 0.97"
+105088-3-0-19.wav,dog_bark,False,False,0.029142509794318473,0.0,0.0,"Silence 1.00; Animal 0.98; Domestic animals, pets 0.97"
+105088-3-0-8.wav,dog_bark,False,False,0.144710124761698,0.0,0.0,"Silence 1.00; Animal 0.99; Domestic animals, pets 0.99"
+105289-8-0-0.wav,siren,False,True,0.7309100413880433,0.0,0.0,"Ice cream truck, ice cream van 0.53; Siren 0.37; Reversing beeps 0.36"
+105289-8-0-1.wav,siren,False,True,0.8979406039291721,0.0,0.0,Music 0.60; Siren 0.52; Alarm 0.51
+105289-8-0-2.wav,siren,False,True,0.9671374413327289,0.0,0.0,Music 0.61; Chime 0.24; Glockenspiel 0.13
+105289-8-0-3.wav,siren,False,True,0.9916346574484008,0.0,0.0,"Music 0.80; Siren 0.32; Wind instrument, woodwind instrument 0.29"
+105289-8-0-4.wav,siren,False,True,0.9952515721676686,0.0,0.0,Music 0.92; Siren 0.65; Alarm 0.57
+105289-8-0-5.wav,siren,False,True,0.997121729942965,0.0,0.0,Music 0.92; Ambulance (siren) 0.48; Alarm 0.46
+105289-8-1-0.wav,siren,False,True,0.9952136895361058,0.0,0.0,"Music 0.95; Flute 0.51; Wind instrument, woodwind instrument 0.48"
+105289-8-1-1.wav,siren,False,True,0.9989448272421129,0.0,0.0,Music 0.96; Flute 0.59; Vehicle 0.57
+105289-8-1-2.wav,siren,False,True,0.9997092275278924,0.0,0.0,"Music 0.92; Vehicle 0.87; Vehicle horn, car horn, honking 0.65"
+105289-8-1-3.wav,siren,False,True,0.9996801536431147,0.0,0.0,"Music 0.97; Fire engine, fire truck (siren) 0.82; Vehicle 0.77"
+105289-8-1-4.wav,siren,False,True,0.9992628731618173,0.0,0.0,"Vehicle 0.75; Motor vehicle (road) 0.61; Ice cream truck, ice cream van 0.60"
+105289-8-2-0.wav,siren,False,False,0.14729003037691193,0.0,0.0,Police car (siren) 0.70; Emergency vehicle 0.69; Siren 0.69
+105289-8-2-1.wav,siren,False,True,0.7869287627841921,0.0,0.0,Siren 0.60; Alarm 0.54; Ambulance (siren) 0.53
+105289-8-2-2.wav,siren,False,True,0.2284592379340808,0.0,0.0,Siren 0.50; Alarm 0.46; Police car (siren) 0.26
+105289-8-2-3.wav,siren,False,True,0.0019626264248636064,0.0,0.0,Siren 0.40; Alarm 0.39; Civil defense siren 0.31
+105289-8-2-4.wav,siren,False,True,0.0001362490482889675,0.0,0.0,"Patter 0.49; Rodents, rats, mice 0.43; Rail transport 0.32"
+105289-8-2-5.wav,siren,False,True,0.010313085649120706,0.0,0.0,"Inside, small room 0.33; White noise 0.29; Bicycle 0.27"
+105289-8-2-6.wav,siren,False,False,0.014233863122452159,0.0,0.0,"Ratchet, pawl 0.45; Mechanisms 0.41; Inside, small room 0.37"
+105289-8-2-7.wav,siren,False,False,0.5598052612427932,0.0,0.0,Emergency vehicle 0.65; Siren 0.60; Alarm 0.58
+105319-3-0-22.wav,dog_bark,False,False,0.005311857402718664,0.0,0.0,Owl 0.82; Silence 0.75; Animal 0.62
+105319-3-0-29.wav,dog_bark,False,False,0.0010361377179638007,0.0,0.0,"Domestic animals, pets 0.87; Animal 0.85; Dog 0.83"
+105319-3-0-39.wav,dog_bark,False,False,3.7776166272909866e-06,0.0,0.0,"Animal 0.85; Domestic animals, pets 0.85; Silence 0.80"
+105415-2-0-1.wav,children_playing,False,False,0.31406243123104705,0.0,0.0,"Speech 0.96; Hubbub, speech noise, speech babble 0.11; Run 0.10"
+105415-2-0-15.wav,children_playing,False,False,0.32942490753011094,0.0,0.0,"Speech 0.93; Run 0.18; Outside, urban or manmade 0.11"
+105415-2-0-19.wav,children_playing,False,False,0.28085706647087305,0.0,0.0,Speech 0.70; Basketball bounce 0.49; Run 0.35
+105415-2-0-21.wav,children_playing,False,False,0.35751401730675364,0.0,0.0,Speech 0.89; Children playing 0.15; Run 0.13
+105415-2-0-24.wav,children_playing,False,False,0.5979476457119764,0.0,0.0,Speech 0.92; Children playing 0.69; Clip-clop 0.57
+105415-2-0-4.wav,children_playing,False,True,0.8705668461669617,0.0,0.0,"Speech 0.98; Children playing 0.30; Outside, urban or manmade 0.11"
+105415-2-0-6.wav,children_playing,False,False,0.3694744624204894,0.0,0.0,Speech 0.86; Clip-clop 0.60; Horse 0.53
+105415-2-0-8.wav,children_playing,False,False,0.6700016240351401,0.0,0.0,"Speech 0.99; Children playing 0.25; Hubbub, speech noise, speech babble 0.16"
+105425-9-0-1.wav,street_music,False,True,0.9909730456998657,0.0,0.0,"Toot 0.54; Vehicle horn, car horn, honking 0.47; Music 0.38"
+105425-9-0-10.wav,street_music,False,True,0.11652345290608158,0.0,0.0,Music 0.91; Speech 0.35; Crowd 0.09
+105425-9-0-12.wav,street_music,False,False,0.329490165491503,0.0,0.0,Speech 0.69; Music 0.51; Ping 0.10
+105425-9-0-13.wav,street_music,False,False,0.2612012325663898,0.0,0.0,"Speech 0.71; Music 0.58; Inside, large room or hall 0.04"
+105425-9-0-14.wav,street_music,False,True,0.1070386155483,0.0,0.0,Speech 0.44; Music 0.35; Crowd 0.14
+105425-9-0-23.wav,street_music,False,True,0.3317722900195039,0.0,0.0,Music 0.88; Synthetic singing 0.13; Crowd 0.06
+106014-5-0-0.wav,engine_idling,False,True,0.1434857805160846,0.0,0.0,Vehicle 0.93; Motor vehicle (road) 0.25; Car 0.22
+106014-5-0-1.wav,engine_idling,False,False,0.13636933174329552,0.0,0.0,Vehicle 0.91; Motor vehicle (road) 0.24; Car 0.21
+106014-5-0-2.wav,engine_idling,False,True,0.1209498286105213,0.0,0.0,Vehicle 0.92; Car 0.26; Motor vehicle (road) 0.25
+106014-5-0-3.wav,engine_idling,False,True,0.16521972470613513,0.0,0.0,Vehicle 0.85; Motor vehicle (road) 0.29; Car 0.25
+106014-5-0-4.wav,engine_idling,False,False,0.17897219062884775,0.0,0.0,Vehicle 0.86; Motor vehicle (road) 0.28; Car 0.28
+106015-5-0-0.wav,engine_idling,False,False,0.24095998806000582,0.0,0.0,Vehicle 0.64; Engine 0.37; Idling 0.29
+106015-5-0-1.wav,engine_idling,False,False,0.16371351458010946,0.0,0.0,Vehicle 0.58; Engine 0.26; Idling 0.25
+106015-5-0-10.wav,engine_idling,False,False,0.12842499876407962,0.0,0.0,Engine starting 0.52; Vehicle 0.51; Engine 0.40
+106015-5-0-11.wav,engine_idling,False,False,0.20131427880227784,0.0,0.0,Vehicle 0.43; Engine 0.40; Idling 0.38
+106015-5-0-12.wav,engine_idling,False,False,0.1529410608793746,0.0,0.0,Vehicle 0.64; Engine 0.36; Idling 0.36
+106015-5-0-13.wav,engine_idling,False,False,0.09682087416120946,0.0,0.0,Vehicle 0.67; Engine 0.41; Idling 0.37
+106015-5-0-14.wav,engine_idling,False,False,0.09777874923492738,0.0,0.0,Engine 0.59; Vehicle 0.49; Idling 0.46
+106015-5-0-15.wav,engine_idling,False,True,0.11700371924885739,0.0,0.0,Idling 0.52; Engine 0.52; Vehicle 0.43
+106015-5-0-16.wav,engine_idling,False,False,0.3905281733695146,0.0,0.0,Engine 0.60; Vehicle 0.55; Idling 0.48
+106015-5-0-17.wav,engine_idling,False,False,0.06389274510024971,0.0,0.0,Engine 0.56; Idling 0.48; Vehicle 0.41
+106015-5-0-18.wav,engine_idling,False,False,0.09736433493766325,0.0,0.0,Vehicle 0.43; Engine 0.42; Idling 0.39
+106015-5-0-19.wav,engine_idling,False,False,0.16591626678170407,0.0,0.0,Vehicle 0.54; Idling 0.39; Engine 0.39
+106015-5-0-2.wav,engine_idling,False,True,0.1545009498710311,0.0,0.0,Vehicle 0.67; Engine 0.27; Car 0.26
+106015-5-0-20.wav,engine_idling,False,False,0.15188147379765507,0.0,0.0,Vehicle 0.56; Engine 0.20; Car 0.19
+106015-5-0-3.wav,engine_idling,False,True,0.13900258057093068,0.0,0.0,Vehicle 0.70; Car 0.37; Engine 0.37
+106015-5-0-4.wav,engine_idling,False,True,0.09554126146714023,0.0,0.0,Vehicle 0.63; Engine 0.49; Idling 0.47
+106015-5-0-5.wav,engine_idling,False,False,0.11454677156256593,0.0,0.0,Vehicle 0.70; Engine 0.42; Idling 0.36
+106015-5-0-6.wav,engine_idling,False,False,0.15054855900804323,0.0,0.0,Vehicle 0.66; Car 0.31; Engine 0.31
+106015-5-0-7.wav,engine_idling,False,True,0.18768361646468962,0.0,0.0,Vehicle 0.75; Engine 0.39; Car 0.30
+106905-8-0-0.wav,siren,False,False,0.07718832406314072,0.0,0.0,Emergency vehicle 0.77; Vehicle 0.67; Motor vehicle (road) 0.58
+106905-8-0-1.wav,siren,False,False,0.05719285491695694,0.0,0.0,Vehicle 0.68; Speech 0.44; Water 0.23
+106905-8-0-2.wav,siren,False,False,0.8518011033952224,0.0,0.0,Emergency vehicle 0.82; Motor vehicle (road) 0.76; Vehicle 0.73
+106905-8-0-3.wav,siren,False,False,0.6708996815761445,0.0,0.0,Emergency vehicle 0.77; Police car (siren) 0.73; Vehicle 0.66
+106955-6-0-0.wav,gun_shot,False,False,0.6943963478260257,0.0,0.0,"Explosion 0.40; Outside, rural or natural 0.35; Gunshot, gunfire 0.24"
+107090-1-0-0.wav,car_horn,True,True,0.9959368706915661,0.0,0.0,"Vehicle horn, car horn, honking 0.27; Toot 0.20; Alarm 0.17"
+107090-1-1-0.wav,car_horn,True,True,0.9366880417006126,0.0,0.0,"Vehicle horn, car horn, honking 0.87; Vehicle 0.37; Toot 0.23"
+107190-3-0-0.wav,dog_bark,False,False,0.08033194340890736,0.0,0.0,"Animal 0.85; Domestic animals, pets 0.81; Dog 0.80"
+107357-8-0-0.wav,siren,False,True,0.9815313304251798,0.0,0.0,Vehicle 0.85; Reversing beeps 0.77; Ambulance (siren) 0.73
+107357-8-0-1.wav,siren,False,False,0.9314563714622554,0.0,0.0,Siren 0.71; Alarm 0.71; Emergency vehicle 0.68
+107357-8-0-2.wav,siren,False,False,0.9941790354662665,0.0,0.0,Ambulance (siren) 0.94; Emergency vehicle 0.79; Siren 0.78
+107357-8-0-3.wav,siren,False,False,0.8526543784598231,0.0,0.0,Ambulance (siren) 0.96; Emergency vehicle 0.92; Siren 0.90
+107357-8-0-4.wav,siren,False,True,0.7186147176344112,0.0,0.0,Emergency vehicle 0.95; Ambulance (siren) 0.95; Siren 0.90
+107357-8-0-5.wav,siren,False,True,0.7001670133653132,0.0,0.0,Emergency vehicle 0.98; Motor vehicle (road) 0.96; Vehicle 0.96
+107357-8-0-6.wav,siren,False,True,0.7715247188780596,0.0,0.0,Emergency vehicle 0.98; Motor vehicle (road) 0.97; Vehicle 0.96
+107357-8-0-7.wav,siren,False,True,0.9908286103025371,0.0,0.0,Emergency vehicle 0.94; Ambulance (siren) 0.93; Siren 0.92
+107357-8-0-8.wav,siren,False,False,0.9684209989192503,0.0,0.0,"Emergency vehicle 0.79; Ambulance (siren) 0.73; Beep, bleep 0.71"
+107357-8-1-0.wav,siren,False,True,0.982192757846716,0.0,0.0,Vehicle 0.86; Motor vehicle (road) 0.42; Ambulance (siren) 0.41
+107357-8-1-1.wav,siren,False,True,0.9748499628143864,0.0,0.0,"Vehicle 0.78; Toot 0.64; Beep, bleep 0.56"
+107357-8-1-10.wav,siren,False,False,0.9635782543842975,0.0,0.0,Ambulance (siren) 0.85; Emergency vehicle 0.79; Vehicle 0.77
+107357-8-1-11.wav,siren,False,True,0.7491949145130893,0.0,0.0,Emergency vehicle 0.95; Ambulance (siren) 0.95; Siren 0.91
+107357-8-1-12.wav,siren,False,True,0.7183114970867174,0.0,0.0,Emergency vehicle 0.90; Ambulance (siren) 0.87; Vehicle 0.87
+107357-8-1-13.wav,siren,False,False,0.7302916900476054,0.0,0.0,"Ice cream truck, ice cream van 0.98; Ambulance (siren) 0.95; Emergency vehicle 0.94"
+107357-8-1-14.wav,siren,False,False,0.7566578828627302,0.0,0.0,Ambulance (siren) 0.94; Siren 0.94; Emergency vehicle 0.93
+107357-8-1-15.wav,siren,False,True,0.8117024479941315,0.0,0.0,Siren 0.95; Alarm 0.95; Emergency vehicle 0.92
+107357-8-1-16.wav,siren,False,True,0.9856178069085354,0.0,0.0,Emergency vehicle 0.95; Ambulance (siren) 0.94; Motor vehicle (road) 0.93
+107357-8-1-17.wav,siren,False,True,0.7284528649860056,0.0,0.0,Ambulance (siren) 0.87; Emergency vehicle 0.86; Siren 0.82
+107357-8-1-18.wav,siren,False,False,0.8648429859091059,0.0,0.0,"Vehicle 0.84; Ice cream truck, ice cream van 0.77; Rail transport 0.65"
+107357-8-1-2.wav,siren,False,True,0.34783751613012864,0.0,0.0,Vehicle 0.87; Train 0.43; Rail transport 0.43
+107357-8-1-3.wav,siren,False,True,0.9143310824717632,0.0,0.0,Vehicle 0.95; Reversing beeps 0.75; Truck 0.56
+107357-8-1-4.wav,siren,False,True,0.5815301955744805,0.0,0.0,Vehicle 0.93; Reversing beeps 0.86; Truck 0.64
+107357-8-1-5.wav,siren,False,False,0.5157353606089329,0.0,0.0,Vehicle 0.92; Rail transport 0.56; Train 0.54
+107357-8-1-6.wav,siren,False,True,0.8553610067265272,0.0,0.0,Vehicle 0.94; Emergency vehicle 0.62; Rail transport 0.62
+107357-8-1-7.wav,siren,False,True,0.9075285673890939,0.0,0.0,Vehicle 0.86; Train 0.47; Rail transport 0.47
+107357-8-1-8.wav,siren,False,True,0.8823148813327318,0.0,0.0,Vehicle 0.82; Ambulance (siren) 0.81; Emergency vehicle 0.79
+107357-8-1-9.wav,siren,False,True,0.9835003249621563,0.0,0.0,"Vehicle 0.87; Ice cream truck, ice cream van 0.83; Motor vehicle (road) 0.82"
+107653-9-0-12.wav,street_music,False,True,0.8931754251550799,0.0,0.0,"Music 0.78; Livestock, farm animals, working animals 0.47; Ice cream truck, ice cream van 0.41"
+107653-9-0-14.wav,street_music,False,False,0.21547560234827765,0.0,0.0,Speech 0.70; Music 0.53; Fire 0.09
+107653-9-0-18.wav,street_music,False,True,0.15335144883098878,0.0,0.0,"Ice cream truck, ice cream van 0.94; Music 0.73; Truck 0.27"
+107653-9-0-3.wav,street_music,False,False,0.1022831429468813,0.0,0.0,Speech 0.82; Train 0.36; Rail transport 0.36
+107653-9-0-5.wav,street_music,False,False,0.007190033553923801,0.0,0.0,Speech 0.89; White noise 0.26; Mechanical fan 0.24
+107653-9-0-7.wav,street_music,False,True,0.9870026892532893,0.0,0.0,Music 0.29; Speech 0.16; Animal 0.16
+107842-4-0-0.wav,drilling,False,False,0.05137118887379769,0.0,0.0,Helicopter 0.80; Aircraft 0.78; Vehicle 0.56
+107842-4-0-1.wav,drilling,False,False,0.09143392563588948,0.0,0.0,Helicopter 0.99; Aircraft 0.99; Vehicle 0.93
+107842-4-0-2.wav,drilling,False,False,0.15737691396825026,0.0,0.0,Helicopter 0.95; Aircraft 0.92; Vehicle 0.74
+107842-4-1-0.wav,drilling,False,False,0.0208318072333945,0.0,0.0,"Inside, small room 0.42; Wood 0.35; Tools 0.33"
+107842-4-2-0.wav,drilling,False,False,0.019124121512818,0.0,0.0,Helicopter 0.97; Aircraft 0.96; Vehicle 0.80
+107842-4-2-1.wav,drilling,False,False,0.04499247189806759,0.0,0.0,Helicopter 0.97; Aircraft 0.97; Vehicle 0.84
+107842-4-2-2.wav,drilling,False,False,0.38657041894728594,0.0,0.0,Helicopter 0.94; Aircraft 0.92; Vehicle 0.69
+107842-4-2-3.wav,drilling,False,False,0.007446929764562599,0.0,0.0,Tools 0.71; Power tool 0.50; Drill 0.38
+107842-4-2-4.wav,drilling,False,False,0.006604140545583067,0.0,0.0,Jackhammer 0.74; Tools 0.74; Blender 0.55
+107842-4-3-0.wav,drilling,False,False,0.007338253768065226,0.0,0.0,Liquid 0.21; White noise 0.14; Spray 0.13
+108041-9-0-11.wav,street_music,False,False,0.8304629652962444,0.0,0.0,Music 0.97; Accordion 0.42; Yodeling 0.08
+108041-9-0-2.wav,street_music,False,True,0.8288816057248284,0.0,0.0,Music 0.94; Accordion 0.40; Harmonica 0.20
+108041-9-0-4.wav,street_music,False,True,0.18987904652899182,0.0,0.0,Music 0.86; Singing 0.12; Country 0.08
+108041-9-0-5.wav,street_music,False,True,0.5935400962850561,0.0,0.0,Music 0.90; Accordion 0.79; Traditional music 0.19
+108041-9-0-6.wav,street_music,False,True,0.6032822831551373,0.0,0.0,Music 0.99; Accordion 0.94; Musical instrument 0.45
+108041-9-0-7.wav,street_music,False,True,0.9683892265765931,0.0,0.0,Music 1.00; Accordion 0.96; Musical instrument 0.65
+108041-9-0-9.wav,street_music,False,True,0.8472467542735648,0.0,0.0,Music 0.98; Accordion 0.74; Christmas music 0.19
+108187-3-2-0.wav,dog_bark,False,True,0.3185057111042646,0.0,0.0,"Livestock, farm animals, working animals 0.30; Animal 0.20; Vehicle 0.14"
+108187-3-3-0.wav,dog_bark,False,True,0.14181119068573514,0.0,0.0,Music 0.89; Guitar 0.07; Plucked string instrument 0.06
+108187-3-4-0.wav,dog_bark,False,True,0.18699533765413962,0.0,0.0,Music 0.67; Guitar 0.23; Plucked string instrument 0.23
+108187-3-6-0.wav,dog_bark,False,True,0.22693836637310444,0.0,0.0,Music 0.90; Guitar 0.21; Plucked string instrument 0.20
+108357-9-0-15.wav,street_music,False,True,0.29970925553155153,0.0,0.0,Music 0.91; Musical instrument 0.09; Rustling leaves 0.04
+108357-9-0-2.wav,street_music,False,True,0.042616598608725416,0.0,0.0,Music 0.79; Speech 0.17; Singing 0.04
+108357-9-0-27.wav,street_music,False,True,0.08963641671246796,0.0,0.0,Music 0.97; Musical instrument 0.07; Plucked string instrument 0.04
+108357-9-0-30.wav,street_music,False,True,0.2914994584868026,0.0,0.0,Music 0.98; Plucked string instrument 0.26; Musical instrument 0.19
+108357-9-0-44.wav,street_music,False,False,0.23908367337332687,0.0,0.0,Music 0.97; Tubular bells 0.25; Musical instrument 0.08
+108357-9-0-49.wav,street_music,False,False,0.07408103557559112,0.0,0.0,Music 0.99; Musical instrument 0.06; Plucked string instrument 0.05
+108362-2-0-11.wav,children_playing,False,False,0.3840937610838529,0.0,0.0,"Speech 0.91; Children playing 0.34; Child speech, kid speaking 0.20"
+108362-2-0-12.wav,children_playing,False,False,0.07920379843708193,0.0,0.0,"Speech 0.91; Slam 0.22; Inside, large room or hall 0.15"
+108362-2-0-21.wav,children_playing,False,False,0.18112409387167588,0.0,0.0,Speech 0.85; Children playing 0.28; Children shouting 0.13
+108362-2-0-23.wav,children_playing,False,False,0.133588302320078,0.0,0.0,"Speech 0.87; Inside, public space 0.15; Inside, large room or hall 0.08"
+108362-2-0-29.wav,children_playing,False,False,0.02935584139838808,0.0,0.0,Speech 0.90; Children shouting 0.15; Children playing 0.12
+108362-2-0-30.wav,children_playing,False,False,0.2834805831399691,0.0,0.0,"Speech 0.95; Inside, public space 0.11; Inside, large room or hall 0.10"
+108362-2-0-7.wav,children_playing,False,False,0.10349015672508444,0.0,0.0,"Speech 0.81; Chink, clink 0.55; Glass 0.40"
+108362-2-0-9.wav,children_playing,False,False,0.49817543399211434,0.0,0.0,"Speech 0.89; Children playing 0.31; Inside, large room or hall 0.15"
+108638-9-0-0.wav,street_music,False,False,0.01359358294333658,0.0,0.0,Music 0.50; Water 0.36; Vehicle 0.13
+108638-9-0-1.wav,street_music,False,False,0.01644644189284789,0.0,0.0,Music 0.80; Speech 0.66; Cheering 0.25
+108638-9-0-2.wav,street_music,False,False,0.04836217014372494,0.0,0.0,Music 0.80; Crowd 0.21; Cheering 0.10
+108638-9-0-4.wav,street_music,False,False,0.046699720190875614,0.0,0.0,Speech 0.72; Music 0.15; Cheering 0.09
+108638-9-0-5.wav,street_music,False,False,0.04527179389141923,0.0,0.0,Music 0.69; Speech 0.48; Crowd 0.14
+108638-9-0-6.wav,street_music,False,False,0.03092431793224793,0.0,0.0,Music 0.83; Speech 0.59; Crowd 0.11
+109233-3-0-3.wav,dog_bark,False,False,0.33541338822223854,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.98; Dog 0.98"
+109233-3-0-4.wav,dog_bark,False,False,0.08112756649021585,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.98; Dog 0.98"
+109233-3-0-5.wav,dog_bark,False,False,0.004181160907887577,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.98; Dog 0.97"
+109233-3-0-6.wav,dog_bark,False,False,0.02269438504160084,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.98; Dog 0.98"
+109263-9-0-34.wav,street_music,False,False,0.1253868688046229,0.0,0.0,Music 1.00; Didgeridoo 1.00; Musical instrument 0.97
+109263-9-0-39.wav,street_music,False,False,0.2212030570548994,0.0,0.0,Music 1.00; Didgeridoo 1.00; Musical instrument 0.98
+109263-9-0-54.wav,street_music,False,True,0.33441543152040415,0.0,0.0,Music 1.00; Didgeridoo 0.99; Musical instrument 0.78
+109263-9-0-61.wav,street_music,False,True,0.6694714469785285,0.0,0.0,Music 1.00; Didgeridoo 1.00; Musical instrument 0.99
+109263-9-0-78.wav,street_music,False,False,0.20241510134735385,0.0,0.0,Music 1.00; Didgeridoo 1.00; Musical instrument 0.98
+109703-2-0-134.wav,children_playing,False,False,0.08618742251576726,0.0,0.0,Speech 0.98; Mechanical fan 0.30; White noise 0.25
+109703-2-0-14.wav,children_playing,False,False,0.258267197535795,0.0,0.0,"Speech 0.93; Children playing 0.31; Child speech, kid speaking 0.10"
+109703-2-0-153.wav,children_playing,False,True,0.2989221890937493,0.0,0.0,"Speech 0.96; Child speech, kid speaking 0.29; Inside, large room or hall 0.03"
+109703-2-0-29.wav,children_playing,False,False,0.46923551313310236,0.0,0.0,"Speech 0.99; Children playing 0.64; Child speech, kid speaking 0.41"
+109703-2-0-32.wav,children_playing,False,False,0.4270396816812311,0.0,0.0,"Speech 0.93; Children playing 0.19; Child speech, kid speaking 0.15"
+109703-2-0-48.wav,children_playing,False,False,0.5133227296925476,0.0,0.0,"Speech 0.94; Music 0.12; Inside, large room or hall 0.04"
+109703-2-0-50.wav,children_playing,False,False,0.14274731645363786,0.0,0.0,"Speech 0.97; Dishes, pots, and pans 0.03; Inside, large room or hall 0.02"
+109711-3-1-0.wav,dog_bark,False,False,0.14379175958717283,0.0,0.0,"Animal 0.97; Domestic animals, pets 0.97; Dog 0.91"
+109711-3-2-4.wav,dog_bark,False,False,0.2643855701919464,0.0,0.0,"Owl 0.87; Speech 0.65; Domestic animals, pets 0.50"
+109711-3-2-6.wav,dog_bark,False,False,0.26815746415996367,0.0,0.0,"Domestic animals, pets 0.95; Animal 0.95; Dog 0.93"
+110134-3-0-0.wav,dog_bark,False,False,0.09237538702572148,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.96; Dog 0.95"
+110371-3-0-1.wav,dog_bark,False,True,0.751376995597025,0.0,0.0,"Animal 0.94; Domestic animals, pets 0.92; Dog 0.90"
+110371-3-1-0.wav,dog_bark,False,False,0.026749040212285524,0.0,0.0,"Animal 0.79; Dog 0.75; Domestic animals, pets 0.71"
+110371-3-1-1.wav,dog_bark,False,False,0.009462991285378747,0.0,0.0,"Animal 0.85; Domestic animals, pets 0.75; Dog 0.71"
+110389-3-0-0.wav,dog_bark,False,False,0.056310638555554265,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.98; Dog 0.97"
+110622-6-0-0.wav,gun_shot,False,False,0.820474514811479,0.0,0.0,"Machine gun 1.00; Gunshot, gunfire 1.00; Explosion 1.00"
+110688-3-0-11.wav,dog_bark,False,False,0.06126002781361863,0.0,0.0,"Animal 0.73; Dog 0.61; Domestic animals, pets 0.59"
+110688-3-0-17.wav,dog_bark,False,False,0.18856218915064582,0.0,0.0,"Animal 0.93; Domestic animals, pets 0.91; Dog 0.91"
+110688-3-0-2.wav,dog_bark,False,False,0.029581357631713403,0.0,0.0,"Animal 0.83; Dog 0.81; Domestic animals, pets 0.78"
+110688-3-0-32.wav,dog_bark,False,True,0.10937221939151878,0.0,0.0,"Dog 0.68; Domestic animals, pets 0.67; Animal 0.56"
+110868-9-0-11.wav,street_music,False,False,0.99948903812484,0.0,0.0,Music 0.95; Brass instrument 0.70; Trumpet 0.46
+110868-9-0-13.wav,street_music,False,False,0.9998122205630801,0.0,0.0,Music 1.00; Brass instrument 0.96; Trumpet 0.96
+110868-9-0-14.wav,street_music,False,True,0.998739955338798,0.0,0.0,Music 0.99; Brass instrument 0.95; Trumpet 0.87
+110868-9-0-15.wav,street_music,False,True,0.9995898635787817,0.0,0.0,Music 0.96; Brass instrument 0.92; Trumpet 0.82
+110868-9-0-6.wav,street_music,False,True,0.999775921085129,0.0,0.0,Music 0.90; Brass instrument 0.80; Trumpet 0.70
+110868-9-0-8.wav,street_music,False,False,0.9983502122817376,0.0,0.0,Music 0.88; Brass instrument 0.57; Trumpet 0.50
+110918-3-0-1.wav,dog_bark,False,False,0.08719114225467352,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.96; Dog 0.94"
+110918-3-0-26.wav,dog_bark,False,False,0.5167968631524539,0.0,0.0,"Animal 0.98; Domestic animals, pets 0.96; Dog 0.95"
+110918-3-0-40.wav,dog_bark,False,False,0.09595192046466554,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.98"
+110918-3-0-9.wav,dog_bark,False,False,0.11275113209710108,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.98; Dog 0.97"
+111048-6-0-0.wav,gun_shot,False,False,0.6187919906672885,0.0,0.0,"Gunshot, gunfire 0.69; Explosion 0.59; Music 0.32"
+111671-8-0-0.wav,siren,False,False,0.8238357807751602,0.0,0.0,Police car (siren) 0.95; Siren 0.87; Alarm 0.86
+111671-8-0-1.wav,siren,False,False,0.9947230754484945,0.0,0.0,Police car (siren) 0.93; Siren 0.88; Alarm 0.85
+111671-8-0-10.wav,siren,False,False,0.6077348240622276,0.0,0.0,Police car (siren) 0.86; Siren 0.74; Alarm 0.67
+111671-8-0-11.wav,siren,False,False,0.8809680310861504,0.0,0.0,Siren 0.99; Alarm 0.98; Police car (siren) 0.88
+111671-8-0-12.wav,siren,False,False,0.9689730503132431,0.0,0.0,Siren 0.98; Alarm 0.98; Police car (siren) 0.87
+111671-8-0-13.wav,siren,False,False,0.9285601057952263,0.0,0.0,Alarm 0.93; Siren 0.93; Police car (siren) 0.92
+111671-8-0-14.wav,siren,False,False,0.7612844608025477,0.0,0.0,Police car (siren) 0.94; Alarm 0.93; Siren 0.92
+111671-8-0-15.wav,siren,False,False,0.6061977350962013,0.0,0.0,Police car (siren) 0.90; Siren 0.72; Alarm 0.65
+111671-8-0-16.wav,siren,False,False,0.6368557852229757,0.0,0.0,Police car (siren) 0.90; Siren 0.76; Alarm 0.76
+111671-8-0-17.wav,siren,False,False,0.9955716102066597,0.0,0.0,Siren 0.96; Alarm 0.93; Police car (siren) 0.88
+111671-8-0-18.wav,siren,False,False,0.969377114530952,0.0,0.0,Siren 0.94; Alarm 0.94; Police car (siren) 0.92
+111671-8-0-19.wav,siren,False,False,0.7272488279761119,0.0,0.0,Siren 0.92; Alarm 0.92; Police car (siren) 0.91
+111671-8-0-2.wav,siren,False,False,0.9955111338561021,0.0,0.0,Police car (siren) 0.94; Siren 0.90; Alarm 0.90
+111671-8-0-20.wav,siren,False,False,0.7559987980918959,0.0,0.0,Siren 0.95; Alarm 0.94; Police car (siren) 0.90
+111671-8-0-21.wav,siren,False,False,0.6348496645192249,0.0,0.0,Police car (siren) 0.87; Siren 0.83; Alarm 0.79
+111671-8-0-22.wav,siren,False,False,0.7634542710406805,0.0,0.0,Siren 0.89; Police car (siren) 0.89; Alarm 0.86
+111671-8-0-3.wav,siren,False,False,0.8168423990762708,0.0,0.0,Siren 0.98; Alarm 0.97; Police car (siren) 0.95
+111671-8-0-4.wav,siren,False,True,0.6865761846355506,0.0,0.0,Siren 0.96; Alarm 0.94; Police car (siren) 0.93
+111671-8-0-5.wav,siren,False,False,0.6289926583796747,0.0,0.0,Police car (siren) 0.91; Emergency vehicle 0.57; Siren 0.57
+111671-8-0-6.wav,siren,False,False,0.7770353695922599,0.0,0.0,Police car (siren) 0.91; Siren 0.88; Alarm 0.83
+111671-8-0-7.wav,siren,False,False,0.9384330787042998,0.0,0.0,Siren 0.93; Police car (siren) 0.88; Alarm 0.88
+111671-8-0-8.wav,siren,False,True,0.9513098539183419,0.0,0.0,Police car (siren) 0.94; Siren 0.91; Alarm 0.87
+111671-8-0-9.wav,siren,False,False,0.7775401763745041,0.0,0.0,Siren 0.93; Alarm 0.91; Police car (siren) 0.90
+112195-3-0-38.wav,dog_bark,False,False,0.10556730102046137,0.0,0.0,"Animal 0.97; Domestic animals, pets 0.97; Dog 0.96"
+112195-3-0-48.wav,dog_bark,False,False,0.16413638538182068,0.0,0.0,"Animal 0.97; Dog 0.97; Domestic animals, pets 0.96"
+112195-3-0-57.wav,dog_bark,False,False,0.15978888992118664,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.98; Dog 0.98"
+112195-3-0-80.wav,dog_bark,False,False,0.17947493433986686,0.0,0.0,"Animal 0.96; Domestic animals, pets 0.96; Dog 0.95"
+113160-8-0-0.wav,siren,False,False,0.7181314720109732,0.0,0.0,Police car (siren) 0.87; Siren 0.29; Alarm 0.21
+113601-9-0-22.wav,street_music,False,False,0.31812864880853475,0.0,0.0,Music 0.56; Clip-clop 0.25; Horse 0.17
+113601-9-0-3.wav,street_music,False,False,0.010029986946401432,0.0,0.0,Thunderstorm 0.78; Thunder 0.73; Rain 0.37
+113601-9-0-33.wav,street_music,False,True,0.0882568420755297,0.0,0.0,Music 0.98; Speech 0.43; Percussion 0.23
+113601-9-0-34.wav,street_music,False,False,0.1835466051716691,0.0,0.0,Music 0.99; Speech 0.53; Ukulele 0.25
+113601-9-0-35.wav,street_music,False,False,0.11653801253196465,0.0,0.0,Music 0.93; Music of Latin America 0.09; Rock and roll 0.09
+113601-9-0-42.wav,street_music,False,False,0.05098811608445613,0.0,0.0,Speech 0.41; Rain 0.26; Rain on surface 0.20
+113785-3-0-0.wav,dog_bark,False,False,0.07086294550896448,0.0,0.0,"Animal 0.97; Domestic animals, pets 0.96; Dog 0.95"
+113785-3-1-0.wav,dog_bark,False,False,0.13728174155827155,0.0,0.0,"Animal 0.66; Dog 0.66; Domestic animals, pets 0.64"
+114280-3-0-0.wav,dog_bark,False,False,0.40796138436365115,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.99"
+114280-3-0-1.wav,dog_bark,False,False,0.06473989171585694,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.98"
+114587-3-0-2.wav,dog_bark,False,False,0.941120655403162,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.98; Dog 0.97"
+114587-3-0-4.wav,dog_bark,False,False,0.07155990858309201,0.0,0.0,"Animal 0.99; Domestic animals, pets 0.98; Dog 0.97"
+114587-3-0-5.wav,dog_bark,False,False,0.06624539487662756,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.99"
+114587-3-0-7.wav,dog_bark,False,False,0.2549332147255164,0.0,0.0,"Animal 0.97; Domestic animals, pets 0.94; Dog 0.92"
+115239-9-0-0.wav,street_music,False,False,0.9142108138829322,0.0,0.0,Music 0.98; Orchestra 0.07; Musical instrument 0.02
+115239-9-0-1.wav,street_music,False,False,0.9693996183422808,0.0,0.0,Music 0.98; Classical music 0.36; Orchestra 0.18
+115239-9-0-2.wav,street_music,False,True,0.9895778911009703,0.0,0.0,Music 0.97; Classical music 0.28; Orchestra 0.21
+115239-9-0-3.wav,street_music,False,True,0.10116438981214027,0.0,0.0,Music 0.99; Brass instrument 0.44; Trombone 0.32
+115239-9-0-4.wav,street_music,False,False,0.8051116378091543,0.0,0.0,Music 0.97; French horn 0.33; Brass instrument 0.26
+115239-9-0-5.wav,street_music,False,True,0.996321130679572,0.0,0.0,Music 1.00; French horn 0.78; Brass instrument 0.69
+115240-9-0-1.wav,street_music,False,False,0.8668564843379671,0.0,0.0,Music 0.99; Organ 0.27; Hammond organ 0.13
+115240-9-0-16.wav,street_music,False,False,0.9186991362114449,0.0,0.0,Music 0.97; Opera 0.13; Classical music 0.07
+115240-9-0-28.wav,street_music,False,False,0.9896683726486873,0.0,0.0,Music 0.99; Orchestra 0.13; Organ 0.11
+115240-9-0-34.wav,street_music,False,False,0.8961096083816964,0.0,0.0,Music 0.95; Organ 0.28; Speech 0.24
+115240-9-0-36.wav,street_music,False,True,0.911306184862401,0.0,0.0,Music 0.98; Organ 0.20; Hammond organ 0.13
+115240-9-0-4.wav,street_music,False,True,0.25888713292738397,0.0,0.0,Music 0.99; Organ 0.33; Hammond organ 0.19
+115241-9-0-1.wav,street_music,False,True,0.9816316511097407,0.0,0.0,"Music 1.00; Violin, fiddle 0.88; Bowed string instrument 0.86"
+115241-9-0-14.wav,street_music,False,False,0.7668382179286488,0.0,0.0,"Speech 0.78; Clip-clop 0.25; Pigeon, dove 0.21"
+115241-9-0-2.wav,street_music,False,True,0.9987577390682691,0.0,0.0,"Music 1.00; Violin, fiddle 0.84; Bowed string instrument 0.81"
+115241-9-0-20.wav,street_music,False,False,0.9877913933549899,0.0,0.0,"Music 0.80; Violin, fiddle 0.58; Bowed string instrument 0.57"
+115241-9-0-6.wav,street_music,False,False,0.9974386875982121,0.0,0.0,"Music 1.00; Violin, fiddle 0.82; Bowed string instrument 0.81"
+115241-9-0-8.wav,street_music,False,True,0.9913158838368137,0.0,0.0,"Music 1.00; Violin, fiddle 0.93; Bowed string instrument 0.93"
+115241-9-0-9.wav,street_music,False,True,0.995324977857347,0.0,0.0,"Music 1.00; Violin, fiddle 0.90; Bowed string instrument 0.88"
+115242-9-0-14.wav,street_music,False,False,0.2815194657691119,0.0,0.0,Music 0.85; Speech 0.79; Rattle (instrument) 0.49
+115242-9-0-44.wav,street_music,False,False,0.22296539772209864,0.0,0.0,Speech 0.76; Music 0.50; Choir 0.17
+115242-9-0-55.wav,street_music,False,False,0.60663364424178,0.0,0.0,Music 0.92; Speech 0.58; Choir 0.35
+115242-9-0-68.wav,street_music,False,True,0.2564747970784388,0.0,0.0,Music 0.98; Orchestra 0.06; Speech 0.06
+115242-9-0-70.wav,street_music,False,False,0.4209207081531978,0.0,0.0,Music 0.95; Speech 0.42; Orchestra 0.42
+115242-9-0-83.wav,street_music,False,True,0.9919222527276997,0.0,0.0,Music 0.99; Orchestra 0.05; Laughter 0.03
+115243-9-0-0.wav,street_music,False,True,0.998385381265876,0.0,0.0,Music 0.98; Orchestra 0.23; Musical instrument 0.14
+115243-9-0-16.wav,street_music,False,False,0.9327361168633905,0.0,0.0,Music 0.97; Orchestra 0.36; Classical music 0.24
+115243-9-0-4.wav,street_music,False,False,0.9861953931853096,0.0,0.0,Music 0.99; Orchestra 0.59; Classical music 0.32
+115243-9-0-46.wav,street_music,False,False,0.48997131514762454,0.0,0.0,"Speech 0.94; Music 0.09; Inside, large room or hall 0.04"
+115243-9-0-81.wav,street_music,False,False,0.579363478587372,0.0,0.0,Music 0.85; Speech 0.32; Orchestra 0.16
+115243-9-0-94.wav,street_music,False,False,0.8498464211381592,0.0,0.0,Music 0.91; Speech 0.14; Musical instrument 0.06
+115411-3-0-0.wav,dog_bark,False,False,0.03298574551187381,0.0,0.0,"Splash, splatter 0.65; Liquid 0.52; Slosh 0.50"
+115411-3-2-0.wav,dog_bark,False,False,0.09032791459485608,0.0,0.0,"Splash, splatter 0.74; Liquid 0.64; Animal 0.57"
+115411-3-3-0.wav,dog_bark,False,False,0.01530814595312286,0.0,0.0,Water 0.77; Liquid 0.70; Pour 0.63
+115415-9-0-0.wav,street_music,False,False,0.1625883399014232,0.0,0.0,"Speech 0.98; Inside, public space 0.24; Inside, large room or hall 0.10"
+115415-9-0-1.wav,street_music,False,True,0.31597352862079847,0.0,0.0,"Speech 0.97; Inside, public space 0.19; Clip-clop 0.09"
+115415-9-0-4.wav,street_music,False,False,0.17158626070906335,0.0,0.0,"Speech 0.98; Inside, public space 0.14; Chatter 0.05"
+115415-9-0-5.wav,street_music,False,False,0.0887420551731196,0.0,0.0,"Speech 0.92; Inside, public space 0.12; Inside, large room or hall 0.06"
+115415-9-0-6.wav,street_music,False,False,0.01671310027237071,0.0,0.0,Speech 0.50; Rail transport 0.20; Train 0.17
+115415-9-0-7.wav,street_music,False,False,0.030676160311203467,0.0,0.0,"Speech 0.99; Inside, public space 0.14; Rail transport 0.05"
+115418-9-0-11.wav,street_music,False,True,0.992562829818051,0.0,0.0,"Music 1.00; Bowed string instrument 0.77; Violin, fiddle 0.73"
+115418-9-0-12.wav,street_music,False,True,0.9455393857018165,0.0,0.0,"Music 0.83; Fire engine, fire truck (siren) 0.42; Rain 0.41"
+115418-9-0-15.wav,street_music,False,False,0.9998153856934463,0.0,0.0,"Music 1.00; Bowed string instrument 0.64; Violin, fiddle 0.63"
+115418-9-0-20.wav,street_music,False,True,0.9780780299655124,0.0,0.0,"Music 1.00; Bowed string instrument 0.21; Violin, fiddle 0.20"
+115418-9-0-29.wav,street_music,False,True,0.9991568925741219,0.0,0.0,"Music 1.00; Bowed string instrument 0.67; Violin, fiddle 0.65"
+115418-9-0-6.wav,street_music,False,True,0.9779155635558354,0.0,0.0,Music 0.78; Vehicle 0.37; Siren 0.18
+115535-3-0-0.wav,dog_bark,False,True,0.10168836021762416,0.0,0.0,"Domestic animals, pets 0.94; Animal 0.94; Dog 0.94"
+115536-3-0-0.wav,dog_bark,False,False,0.16773441673763864,0.0,0.0,"Animal 1.00; Domestic animals, pets 1.00; Dog 0.99"
+115537-3-0-0.wav,dog_bark,False,False,0.7394695136429636,0.0,0.0,"Dog 0.75; Domestic animals, pets 0.62; Animal 0.36"
+116163-3-0-0.wav,dog_bark,False,False,0.9518999256306476,0.0,0.0,Sound effect 0.18; Glass 0.13; Screaming 0.10
+116163-3-1-0.wav,dog_bark,False,False,0.5778098364542851,0.0,0.0,Plop 0.12; Speech 0.11; Ding 0.09
+116163-3-2-0.wav,dog_bark,False,False,0.0773727081290846,0.0,0.0,"Animal 0.99; Dog 0.97; Domestic animals, pets 0.96"
+116400-3-0-2.wav,dog_bark,False,False,0.11549792771415449,0.0,0.0,"Silence 1.00; Animal 0.95; Domestic animals, pets 0.92"
+116400-3-1-0.wav,dog_bark,False,False,0.017481489798413945,0.0,0.0,"Animal 0.99; Silence 0.97; Domestic animals, pets 0.97"
+116400-3-1-1.wav,dog_bark,False,False,0.017558181149624628,0.0,0.0,"Silence 1.00; Animal 0.99; Domestic animals, pets 0.98"
+116400-3-1-2.wav,dog_bark,False,False,0.026835478469583226,0.0,0.0,"Silence 1.00; Animal 0.99; Domestic animals, pets 0.98"
+116423-2-0-0.wav,children_playing,False,False,0.12393093191736756,0.0,0.0,"Animal 0.91; Fowl 0.85; Livestock, farm animals, working animals 0.85"
+116423-2-0-1.wav,children_playing,False,False,0.2715976642556425,0.0,0.0,"Animal 0.96; Livestock, farm animals, working animals 0.94; Fowl 0.92"
+116423-2-0-2.wav,children_playing,False,False,0.7435619133573171,0.0,0.0,Speech 0.74; Children playing 0.48; Screaming 0.15
+116423-2-0-3.wav,children_playing,False,False,0.9083469018009704,0.0,0.0,Speech 0.67; Children playing 0.20; Dog 0.17
+116423-2-0-4.wav,children_playing,False,False,0.8621387355329262,0.0,0.0,Speech 0.65; Children playing 0.32; Screaming 0.12
+116483-3-0-1.wav,dog_bark,False,False,0.05165150402849845,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 1.00"
+116483-3-0-2.wav,dog_bark,False,False,0.11873496153128657,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 1.00"
+116483-3-1-0.wav,dog_bark,False,False,0.4873509265042529,0.0,0.0,"Animal 1.00; Domestic animals, pets 1.00; Dog 1.00"
+116483-3-1-2.wav,dog_bark,False,False,0.7236616789218433,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 1.00"
+116484-3-0-12.wav,dog_bark,False,False,0.057539626031041666,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+116484-3-0-16.wav,dog_bark,False,False,0.05063686714866911,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+116484-3-0-6.wav,dog_bark,False,False,0.10223932806025603,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+116484-3-0-8.wav,dog_bark,False,False,0.1280476816355448,0.0,0.0,"Animal 1.00; Domestic animals, pets 0.99; Dog 0.99"
+116485-3-0-4.wav,dog_bark,False,False,0.11380097896375117,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+116485-3-0-6.wav,dog_bark,False,False,0.053623043724918495,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+116485-3-2-0.wav,dog_bark,False,False,0.9722665511535201,0.0,0.0,"Animal 1.00; Domestic animals, pets 1.00; Dog 0.99"
+116485-3-2-4.wav,dog_bark,False,False,0.07514937658983374,0.0,0.0,"Silence 1.00; Animal 1.00; Domestic animals, pets 0.99"
+117181-8-0-0.wav,siren,False,False,0.6684807005818711,0.0,0.0,"Music 0.73; Fire engine, fire truck (siren) 0.67; Siren 0.65"
+117536-1-0-0.wav,car_horn,True,True,0.9956330337375345,0.0,0.0,"Vehicle horn, car horn, honking 0.30; Air horn, truck horn 0.23; Toot 0.15"
+117889-9-0-12.wav,street_music,False,False,0.9993044590934579,0.0,0.0,"Music 0.97; Wind instrument, woodwind instrument 0.39; Saxophone 0.35"
+117889-9-0-20.wav,street_music,False,False,0.8569437862143745,0.0,0.0,Music 0.90; Clarinet 0.08; Jazz 0.07
+117889-9-0-30.wav,street_music,False,True,0.9938272528010464,0.0,0.0,"Music 0.91; Inside, large room or hall 0.06; Brass instrument 0.05"
+118070-1-0-0.wav,car_horn,True,True,0.990053719692714,0.0,0.0,"Vehicle horn, car horn, honking 0.92; Beep, bleep 0.07; Sound effect 0.04"
+118278-4-0-0.wav,drilling,False,False,0.011828316878886816,0.0,0.0,Vehicle 0.21; Car 0.19; Mechanisms 0.19
+118278-4-0-1.wav,drilling,False,False,0.03931388190353741,0.0,0.0,Vehicle 0.34; Rattle 0.31; Snake 0.28
+118278-4-0-10.wav,drilling,False,False,0.009803522240782438,0.0,0.0,"Vehicle 0.38; Mechanisms 0.29; Ratchet, pawl 0.24"
+118278-4-0-11.wav,drilling,False,False,0.010353792455676334,0.0,0.0,Vehicle 0.43; Snake 0.23; Glass 0.18
+118278-4-0-12.wav,drilling,False,False,0.0063838351704381185,0.0,0.0,White noise 0.24; Glass 0.22; Vehicle 0.19
+118278-4-0-13.wav,drilling,False,False,0.021694447499910487,0.0,0.0,Vehicle 0.23; Chime 0.20; Train 0.19
+118278-4-0-2.wav,drilling,False,False,0.043838350890277496,0.0,0.0,Rail transport 0.21; Train 0.20; White noise 0.20
+118278-4-0-3.wav,drilling,False,False,0.013524057603692454,0.0,0.0,Speech 0.29; Music 0.23; Hiss 0.22
+118278-4-0-4.wav,drilling,False,False,0.039109687322046005,0.0,0.0,Rail transport 0.31; Train 0.30; Speech 0.27
+118278-4-0-5.wav,drilling,False,False,0.060193846165165675,0.0,0.0,Speech 0.75; Vehicle 0.07; Keys jangling 0.05
+118278-4-0-6.wav,drilling,False,False,0.107576560915909,0.0,0.0,"Speech 0.75; Rail transport 0.10; Outside, rural or natural 0.10"
+118278-4-0-7.wav,drilling,False,False,0.07156815767083911,0.0,0.0,Speech 0.91; Rattle 0.25; Snake 0.24
+118278-4-0-8.wav,drilling,False,False,0.1145411580280571,0.0,0.0,"Speech 0.65; Vehicle 0.20; Chink, clink 0.13"
+118278-4-0-9.wav,drilling,False,False,0.01168272700545759,0.0,0.0,"Vehicle 0.28; Ratchet, pawl 0.20; Snake 0.19"
+118440-4-0-0.wav,drilling,False,False,0.24602609278368823,0.0,0.0,Power tool 0.77; Tools 0.75; Drill 0.72
+118440-4-1-0.wav,drilling,False,False,0.8790990040780933,0.0,0.0,Sneeze 0.18; Fart 0.17; Zipper (clothing) 0.10
+118440-4-2-0.wav,drilling,False,False,0.7021023605412255,0.0,0.0,Drill 0.57; Power tool 0.51; Tools 0.50
+118440-4-3-0.wav,drilling,False,False,0.8871012018329317,0.0,0.0,Tools 0.19; Power tool 0.17; Drill 0.16
+118440-4-4-0.wav,drilling,False,False,0.3766747743568702,0.0,0.0,Power tool 0.47; Drill 0.47; Tools 0.42
+118440-4-5-0.wav,drilling,False,False,0.3137095219403796,0.0,0.0,Tools 0.61; Power tool 0.59; Rub 0.50
+118440-4-6-0.wav,drilling,False,False,0.14934515407808618,0.0,0.0,Tools 0.99; Drill 0.99; Power tool 0.99
+118440-4-7-0.wav,drilling,False,False,0.42145660248749606,0.0,0.0,"Whoosh, swoosh, swish 0.35; Sound effect 0.34; Zipper (clothing) 0.15"
+118440-4-8-0.wav,drilling,False,False,0.2946639216640865,0.0,0.0,"Sound effect 0.47; Whoosh, swoosh, swish 0.31; Arrow 0.12"
+118496-1-0-0.wav,car_horn,True,False,0.7540246514189755,0.0,0.0,"Jingle, tinkle 0.19; Music 0.14; Ding 0.09"
+118496-1-1-0.wav,car_horn,True,False,0.4134504214636781,0.0,0.0,"Sound effect 0.16; Music 0.09; Jingle, tinkle 0.04"
+118723-4-0-0.wav,drilling,False,False,0.4632671928185836,0.0,0.0,Tools 0.79; Power tool 0.76; Drill 0.44
+119067-0-0-0.wav,air_conditioner,False,False,0.0010556778298263544,0.0,0.0,Rattle 0.49; Vehicle 0.47; Snake 0.43
+119067-0-0-1.wav,air_conditioner,False,False,0.000985678343001575,0.0,0.0,Vehicle 0.73; Sewing machine 0.25; Mechanisms 0.21
+119067-0-0-2.wav,air_conditioner,False,False,0.004314271672419305,0.0,0.0,Vehicle 0.75; Rattle 0.47; Clatter 0.38
+121285-0-0-0.wav,air_conditioner,False,False,0.19751384259855267,0.0,0.0,Vehicle 0.78; Rail transport 0.70; Train 0.62
+121285-0-0-1.wav,air_conditioner,False,True,0.16074443228348329,0.0,0.0,Vehicle 0.79; Rail transport 0.73; Train 0.66
+121285-0-0-2.wav,air_conditioner,False,True,0.5053741878902892,0.0,0.0,"Vehicle 0.70; Rail transport 0.66; Subway, metro, underground 0.58"
+121285-0-0-3.wav,air_conditioner,False,True,0.4738491687389728,0.0,0.0,Vehicle 0.70; Rail transport 0.67; Train 0.58
+121285-0-0-4.wav,air_conditioner,False,True,0.18197972497287404,0.0,0.0,"Vehicle 0.58; Alarm 0.50; Subway, metro, underground 0.47"
+121285-0-0-5.wav,air_conditioner,False,True,0.505355728359793,0.0,0.0,Vehicle 0.82; Alarm 0.47; Siren 0.42
+121285-0-0-6.wav,air_conditioner,False,True,0.08599435538413454,0.0,0.0,"Vehicle 0.72; Rail transport 0.24; Motorboat, speedboat 0.22"
+121285-0-0-7.wav,air_conditioner,False,True,0.3494293116728126,0.0,0.0,Vehicle 0.66; Rail transport 0.57; Train 0.50
+121285-0-0-8.wav,air_conditioner,False,True,0.14440560722974044,0.0,0.0,Rail transport 0.88; Vehicle 0.87; Train 0.84
+121285-0-0-9.wav,air_conditioner,False,True,0.09204143386894213,0.0,0.0,Vehicle 0.82; Rail transport 0.76; Train 0.69
+121286-0-0-0.wav,air_conditioner,False,False,0.2261191393989248,0.0,0.0,"Rail transport 0.85; Vehicle 0.84; Subway, metro, underground 0.82"
+121286-0-0-1.wav,air_conditioner,False,True,0.4029369415668412,0.0,0.0,Rail transport 0.88; Vehicle 0.87; Train 0.85
+121286-0-0-10.wav,air_conditioner,False,False,0.028384157724168056,0.0,0.0,"Rail transport 0.82; Subway, metro, underground 0.78; Vehicle 0.77"
+121286-0-0-11.wav,air_conditioner,False,True,0.022635729088746826,0.0,0.0,"Subway, metro, underground 0.56; Siren 0.55; Rail transport 0.52"
+121286-0-0-12.wav,air_conditioner,False,False,0.009566729933480157,0.0,0.0,"Vehicle 0.57; Subway, metro, underground 0.56; Rail transport 0.51"
+121286-0-0-13.wav,air_conditioner,False,True,0.0009333916790489915,0.0,0.0,"Rail transport 0.41; Subway, metro, underground 0.39; Train 0.38"
+121286-0-0-14.wav,air_conditioner,False,True,0.2280007769726075,0.0,0.0,Siren 0.53; Alarm 0.46; Vehicle 0.41
+121286-0-0-15.wav,air_conditioner,False,False,0.011834918591306785,0.0,0.0,Rail transport 0.41; Train 0.37; Vehicle 0.35
+121286-0-0-2.wav,air_conditioner,False,False,0.08152130661640007,0.0,0.0,Vehicle 0.94; Rail transport 0.93; Train 0.91
+121286-0-0-3.wav,air_conditioner,False,False,0.009819303064354185,0.0,0.0,Rail transport 0.81; Vehicle 0.81; Train 0.77
+121286-0-0-4.wav,air_conditioner,False,True,0.011870295804411346,0.0,0.0,"Rail transport 0.72; Subway, metro, underground 0.69; Train 0.68"
+121286-0-0-5.wav,air_conditioner,False,False,0.005437739444691244,0.0,0.0,"Rail transport 0.81; Subway, metro, underground 0.77; Train 0.77"
+121286-0-0-6.wav,air_conditioner,False,False,0.03589904046383232,0.0,0.0,Rail transport 0.74; Vehicle 0.73; Train 0.68
+121286-0-0-7.wav,air_conditioner,False,True,0.10388030733151224,0.0,0.0,"Vehicle 0.64; Rail transport 0.59; Subway, metro, underground 0.59"
+121286-0-0-8.wav,air_conditioner,False,True,0.04025912925442639,0.0,0.0,"Rail transport 0.70; Subway, metro, underground 0.69; Train 0.66"
+121286-0-0-9.wav,air_conditioner,False,True,0.005489097101511338,0.0,0.0,"Rail transport 0.81; Vehicle 0.78; Subway, metro, underground 0.78"
+121299-1-0-0.wav,car_horn,True,True,0.9557400250438479,0.0,0.0,Music 0.07; Vehicle 0.05; Motor vehicle (road) 0.05
+122690-6-0-0.wav,gun_shot,False,False,0.8731843910113054,0.0,0.0,"Outside, rural or natural 0.98; Gunshot, gunfire 0.30; Explosion 0.28"
+123399-2-0-13.wav,children_playing,False,True,0.5338129093236941,0.0,0.0,"Speech 0.96; Child speech, kid speaking 0.30; Inside, large room or hall 0.08"
+123399-2-0-19.wav,children_playing,False,True,0.42192687962150877,0.0,0.0,Speech 0.58; Animal 0.50; Water 0.24
+123399-2-0-22.wav,children_playing,False,False,0.7928237121143984,0.0,0.0,Speech 0.80; Children playing 0.15; Animal 0.14
+123399-2-0-5.wav,children_playing,False,True,0.02042351230888001,0.0,0.0,"Speech 0.97; Dog 0.79; Domestic animals, pets 0.78"
+123399-2-0-54.wav,children_playing,False,False,0.9038719956040989,0.0,0.0,"Speech 0.84; Children playing 0.36; Child speech, kid speaking 0.10"
+123399-2-0-74.wav,children_playing,False,False,0.45835439309322623,0.0,0.0,Speech 1.00; Emergency vehicle 0.13; Alarm 0.11
+123399-2-0-83.wav,children_playing,False,False,0.05414686096961153,0.0,0.0,Speech 0.79; Animal 0.52; Wild animals 0.47
+123399-2-0-91.wav,children_playing,False,False,0.0561223249850313,0.0,0.0,Bird 0.94; Wild animals 0.94; Animal 0.91
+125520-1-0-0.wav,car_horn,True,True,0.8485194753589642,0.0,0.0,"Vehicle horn, car horn, honking 0.93; Outside, urban or manmade 0.04; Inside, small room 0.01"
+125520-1-1-0.wav,car_horn,True,True,0.998021566322767,0.0,0.0,"Vehicle horn, car horn, honking 0.92; Bagpipes 0.26; Air horn, truck horn 0.19"
+125520-1-2-0.wav,car_horn,True,True,0.6661622491647126,0.0,0.0,"Vehicle horn, car horn, honking 0.99; Car 0.10; Outside, urban or manmade 0.09"
+125520-1-3-0.wav,car_horn,True,True,0.9782532303349714,0.0,0.0,"Vehicle horn, car horn, honking 0.78; Air horn, truck horn 0.06; Outside, urban or manmade 0.05"
+125520-1-4-0.wav,car_horn,True,True,0.9352688184205638,0.0,0.0,"Vehicle horn, car horn, honking 0.97; Outside, urban or manmade 0.06; Air horn, truck horn 0.04"
+127443-4-0-0.wav,drilling,False,True,0.008181239509899216,0.0,0.0,Vehicle 0.87; Motor vehicle (road) 0.19; Aircraft 0.19
+127443-4-0-1.wav,drilling,False,True,0.0014240945017920698,0.0,0.0,Vehicle 0.77; Aircraft 0.36; Engine 0.27
+127443-4-0-10.wav,drilling,False,True,0.12620211902999373,0.0,0.0,"Vehicle 0.91; Motorboat, speedboat 0.38; Boat, Water vehicle 0.31"
+127443-4-0-11.wav,drilling,False,True,0.4519488752028516,0.0,0.0,"Vehicle 0.88; Boat, Water vehicle 0.47; Motorboat, speedboat 0.40"
+127443-4-0-12.wav,drilling,False,True,0.04592411553205361,0.0,0.0,"Vehicle 0.91; Helicopter 0.48; Boat, Water vehicle 0.39"
+127443-4-0-2.wav,drilling,False,True,1.7148261307481288e-05,0.0,0.0,Vehicle 0.77; Aircraft 0.44; Helicopter 0.26
+127443-4-0-3.wav,drilling,False,True,8.030474281784081e-08,0.0,0.0,Vehicle 0.83; Aircraft 0.39; Engine 0.29
+127443-4-0-4.wav,drilling,False,True,6.676280726858141e-06,0.0,0.0,"Vehicle 0.84; Helicopter 0.30; Motorboat, speedboat 0.27"
+127443-4-0-5.wav,drilling,False,True,1.764181648138649e-05,0.0,0.0,Vehicle 0.91; Aircraft 0.42; Gong 0.38
+127443-4-0-6.wav,drilling,False,True,0.002997836353432219,0.0,0.0,"Vehicle 0.89; Motor vehicle (road) 0.22; Motorboat, speedboat 0.17"
+127443-4-0-7.wav,drilling,False,False,0.005320321349730759,0.0,0.0,Vehicle 0.88; Helicopter 0.33; Train 0.26
+127443-4-0-8.wav,drilling,False,True,0.09630677549173325,0.0,0.0,Vehicle 0.91; Aircraft 0.37; Truck 0.21
+127443-4-0-9.wav,drilling,False,True,0.14017210080332124,0.0,0.0,Vehicle 0.89; Motor vehicle (road) 0.28; Truck 0.20
+127872-0-0-0.wav,air_conditioner,False,False,0.022843270640676386,0.0,0.0,Vehicle 0.71; Aircraft 0.18; Motor vehicle (road) 0.17
+127873-0-0-0.wav,air_conditioner,False,False,0.07048541818343577,0.0,0.0,Vehicle 0.65; Engine 0.33; Idling 0.24
+128465-1-0-0.wav,car_horn,True,True,0.6140916737849534,0.0,0.0,"Vehicle 0.78; Traffic noise, roadway noise 0.63; Motor vehicle (road) 0.45"
+128465-1-0-1.wav,car_horn,True,False,0.9790648529852232,0.0,0.0,"Vehicle 0.81; Traffic noise, roadway noise 0.71; Motor vehicle (road) 0.46"
+128465-1-0-2.wav,car_horn,True,False,0.7598008414055828,0.0,0.0,"Vehicle 0.67; Traffic noise, roadway noise 0.51; Bus 0.31"
+128465-1-0-3.wav,car_horn,True,False,0.5183846158392666,0.0,0.0,"Vehicle 0.66; Traffic noise, roadway noise 0.42; Aircraft 0.36"
+128465-1-0-4.wav,car_horn,True,False,0.19835716167655473,0.0,0.0,"Vehicle 0.77; Aircraft 0.37; Fixed-wing aircraft, airplane 0.37"
+128465-1-0-5.wav,car_horn,True,False,0.6257930853343312,0.0,0.0,"Traffic noise, roadway noise 0.74; Vehicle 0.72; Motor vehicle (road) 0.48"
+128465-1-0-6.wav,car_horn,True,False,0.41686357122372253,0.0,0.0,"Vehicle 0.80; Traffic noise, roadway noise 0.70; Motor vehicle (road) 0.51"
+128465-1-0-7.wav,car_horn,True,False,0.26748784438003737,0.0,0.0,"Vehicle 0.88; Aircraft 0.53; Traffic noise, roadway noise 0.52"
+128465-1-0-8.wav,car_horn,True,True,0.2039330793035291,0.0,0.0,"Vehicle 0.81; Traffic noise, roadway noise 0.61; Bus 0.32"
+129356-2-0-101.wav,children_playing,False,False,0.17506017703526602,0.0,0.0,Speech 0.92; Basketball bounce 0.66; Pour 0.55
+129356-2-0-115.wav,children_playing,False,False,0.32411694675132363,0.0,0.0,"Speech 0.77; Hubbub, speech noise, speech babble 0.33; Fowl 0.26"
+129356-2-0-118.wav,children_playing,False,False,0.19572208066252034,0.0,0.0,"Pour 0.79; Speech 0.78; Trickle, dribble 0.75"
+129356-2-0-129.wav,children_playing,False,False,0.41801594431152006,0.0,0.0,Basketball bounce 0.86; Speech 0.79; Pour 0.65
+129356-2-0-199.wav,children_playing,False,False,0.21542247769299144,0.0,0.0,"Speech 0.64; Vehicle 0.54; Motorboat, speedboat 0.42"
+129356-2-0-48.wav,children_playing,False,False,0.8348228397114625,0.0,0.0,"Speech 0.92; Hubbub, speech noise, speech babble 0.19; Skateboard 0.16"
+129356-2-0-98.wav,children_playing,False,False,0.19802784499726359,0.0,0.0,"Speech 0.91; Run 0.67; Outside, urban or manmade 0.20"
+129750-2-0-3.wav,children_playing,False,False,0.5457942133842908,0.0,0.0,Goose 0.83; Fowl 0.80; Ocean 0.79
+129750-2-0-34.wav,children_playing,False,False,0.41224652293837083,0.0,0.0,"Animal 0.87; Livestock, farm animals, working animals 0.71; Water 0.63"
+129750-2-0-36.wav,children_playing,False,False,0.04039173424244683,0.0,0.0,Animal 0.98; Water 0.93; Ocean 0.76
+129750-2-0-37.wav,children_playing,False,False,0.14716758565656757,0.0,0.0,"Animal 1.00; Livestock, farm animals, working animals 0.90; Fowl 0.81"
+129750-2-0-4.wav,children_playing,False,False,0.2895418247951244,0.0,0.0,Speech 0.90; Fireworks 0.83; Explosion 0.67
+129750-2-0-45.wav,children_playing,False,False,0.5010404047319859,0.0,0.0,Fireworks 0.58; Explosion 0.43; Goose 0.42
+129750-2-0-46.wav,children_playing,False,False,0.30319516174885364,0.0,0.0,"Animal 0.73; Fowl 0.65; Livestock, farm animals, working animals 0.60"
+129750-2-0-48.wav,children_playing,False,False,0.16748055610951387,0.0,0.0,"Fowl 0.80; Livestock, farm animals, working animals 0.76; Animal 0.76"
+131571-6-0-0.wav,gun_shot,False,False,0.5562164648564268,0.0,0.0,"Explosion 0.92; Gunshot, gunfire 0.92; Fusillade 0.48"
+132073-1-0-0.wav,car_horn,True,False,0.9663186713503135,0.0,0.0,Wind chime 0.88; Chime 0.87; Bell 0.69
+132073-1-1-0.wav,car_horn,True,False,0.8856212605147956,0.0,0.0,"Speech 0.58; Outside, rural or natural 0.05; Chime 0.05"
+132073-1-2-0.wav,car_horn,True,False,0.6129788203806177,0.0,0.0,Chime 0.58; Bell 0.45; Wind chime 0.38
+132073-1-3-0.wav,car_horn,True,True,0.9937312500846424,0.0,0.0,"Music 1.00; Bowed string instrument 0.34; Violin, fiddle 0.32"
+132073-1-4-0.wav,car_horn,True,False,0.6975712300288722,0.0,0.0,Chime 0.80; Wind chime 0.78; Bell 0.63
+132073-1-5-0.wav,car_horn,True,False,0.9540031078761099,0.0,0.0,"Beep, bleep 0.54; Alarm 0.08; Chime 0.07"
+132073-1-6-0.wav,car_horn,True,False,0.8258458139235908,0.0,0.0,Music 0.19; Television 0.04; Jingle bell 0.04
+13230-0-0-1.wav,air_conditioner,False,True,0.09499373517253631,0.0,0.0,Speech 0.93; Music 0.21; Sheep 0.12
+13230-0-0-10.wav,air_conditioner,False,True,0.005728004179535288,0.0,0.0,"Inside, small room 0.29; Speech 0.24; Mechanisms 0.22"
+13230-0-0-11.wav,air_conditioner,False,True,0.025118001035296805,0.0,0.0,"Speech 0.86; Electric shaver, electric razor 0.29; Inside, small room 0.28"
+13230-0-0-12.wav,air_conditioner,False,True,0.08487344583248753,0.0,0.0,Speech 0.93; Mechanisms 0.58; Printer 0.39
+13230-0-0-13.wav,air_conditioner,False,True,0.06972629423144577,0.0,0.0,Speech 0.85; Printer 0.78; Mechanisms 0.60
+13230-0-0-14.wav,air_conditioner,False,True,0.06119097922210445,0.0,0.0,"Speech 0.87; Printer 0.20; Inside, small room 0.14"
+13230-0-0-16.wav,air_conditioner,False,True,0.3223747007953513,0.0,0.0,Speech 0.81; Mechanisms 0.18; Printer 0.16
+13230-0-0-17.wav,air_conditioner,False,True,0.060140208549269304,0.0,0.0,Speech 0.97; Mechanisms 0.30; Printer 0.25
+13230-0-0-18.wav,air_conditioner,False,True,0.4040708516264142,0.0,0.0,"Speech 0.96; Electric shaver, electric razor 0.47; Chink, clink 0.29"
+13230-0-0-19.wav,air_conditioner,False,False,0.029857218141185516,0.0,0.0,Speech 0.82; Music 0.21; Vehicle 0.18
+13230-0-0-20.wav,air_conditioner,False,False,0.06113061993859046,0.0,0.0,Speech 0.48; Mechanisms 0.30; Mechanical fan 0.26
+132855-2-0-113.wav,children_playing,False,False,0.09367509755418874,0.0,0.0,"Speech 0.93; Inside, public space 0.09; Inside, large room or hall 0.09"
+132855-2-0-41.wav,children_playing,False,False,0.11493372657979799,0.0,0.0,"Speech 0.98; Outside, urban or manmade 0.10; Animal 0.05"
+132855-2-0-58.wav,children_playing,False,False,0.048143425404387756,0.0,0.0,Speech 0.55; Sliding door 0.17; Squish 0.15
+132855-2-0-70.wav,children_playing,False,False,0.14886019190263794,0.0,0.0,"Speech 0.90; Inside, public space 0.04; Vehicle 0.03"
+132855-2-0-77.wav,children_playing,False,False,0.39821054308924464,0.0,0.0,"Speech 0.93; Outside, urban or manmade 0.05; Inside, public space 0.04"
+132855-2-0-88.wav,children_playing,False,False,0.12903643216858787,0.0,0.0,Speech 0.65; Vehicle 0.48; Motor vehicle (road) 0.21
+132855-2-0-90.wav,children_playing,False,True,0.028416622831937438,0.0,0.0,Vehicle 0.73; Car 0.48; Motor vehicle (road) 0.44
+132855-2-0-99.wav,children_playing,False,False,0.9834483447588388,0.0,0.0,Speech 0.50; Animal 0.09; Sound effect 0.06
+133090-2-0-14.wav,children_playing,False,False,0.7064327688027647,0.0,0.0,"Speech 0.94; Children playing 0.36; Child speech, kid speaking 0.24"
+133090-2-0-20.wav,children_playing,False,False,0.7598599077851843,0.0,0.0,Speech 0.91; Silence 0.71; Children playing 0.05
+133090-2-0-28.wav,children_playing,False,False,0.6955295474640415,0.0,0.0,Goose 0.52; Animal 0.50; Speech 0.46
+133090-2-0-37.wav,children_playing,False,False,0.9719849779076067,0.0,0.0,Speech 0.88; Music 0.09; Run 0.08
+133090-2-0-38.wav,children_playing,False,False,0.7724924317996513,0.0,0.0,"Animal 0.86; Livestock, farm animals, working animals 0.68; Fowl 0.63"
+133090-2-0-64.wav,children_playing,False,False,0.9851984935102168,0.0,0.0,Silence 0.88; Animal 0.45; Dog 0.35
+133090-2-0-70.wav,children_playing,False,False,0.6303873857368822,0.0,0.0,"Animal 0.92; Livestock, farm animals, working animals 0.88; Fowl 0.86"
+133090-2-0-76.wav,children_playing,False,False,0.8623302270437296,0.0,0.0,Silence 0.97; Speech 0.49; Animal 0.04
+133494-2-0-18.wav,children_playing,False,False,0.4062168601980112,0.0,0.0,"Children playing 0.85; Speech 0.71; Child speech, kid speaking 0.53"
+133797-6-0-0.wav,gun_shot,False,False,0.5347480803532756,0.0,0.0,"Gunshot, gunfire 0.89; Explosion 0.89; Fusillade 0.76"
+133797-6-1-0.wav,gun_shot,False,False,0.020433025250511466,0.0,0.0,"Gunshot, gunfire 0.92; Fusillade 0.91; Explosion 0.85"
+133797-6-2-0.wav,gun_shot,False,False,0.011100577252067036,0.0,0.0,"Fusillade 0.91; Gunshot, gunfire 0.90; Explosion 0.84"
+135526-6-0-0.wav,gun_shot,False,False,0.4460574094047312,0.0,0.0,Fireworks 0.82; Rail transport 0.78; Vehicle 0.75
+135526-6-1-0.wav,gun_shot,False,False,0.16090022120722386,0.0,0.0,"Gunshot, gunfire 0.78; Explosion 0.61; Machine gun 0.55"
+135526-6-10-0.wav,gun_shot,False,False,0.22270182355899437,0.0,0.0,"Gunshot, gunfire 0.79; Explosion 0.69; Artillery fire 0.67"
+135526-6-11-0.wav,gun_shot,False,False,0.1339034085623142,0.0,0.0,"Explosion 0.54; Vehicle 0.48; Gunshot, gunfire 0.37"
+135526-6-12-0.wav,gun_shot,False,False,0.5829501228452793,0.0,0.0,"Explosion 0.73; Burst, pop 0.54; Outside, rural or natural 0.50"
+135526-6-13-0.wav,gun_shot,False,False,0.36488348596084397,0.0,0.0,"Burst, pop 0.18; Explosion 0.09; Sound effect 0.06"
+135526-6-2-0.wav,gun_shot,False,False,0.41918627909601425,0.0,0.0,Explosion 0.72; Firecracker 0.67; Fireworks 0.61
+135526-6-3-0.wav,gun_shot,False,False,0.6648933772516441,0.0,0.0,Fireworks 0.92; Explosion 0.85; Firecracker 0.50
+135526-6-4-0.wav,gun_shot,False,False,0.5197574857420698,0.0,0.0,Fireworks 0.99; Explosion 0.97; Firecracker 0.63
+135526-6-5-0.wav,gun_shot,False,False,0.7377843969319909,0.0,0.0,Fireworks 0.93; Explosion 0.92; Firecracker 0.46
+135526-6-6-0.wav,gun_shot,False,False,0.4516734038899371,0.0,0.0,Vehicle 0.65; Fireworks 0.65; Explosion 0.51
+135526-6-7-0.wav,gun_shot,False,False,0.760781355882467,0.0,0.0,Thunderstorm 0.81; Thunder 0.76; Explosion 0.56
+135526-6-8-0.wav,gun_shot,False,False,0.477806783632143,0.0,0.0,"Gunshot, gunfire 0.49; Clang 0.46; Outside, rural or natural 0.39"
+135526-6-9-0.wav,gun_shot,False,False,0.2300868237383583,0.0,0.0,"Explosion 0.73; Gunshot, gunfire 0.59; Vehicle 0.46"
+135527-6-0-0.wav,gun_shot,False,False,0.7025373489804685,0.0,0.0,Explosion 0.60; Fireworks 0.54; Artillery fire 0.19
+135527-6-1-0.wav,gun_shot,False,False,0.8196334688328125,0.0,0.0,Explosion 0.98; Fireworks 0.96; Machine gun 0.73
+135527-6-10-0.wav,gun_shot,False,False,0.6961094892979725,0.0,0.0,Explosion 0.95; Fireworks 0.94; Firecracker 0.64
+135527-6-11-0.wav,gun_shot,False,False,0.2790014361529398,0.0,0.0,Fireworks 0.98; Explosion 0.96; Firecracker 0.55
+135527-6-12-0.wav,gun_shot,False,False,0.3454064813309601,0.0,0.0,"Vehicle 0.62; Ocean 0.60; Waves, surf 0.59"
+135527-6-13-0.wav,gun_shot,False,False,0.6471853159723141,0.0,0.0,"Explosion 0.89; Fireworks 0.59; Gunshot, gunfire 0.52"
+135527-6-14-0.wav,gun_shot,False,False,0.18780633070663003,0.0,0.0,"Explosion 0.97; Fireworks 0.95; Gunshot, gunfire 0.85"
+135527-6-14-1.wav,gun_shot,False,False,0.814808067066531,0.0,0.0,"Fireworks 0.96; Explosion 0.95; Gunshot, gunfire 0.90"
+135527-6-14-10.wav,gun_shot,False,False,0.307778424170208,0.0,0.0,Fireworks 0.98; Explosion 0.98; Machine gun 0.82
+135527-6-14-2.wav,gun_shot,False,False,0.1450728107440474,0.0,0.0,Explosion 0.95; Fireworks 0.88; Firecracker 0.58
+135527-6-14-3.wav,gun_shot,False,False,0.7514491217890061,0.0,0.0,"Explosion 0.93; Gunshot, gunfire 0.92; Machine gun 0.87"
+135527-6-14-4.wav,gun_shot,False,False,0.38275320487874787,0.0,0.0,"Fireworks 0.94; Explosion 0.94; Gunshot, gunfire 0.71"
+135527-6-14-5.wav,gun_shot,False,False,0.6428920282197487,0.0,0.0,"Gunshot, gunfire 0.93; Machine gun 0.90; Explosion 0.87"
+135527-6-14-6.wav,gun_shot,False,False,0.5097248619788458,0.0,0.0,"Fireworks 0.95; Explosion 0.92; Gunshot, gunfire 0.84"
+135527-6-14-7.wav,gun_shot,False,False,0.2202774654708419,0.0,0.0,"Fireworks 0.98; Explosion 0.97; Gunshot, gunfire 0.86"
+135527-6-14-8.wav,gun_shot,False,False,0.4618379910869058,0.0,0.0,"Fireworks 0.95; Gunshot, gunfire 0.93; Explosion 0.92"
+135527-6-14-9.wav,gun_shot,False,False,0.7759004366345177,0.0,0.0,Fireworks 0.97; Explosion 0.95; Vehicle 0.89
+135527-6-2-0.wav,gun_shot,False,False,0.5390639079246706,0.0,0.0,"Explosion 0.94; Fireworks 0.93; Gunshot, gunfire 0.82"
+135527-6-3-0.wav,gun_shot,False,False,0.5350149101439516,0.0,0.0,Explosion 0.97; Fireworks 0.96; Firecracker 0.58
+135527-6-4-0.wav,gun_shot,False,False,0.24048871274375638,0.0,0.0,Fireworks 0.96; Explosion 0.94; Vehicle 0.70
+135527-6-5-0.wav,gun_shot,False,False,0.19762024018913366,0.0,0.0,Fireworks 0.89; Explosion 0.89; Vehicle 0.78
+135527-6-6-0.wav,gun_shot,False,False,0.7715189635530435,0.0,0.0,Vehicle 0.91; Fireworks 0.90; Explosion 0.87
+135527-6-7-0.wav,gun_shot,False,False,0.218775066739544,0.0,0.0,Fireworks 0.97; Explosion 0.95; Vehicle 0.58
+135527-6-8-0.wav,gun_shot,False,False,0.06609094219781282,0.0,0.0,Fireworks 0.96; Explosion 0.93; Firecracker 0.61
+135527-6-9-0.wav,gun_shot,False,False,0.46814003896170864,0.0,0.0,Fireworks 0.99; Explosion 0.99; Rail transport 0.85
+135528-6-0-0.wav,gun_shot,False,False,0.22173042152049827,0.0,0.0,Explosion 0.81; Fireworks 0.79; Vehicle 0.79
+135528-6-1-0.wav,gun_shot,False,False,0.3299732583644104,0.0,0.0,"Explosion 0.89; Fireworks 0.62; Gunshot, gunfire 0.60"
+135528-6-10-0.wav,gun_shot,False,False,0.3210060814989512,0.0,0.0,Explosion 0.90; Fireworks 0.75; Machine gun 0.71
+135528-6-11-0.wav,gun_shot,False,False,0.08027311746910304,0.0,0.0,Explosion 0.94; Fireworks 0.90; Firecracker 0.51
+135528-6-12-0.wav,gun_shot,False,False,0.6768483543910124,0.0,0.0,"Fireworks 0.89; Explosion 0.85; Gunshot, gunfire 0.60"
+135528-6-2-0.wav,gun_shot,False,False,0.2716451315977365,0.0,0.0,"Machine gun 0.97; Gunshot, gunfire 0.96; Explosion 0.94"
+135528-6-3-0.wav,gun_shot,False,False,0.8949407191750924,0.0,0.0,"Machine gun 0.94; Gunshot, gunfire 0.94; Explosion 0.93"
+135528-6-4-0.wav,gun_shot,False,False,0.20472083320549883,0.0,0.0,"Gunshot, gunfire 0.98; Machine gun 0.95; Explosion 0.94"
+135528-6-4-1.wav,gun_shot,False,False,0.20317249066784263,0.0,0.0,"Fireworks 0.96; Explosion 0.95; Gunshot, gunfire 0.93"
+135528-6-4-2.wav,gun_shot,False,False,0.07672016787287297,0.0,0.0,Fireworks 0.99; Explosion 0.99; Vehicle 0.75
+135528-6-5-0.wav,gun_shot,False,False,0.5061199817724757,0.0,0.0,Vehicle 0.62; Fireworks 0.56; Explosion 0.34
+135528-6-6-0.wav,gun_shot,False,False,0.5694046058401141,0.0,0.0,"Vehicle 0.73; Ocean 0.48; Waves, surf 0.45"
+135528-6-7-0.wav,gun_shot,False,False,0.28423582084472576,0.0,0.0,Skateboard 0.75; Vehicle 0.57; Rail transport 0.49
+135528-6-8-0.wav,gun_shot,False,False,0.28774260697984555,0.0,0.0,Fireworks 0.81; Explosion 0.78; Firecracker 0.37
+135528-6-9-0.wav,gun_shot,False,False,0.47281432632480336,0.0,0.0,"Explosion 0.60; Fireworks 0.55; Gunshot, gunfire 0.21"
+135544-6-0-0.wav,gun_shot,False,False,0.05754734367837656,0.0,0.0,Fireworks 0.96; Explosion 0.95; Vehicle 0.55
+135544-6-1-0.wav,gun_shot,False,False,0.1361836153419789,0.0,0.0,Fireworks 0.82; Explosion 0.60; Firecracker 0.40
+135544-6-10-0.wav,gun_shot,False,False,0.7322922070502776,0.0,0.0,"Explosion 0.65; Fireworks 0.44; Outside, rural or natural 0.38"
+135544-6-11-0.wav,gun_shot,False,False,0.5768812165459964,0.0,0.0,"Explosion 0.45; Burst, pop 0.39; Bang 0.25"
+135544-6-12-0.wav,gun_shot,False,False,0.18668244676536846,0.0,0.0,Fireworks 0.70; Explosion 0.68; Firecracker 0.27
+135544-6-13-0.wav,gun_shot,False,False,0.3395170419243187,0.0,0.0,Fireworks 0.96; Explosion 0.93; Firecracker 0.48
+135544-6-14-0.wav,gun_shot,False,False,0.810474219432016,0.0,0.0,Fireworks 0.95; Explosion 0.90; Firecracker 0.62
+135544-6-15-0.wav,gun_shot,False,False,0.5098669672546603,0.0,0.0,"Fireworks 0.49; Explosion 0.47; Burst, pop 0.29"
+135544-6-16-0.wav,gun_shot,False,False,0.7735483788896683,0.0,0.0,Fireworks 0.86; Explosion 0.82; Firecracker 0.64
+135544-6-17-0.wav,gun_shot,False,False,0.2159184248316929,0.0,0.0,"Explosion 0.75; Fireworks 0.75; Burst, pop 0.56"
+135544-6-18-0.wav,gun_shot,False,False,0.4092529506685397,0.0,0.0,"Fireworks 0.91; Explosion 0.86; Outside, rural or natural 0.42"
+135544-6-19-0.wav,gun_shot,False,False,0.18413193047345686,0.0,0.0,"Gunshot, gunfire 0.67; Explosion 0.61; Fireworks 0.49"
+135544-6-2-0.wav,gun_shot,False,False,0.6737163331315248,0.0,0.0,Fireworks 0.92; Explosion 0.92; Firecracker 0.63
+135544-6-3-0.wav,gun_shot,False,False,0.3854530460035282,0.0,0.0,"Speech 0.63; Gunshot, gunfire 0.45; Explosion 0.35"
+135544-6-4-0.wav,gun_shot,False,False,0.582504304040739,0.0,0.0,"Explosion 0.83; Fireworks 0.77; Gunshot, gunfire 0.33"
+135544-6-5-0.wav,gun_shot,False,False,0.6220363779408286,0.0,0.0,Explosion 0.81; Fireworks 0.80; Firecracker 0.62
+135544-6-6-0.wav,gun_shot,False,False,0.6239010975627857,0.0,0.0,Fireworks 0.75; Explosion 0.58; Firecracker 0.44
+135544-6-7-0.wav,gun_shot,False,False,0.26039645361863134,0.0,0.0,Explosion 0.64; Fireworks 0.52; Firecracker 0.42
+135544-6-8-0.wav,gun_shot,False,False,0.694472888373395,0.0,0.0,"Explosion 0.68; Burst, pop 0.59; Firecracker 0.25"
+135544-6-9-0.wav,gun_shot,False,False,0.45070790719491144,0.0,0.0,Fireworks 0.91; Explosion 0.86; Firecracker 0.44
+136399-6-0-0.wav,gun_shot,False,False,0.9733901543766537,0.0,0.0,"Silence 0.90; Thunk 0.82; Gunshot, gunfire 0.82"
+136399-6-1-0.wav,gun_shot,False,False,0.9503415052736871,0.0,0.0,"Silence 0.88; Gunshot, gunfire 0.84; Explosion 0.83"
+136399-6-2-0.wav,gun_shot,False,False,0.9674419951625371,0.0,0.0,"Thunk 0.86; Thump, thud 0.69; Gunshot, gunfire 0.59"
+136399-6-3-0.wav,gun_shot,False,False,0.9864965415600927,0.0,0.0,"Silence 0.57; Outside, rural or natural 0.46; Gunshot, gunfire 0.46"
+136399-6-4-0.wav,gun_shot,False,False,0.9995077380603141,0.0,0.0,"Gunshot, gunfire 0.67; Explosion 0.58; Silence 0.34"
+136399-6-5-0.wav,gun_shot,False,True,0.9834545408158861,0.0,0.0,"Gunshot, gunfire 0.73; Explosion 0.57; Thunk 0.57"
+136399-6-6-0.wav,gun_shot,False,False,0.9963345521828824,0.0,0.0,"Explosion 0.70; Gunshot, gunfire 0.55; Clang 0.32"
+136399-6-7-0.wav,gun_shot,False,False,0.9905931918336407,0.0,0.0,"Clang 0.54; Heart sounds, heartbeat 0.50; Heart murmur 0.44"
+136399-6-8-0.wav,gun_shot,False,False,0.999068505036535,0.0,0.0,"Gunshot, gunfire 0.93; Explosion 0.91; Machine gun 0.41"
+136399-6-9-0.wav,gun_shot,False,False,0.8595867127103941,0.0,0.0,Silence 0.91; Explosion 0.75; Fireworks 0.62
+138465-1-0-0.wav,car_horn,True,True,0.12200127322531669,0.0,0.0,Rain 0.75; Rain on surface 0.62; Water 0.54
+138468-1-0-0.wav,car_horn,True,True,0.2355481325630161,0.0,0.0,Vehicle 0.37; Rain 0.20; Rain on surface 0.17
+143115-1-0-0.wav,car_horn,True,False,0.9008662567836812,0.0,0.0,"Speech 0.08; Vehicle 0.08; Vehicle horn, car horn, honking 0.08"
+143115-1-1-0.wav,car_horn,True,True,0.9048692594375175,0.0,0.0,Siren 0.19; Alarm 0.17; Vehicle 0.15
+143115-1-2-0.wav,car_horn,True,True,0.9124174692677676,0.0,0.0,"Emergency vehicle 0.86; Motor vehicle (road) 0.75; Fire engine, fire truck (siren) 0.75"
+143115-1-3-0.wav,car_horn,True,False,0.9934834900851207,0.0,0.0,"Vehicle horn, car horn, honking 0.22; Air horn, truck horn 0.11; Vehicle 0.09"
+143115-1-4-0.wav,car_horn,True,False,0.6546376423353499,0.0,0.0,Music 0.10; Speech 0.06; Screaming 0.03
+145206-6-0-0.wav,gun_shot,False,False,0.12804604363095717,0.0,0.0,"Explosion 0.95; Machine gun 0.95; Gunshot, gunfire 0.88"
+145206-6-1-0.wav,gun_shot,False,False,0.12717860533891234,0.0,0.0,"Breathing 0.61; Explosion 0.55; Gunshot, gunfire 0.43"
+145206-6-2-0.wav,gun_shot,False,False,0.7230089368679787,0.0,0.0,Fireworks 0.92; Explosion 0.92; Firecracker 0.51
+145206-6-3-0.wav,gun_shot,False,False,0.006076380869359027,0.0,0.0,Fireworks 0.90; Explosion 0.86; Firecracker 0.38
+145206-6-4-0.wav,gun_shot,False,False,0.8520209500712986,0.0,0.0,Explosion 0.85; Fireworks 0.77; Firecracker 0.32
+145206-6-5-0.wav,gun_shot,False,False,0.7888931899327757,0.0,0.0,"Explosion 0.67; Fireworks 0.50; Burst, pop 0.48"
+14524-1-0-0.wav,car_horn,True,False,0.8739742218015335,0.0,0.0,Ding 0.29; Sound effect 0.10; Music 0.09
+145577-1-0-0.wav,car_horn,True,True,0.9651886709700753,0.0,0.0,"Vehicle 0.43; Vehicle horn, car horn, honking 0.42; Motor vehicle (road) 0.30"
+145608-6-0-0.wav,gun_shot,False,False,0.7910487246008024,0.0,0.0,Explosion 0.78; Fireworks 0.74; Water 0.35
+151359-1-0-0.wav,car_horn,True,False,0.9857697403305425,0.0,0.0,Ding 0.55; Ping 0.22; Clang 0.22
+151359-1-1-0.wav,car_horn,True,False,0.9444180667929944,0.0,0.0,"Sound effect 0.10; Dog 0.09; Vehicle horn, car horn, honking 0.06"
+151359-1-2-0.wav,car_horn,True,False,0.7618271740864566,0.0,0.0,"Sound effect 0.25; Screaming 0.06; Inside, small room 0.05"
+151359-1-3-0.wav,car_horn,True,False,0.9932575632883618,0.0,0.0,"Sound effect 0.21; Vehicle horn, car horn, honking 0.12; Outside, urban or manmade 0.06"
+153057-1-0-0.wav,car_horn,True,True,0.9966136434181047,0.0,0.0,"Air horn, truck horn 0.62; Vehicle horn, car horn, honking 0.30; Vehicle 0.15"
+155129-1-0-0.wav,car_horn,True,False,0.9815923095574437,0.0,0.0,Sound effect 0.23; Silence 0.11; Alarm 0.04
+155129-1-1-0.wav,car_horn,True,False,0.9878701957776926,0.0,0.0,Sound effect 0.21; Ding 0.17; Groan 0.11
+155129-1-2-0.wav,car_horn,True,False,0.1942129360275131,0.0,0.0,Owl 0.35; Animal 0.25; Wild animals 0.23
+155130-1-0-0.wav,car_horn,True,True,0.9975279376964261,0.0,0.0,"Vehicle horn, car horn, honking 0.75; Air horn, truck horn 0.47; Sound effect 0.06"
+155130-1-1-0.wav,car_horn,True,True,0.9984445740510215,0.0,0.0,"Vehicle horn, car horn, honking 0.40; Beep, bleep 0.13; Music 0.06"
+155234-1-0-0.wav,car_horn,True,False,0.9942412410507083,0.0,0.0,Vehicle 0.70; Emergency vehicle 0.65; Alarm 0.62
+155283-1-0-0.wav,car_horn,True,True,0.9970712822617517,0.0,0.0,"Vehicle horn, car horn, honking 0.36; Air horn, truck horn 0.35; Toot 0.24"
+155283-1-1-0.wav,car_horn,True,True,0.993077990874627,0.0,0.0,"Vehicle horn, car horn, honking 0.53; Toot 0.42; Air horn, truck horn 0.15"
+156091-1-0-0.wav,car_horn,True,False,0.937317457254456,0.0,0.0,Speech 0.31; Music 0.24; Vehicle 0.05
+156194-1-0-0.wav,car_horn,True,False,0.2887638505673782,0.0,0.0,Music 0.18; Sound effect 0.09; Spray 0.02
+161010-1-0-0.wav,car_horn,True,False,0.9861500754924849,0.0,0.0,Vehicle 0.60; Emergency vehicle 0.49; Motor vehicle (road) 0.44
+161010-1-1-0.wav,car_horn,True,False,0.9719289517997463,0.0,0.0,"Vehicle 0.27; Ice cream truck, ice cream van 0.23; Motor vehicle (road) 0.21"
+161010-1-2-0.wav,car_horn,True,True,0.8331408349244124,0.0,0.0,"Motor vehicle (road) 0.10; Vehicle 0.08; Vehicle horn, car horn, honking 0.08"
+161010-1-3-0.wav,car_horn,True,False,0.06546075868600132,0.0,0.0,Aircraft 0.25; Field recording 0.22; Vehicle 0.21
+162540-1-0-0.wav,car_horn,True,False,0.9664983906659138,0.0,0.0,"Vehicle horn, car horn, honking 0.98; Toot 0.11; Outside, urban or manmade 0.07"
+162540-1-1-0.wav,car_horn,True,False,0.9866798094219354,0.0,0.0,"Vehicle horn, car horn, honking 0.49; Beep, bleep 0.09; Doorbell 0.06"
+162540-1-2-0.wav,car_horn,True,False,0.8976493581797541,0.0,0.0,"Vehicle horn, car horn, honking 0.97; Toot 0.35; Vehicle 0.12"
+162541-1-0-0.wav,car_horn,True,True,0.9803234315570811,0.0,0.0,Ding 0.70; Clang 0.18; Ping 0.16
+162541-1-1-0.wav,car_horn,True,True,0.8745990059679741,0.0,0.0,Music 0.23; Ding 0.09; Sound effect 0.08
+162541-1-2-0.wav,car_horn,True,True,0.9809393893566984,0.0,0.0,"Beep, bleep 0.41; Sound effect 0.15; Telephone bell ringing 0.14"
+162702-1-0-0.wav,car_horn,True,False,0.8487013673526157,0.0,0.0,Silence 0.27; Ding 0.27; Ping 0.18
+162702-1-1-0.wav,car_horn,True,False,0.8482250557359391,0.0,0.0,Vehicle 0.70; Ambulance (siren) 0.67; Emergency vehicle 0.65
+162703-1-0-0.wav,car_horn,True,False,0.9930881323573528,0.0,0.0,Bell 0.60; Church bell 0.45; Vehicle 0.21
+162728-1-0-0.wav,car_horn,True,False,0.9893918253298574,0.0,0.0,"Vehicle horn, car horn, honking 0.43; Vehicle 0.08; Outside, urban or manmade 0.05"
+164625-1-0-0.wav,car_horn,True,False,0.894812924833747,0.0,0.0,"Vehicle horn, car horn, honking 0.94; Outside, urban or manmade 0.08; Air horn, truck horn 0.07"
+164626-1-0-0.wav,car_horn,True,True,0.988459735510824,0.0,0.0,"Vehicle horn, car horn, honking 0.85; Beep, bleep 0.16; Air horn, truck horn 0.09"
+164627-1-0-0.wav,car_horn,True,True,0.9973755271561401,0.0,0.0,"Vehicle horn, car horn, honking 0.97; Air horn, truck horn 0.25; Alarm 0.13"
+170243-1-0-0.wav,car_horn,True,False,0.8293347862084699,0.0,0.0,Sound effect 0.20; Ding 0.12; Glass 0.10
+17074-1-0-0.wav,car_horn,True,False,0.19959820486343863,0.0,0.0,"Vehicle 0.15; Outside, urban or manmade 0.10; Motor vehicle (road) 0.08"
+17124-1-0-0.wav,car_horn,True,False,0.9124504326825293,0.0,0.0,Clang 0.22; Ding 0.20; Ping 0.13
+171249-1-0-0.wav,car_horn,True,True,0.9966316940591254,0.0,0.0,"Vehicle horn, car horn, honking 0.91; Toot 0.45; Vehicle 0.09"
+171249-1-1-0.wav,car_horn,True,True,0.9988959272817871,0.0,0.0,"Vehicle horn, car horn, honking 0.31; Bell 0.17; Alarm 0.13"
+171249-1-2-0.wav,car_horn,True,False,0.983556520686356,0.0,0.0,"Music 0.20; Livestock, farm animals, working animals 0.06; Fowl 0.04"
+17307-1-0-0.wav,car_horn,True,False,0.7868848491084911,0.0,0.0,Silence 0.35; Sound effect 0.22; Music 0.05
+174840-1-0-0.wav,car_horn,True,False,0.9100831529722988,0.0,0.0,Silence 1.00; Fire alarm 0.98; Alarm 0.98
+174841-1-0-0.wav,car_horn,True,False,0.3153510087082938,0.0,0.0,"Vehicle horn, car horn, honking 0.99; Buzzer 0.36; Music 0.17"
+175842-1-0-0.wav,car_horn,True,False,0.34945449398934714,0.0,0.0,Music 0.19; Vehicle 0.04; Electronic music 0.03
+175843-1-0-0.wav,car_horn,True,False,0.9854337888515922,0.0,0.0,Buzzer 0.95; Alarm 0.68; Fire alarm 0.53
+175844-1-0-0.wav,car_horn,True,True,0.7381882326540701,0.0,0.0,"Vehicle horn, car horn, honking 0.99; Outside, urban or manmade 0.17; Vehicle 0.13"
+175845-1-0-0.wav,car_horn,True,True,0.9710258203537709,0.0,0.0,"Vehicle horn, car horn, honking 0.58; Vehicle 0.48; Ambulance (siren) 0.47"
+175846-1-0-0.wav,car_horn,True,True,0.9955503759406719,0.0,0.0,"Vehicle horn, car horn, honking 0.49; Vehicle 0.19; Buzzer 0.12"
+175847-1-0-0.wav,car_horn,True,False,0.9679447833992436,0.0,0.0,"Car alarm 0.66; Vehicle horn, car horn, honking 0.35; Air horn, truck horn 0.32"
+175848-1-0-0.wav,car_horn,True,True,0.986780753240607,0.0,0.0,"Vehicle horn, car horn, honking 0.64; Toot 0.27; Vehicle 0.27"
+175849-1-0-0.wav,car_horn,True,True,0.9831269703037679,0.0,0.0,"Vehicle horn, car horn, honking 0.26; Vehicle 0.18; Car 0.14"
+175850-1-0-0.wav,car_horn,True,True,0.9982646974616599,0.0,0.0,"Music 0.24; Violin, fiddle 0.22; Musical instrument 0.22"
+175851-1-0-0.wav,car_horn,True,True,0.9995430232951871,0.0,0.0,"Air horn, truck horn 0.26; Vehicle horn, car horn, honking 0.17; Vehicle 0.16"
+175852-1-0-0.wav,car_horn,True,True,0.9657672011429212,0.0,0.0,"Vehicle horn, car horn, honking 0.88; Vehicle 0.42; Car 0.32"
+175853-1-0-0.wav,car_horn,True,True,0.9985277341892214,0.0,0.0,"Vehicle horn, car horn, honking 0.33; Air horn, truck horn 0.28; Toot 0.12"
+175854-1-0-0.wav,car_horn,True,False,0.8226607069501239,0.0,0.0,"Vehicle horn, car horn, honking 0.95; Vehicle 0.25; Car 0.19"
+175855-1-0-0.wav,car_horn,True,True,0.6866975535698757,0.0,0.0,"Vehicle horn, car horn, honking 0.98; Outside, urban or manmade 0.16; Car 0.10"
+175856-1-0-0.wav,car_horn,True,True,0.9857174061827731,0.0,0.0,"Music 0.26; Television 0.05; Vehicle horn, car horn, honking 0.04"
+175856-1-1-0.wav,car_horn,True,False,0.8536657799330684,0.0,0.0,Music 0.15; Jingle bell 0.02; Jingle (music) 0.01
+175856-1-2-0.wav,car_horn,True,False,0.9991006824874109,0.0,0.0,"Vehicle horn, car horn, honking 0.67; Vehicle 0.31; Air horn, truck horn 0.22"

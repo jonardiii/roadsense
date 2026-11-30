@@ -1,0 +1,41 @@
+{% extends "public.html" %}
+{% from "_brand.html" import mark %}
+{% block title %}Sign In | RoadSense{% endblock %}
+{% block content %}
+<main class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-icon" aria-hidden="true">{{ mark() }}</div>
+    <h1>Sign In</h1>
+    {# Face ID (face.js, faceid.py): the laptop camera looks for a face set up on an account. It starts only when
+       chosen, as Apple's sign-in on the web does; the button grows into the camera, and "Sign In Another Way" closes
+       it back. #}
+    <div class="faceid" data-faceid-login hidden data-auto="{{ '0' if get_flashed_messages() else '1' }}" data-csrf="{{ csrf_token() }}" data-login="{{ url_for('auth.face_login') }}"
+         data-lib="{{ url_for('static', filename='faceid/face-api.js') }}" data-models="{{ url_for('static', filename='faceid/') }}">
+      <div class="faceid-stage" aria-live="polite">
+        <div class="faceid-cam" aria-hidden="true">
+          <video class="faceid-video" playsinline muted></video>
+          <svg class="faceid-glyph" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path class="fid-c" d="M8 24V16a8 8 0 0 1 8-8h8M56 8h8a8 8 0 0 1 8 8v8M72 56v8a8 8 0 0 1-8 8h-8M24 72h-8a8 8 0 0 1-8-8v-8"/><g class="fid-f"><path d="M28 30v5M52 30v5"/><path d="M40 30v13a3 3 0 0 1-3 3h-2"/><path d="M29 54c6 5 16 5 22 0"/></g></svg>
+          <svg class="faceid-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" pathLength="100"/></svg>
+        </div>
+        <p class="faceid-say">Look at the camera</p>
+        <button class="btn btn-ghost btn-sm faceid-password" type="button">Sign In Another Way</button>
+      </div>
+      <button class="btn faceid-btn" type="button"><svg viewBox="0 0 80 80" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24V16a8 8 0 0 1 8-8h8M56 8h8a8 8 0 0 1 8 8v8M72 56v8a8 8 0 0 1-8 8h-8M24 72h-8a8 8 0 0 1-8-8v-8M28 30v5M52 30v5M40 30v13a3 3 0 0 1-3 3h-2M29 54c6 5 16 5 22 0"/></svg>Sign in with Face ID</button>
+      <p class="faceid-note banner-note" role="status" hidden></p>
+    </div>
+    {% if no_admin %}<p class="notice">There is no administrator account yet. <a class="btn btn-sm auth-link" href="{{ url_for('auth.setup') }}">Set Up the First Administrator</a>.</p>{% endif %}
+    {% include "_google_button.html" ignore missing %}
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username" required autofocus></div>
+      <div class="field"><label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required></div>
+      {% if captcha %}{% include "_turnstile.html" %}{% endif %}
+      <button class="btn btn-primary" type="submit">Sign In</button>
+    </form>
+    <p class="auth-foot"><a class="btn btn-sm auth-link" href="{{ url_for('auth.forgot') }}">Forgot Password?</a></p>
+    <p class="auth-foot">New driver? <a class="btn btn-sm auth-link" href="{{ url_for('auth.signup') }}">Create Account</a></p>
+  </div>
+</main>
+{% endblock %}

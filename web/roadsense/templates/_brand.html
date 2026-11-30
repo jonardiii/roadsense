@@ -1,0 +1,17 @@
+{# The RoadSense logo: a road running to the horizon, with "sensing" waves rising from it, on an asphalt tile.
+   Clicking it plays a short move (glass.js): the tile springs, the lane marks run toward you, the waves ping,
+   and the letters of the name ripple. #}
+{% macro mark() -%}
+<span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path class="m-road" d="M8.4 28.2 13.5 15.4M23.6 28.2 18.5 15.4"/>
+    <path class="m-dash m-d1" d="M16 27.4v-3.2"/><path class="m-dash m-d2" d="M16 21.4v-2.1"/><path class="m-dash m-d3" d="M16 17.3v-1"/>
+    <path class="m-arc m-a1" d="M12.9 9.9a4.4 4.4 0 0 1 6.2 0"/><path class="m-arc m-a2" d="M10 7a8.5 8.5 0 0 1 12 0"/>
+    <circle class="m-dot" cx="16" cy="12.6" r="1.35"/>
+  </svg></span>
+{%- endmacro %}
+{% macro brand(href, cls='') -%}
+<a class="brand{{ ' ' ~ cls if cls }}" href="{{ href }}" aria-label="RoadSense, home">
+  {{ mark() }}
+  <span class="brand-name" aria-hidden="true"><span class="bn-road">{% for c in "Road" %}<span class="ch" style="--i:{{ loop.index0 }}">{{ c }}</span>{% endfor %}</span><span class="bn-sense">{% for c in "Sense" %}<span class="ch" style="--i:{{ loop.index0 + 4 }}">{{ c }}</span>{% endfor %}</span></span>
+</a>
+{%- endmacro %}
