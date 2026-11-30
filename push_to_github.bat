@@ -34,7 +34,7 @@ git add -A
 rem ---- safety: no secrets or records
 set "BAD="
 for /f "delims=" %%f in ('git diff --cached --name-only --diff-filter^=ACMRT') do (
-  echo %%f| findstr /i /r "detector_config instance/ secret_key \.db$ \.venv/ \.env$ detector/live/" >nul && (
+  echo %%f| findstr /i /r "detector_config\.json detector_config[^.] instance/ secret_key \.db$ \.venv/ \.env$ detector/live/" >nul && (
     echo   NOT SENT, it is private: %%f
     set "BAD=1"
   )
@@ -43,6 +43,11 @@ rem ---- a password written inside a camera address (rtsp://name:password@...) i
 rem (the tests' own made-up camera addresses, which check that passwords are hidden, are left out of this check)
 for /f "delims=" %%f in ('git grep --cached -I -l -E "rtsp://[A-Za-z0-9._-]+:[^@/ ]{4,}@[0-9]" -- . ":(exclude)*/tests/*" 2^>nul') do (
   echo   A camera password may be written in: %%f
+  set "BAD=1"
+)
+rem ---- the detector's API key written in a file going up ("api_key": "...", a real one is long)
+for /f "delims=" %%f in ('git grep --cached -I -l -E "api_key.{0,4}: *.[A-Za-z0-9_-]{30,}" -- . ":(exclude)*/tests/*" 2^>nul') do (
+  echo   The detector's API key may be written in: %%f
   set "BAD=1"
 )
 rem ---- GitHub refuses a file over 100 MB
@@ -80,10 +85,12 @@ rem ---- earlier saves that still hold what must not be on GitHub (the live feed
 rem      the history is replaced by one fresh save of this folder, so they leave GitHub too
 set "FORCE="
 set "OLD="
-for /f "delims=" %%f in ('git log --all --name-only --oneline 2^>nul ^| findstr /i /r "detector_config instance/ secret_key \.db$ \.venv/ \.env$ detector/live/"') do set "OLD=1"
+for /f "delims=" %%f in ('git log --all --name-only --oneline 2^>nul ^| findstr /i /r "detector_config\.json detector_config[^.] instance/ secret_key \.db$ \.venv/ \.env$ detector/live/"') do set "OLD=1"
+rem      (and a camera password or the API key written in a file in any earlier save)
+for /f "delims=" %%c in ('git log --all --oneline -G "rtsp://[A-Za-z0-9._-]+:[^@/ ]{4,}@[0-9]|api_key.{0,4}: *.[A-Za-z0-9_-]{30,}" -- . ":(exclude)*/tests/*" 2^>nul') do set "OLD=1"
 if defined OLD (
   echo.
-  echo Earlier saves still hold files that should not be on GitHub, like the live feed's video of the gate.
+  echo Earlier saves still hold what should not be on GitHub: the live feed's video, or a password or key.
   echo They are out of this save, but still in the history. To take them off GitHub too, the history is
   echo replaced by one fresh save of this folder. Your files here stay exactly as they are.
   choice /c YN /m "Replace the history with one fresh save"

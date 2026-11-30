@@ -2,6 +2,8 @@
 
 # --- secrets (the camera's password, the detector's API key, the website's key and its records) ---
 detector/detector_config*.json
+# (the empty example, with no password or key in it, does go up: a new laptop starts from it)
+!detector/detector_config.example.json
 web/instance/
 instance/
 *.db
