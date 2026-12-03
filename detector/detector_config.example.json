@@ -2,6 +2,7 @@
   "api_url": "http://127.0.0.1:5000",
   "api_key": "paste the API key from the website's Settings page here",
   "source": "rtsp://CAMERA-USERNAME:CAMERA-PASSWORD@CAMERA-IP-ADDRESS:554/stream1",
+  "plate_source": "",
   "calibration": "calibration.json",
   "device": "0",
   "plate_model": "models/plate.pt",

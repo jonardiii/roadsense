@@ -90,6 +90,10 @@ def _device_status():
     else:
         sentence = "Camera is offline, microphone is offline (reconnecting)"
     level = "ok" if cam_on and (mic_on or mic == "off") else ("warn" if cam_on or mic_on else "bad")
+    # a second camera that only reads plates (the detector's plate_source): the main camera carries on without it
+    if cam_on and re.search(r"\bplate camera offline\b", info):
+        sentence += "; plate camera is offline (reconnecting)"
+        level = "warn" if level == "ok" else level
     details = info if cam_on else ""
     return {"running": True, "camera": cam_on, "mic": mic_on, "mic_state": mic, "mic_known": bool(mic),
             "sentence": sentence, "level": level, "details": details, "beat": beat}

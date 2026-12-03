@@ -38,11 +38,52 @@
   }
 
   // ---------- the face model, loaded once, when first needed ----------
-  var loading = null;
+  // It runs beside the page, in a worker (faceid/worker.js), where the browser can: loading it, readying the graphics
+  // card for it and every look then never hold up the page, so the sign-in page opens and Face ID scans without a
+  // stutter. Where it can't (no WebGL in a worker), it runs on the page as before.
+  var loading = null, worker = null, asks = {}, askId = 0;
   function model(box) {
     if (loading) return loading;
-    var lib = box.getAttribute("data-lib"), base = box.getAttribute("data-models").split("?")[0];   // (without the ?v= the website adds)
-    loading = new Promise(function (resolve, reject) {
+    var lib = new URL(box.getAttribute("data-lib"), location.href).href;
+    var base = new URL(box.getAttribute("data-models").split("?")[0], location.href).href;   // (without the ?v= the website adds)
+    var beside = window.Worker && window.OffscreenCanvas && window.createImageBitmap
+      ? inWorker(lib.replace(/face-api\.js(\?|$)/, "worker.js$1"), lib, base) : Promise.reject(new Error("no worker"));
+    loading = beside.catch(function (err) {
+      if (window.console) console.info("Face ID runs on the page:", err && err.message);
+      return onPage(lib, base);
+    });
+    loading.catch(function () { loading = null; });
+    return loading;
+  }
+  function inWorker(url, lib, base) {
+    return new Promise(function (resolve, reject) {
+      var w;
+      try { w = new Worker(url); } catch (e) { return reject(e); }
+      var give = function (err) { clearTimeout(slow); w.terminate(); reject(err); };
+      var slow = setTimeout(function () { give(new Error("the worker took too long")); }, 45000);
+      w.onerror = function (e) { if (e.preventDefault) e.preventDefault(); give(new Error(e.message || "worker")); };
+      w.onmessage = function (e) {
+        if (e.data.type === "failed") return give(new Error(e.data.message));
+        if (e.data.type !== "ready") return;
+        clearTimeout(slow);
+        worker = w;
+        w.onmessage = function (e) {
+          var a = asks[e.data.id]; if (!a) return;
+          delete asks[e.data.id];
+          if (e.data.error) a.reject(new Error(e.data.error)); else a.resolve(e.data.list.map(shape));
+        };
+        w.onerror = function (e) {                     // it stopped: every look waiting is answered, and the page takes over
+          if (e.preventDefault) e.preventDefault();
+          worker = null; loading = null;
+          Object.keys(asks).forEach(function (id) { asks[id].reject(new Error("worker")); delete asks[id]; });
+        };
+        resolve();
+      };
+      w.postMessage({ type: "load", lib: lib, base: base });
+    });
+  }
+  function onPage(lib, base) {
+    return new Promise(function (resolve, reject) {
       if (window.faceapi) return resolve();
       var sc = document.createElement("script");
       sc.src = lib; sc.async = true; sc.onload = resolve; sc.onerror = function () { reject(new Error("model")); };
@@ -57,20 +98,66 @@
             .catch(function () {});           // (a warm-up that fails changes nothing)
         });
     });
-    loading.catch(function () { loading = null; });
-    return loading;
   }
+  // the worker's answer, in face-api's own shape (as the page's own looks give it)
+  function shape(r) {
+    return { detection: { score: r.score, box: { x: r.box[0], y: r.box[1], width: r.box[2], height: r.box[3], area: r.box[2] * r.box[3] } },
+             landmarks: { positions: r.points.map(function (p) { return { x: p[0], y: p[1] }; }) },
+             descriptor: r.descriptor ? new Float32Array(r.descriptor) : undefined };
+  }
+  // every face in the camera's picture: where it is and its 68 points, and with print, its face print too
+  // (crop: look only at that part of the picture, around where the face was a moment ago; what is found is given
+  // back in the whole picture's place)
+  function faces(video, size, withPrint, crop) {
+    if (!video || video.readyState < 2 || !video.videoWidth) return Promise.resolve([]);
+    if (worker) {
+      var w = worker;
+      return (crop ? createImageBitmap(video, crop.x, crop.y, crop.w, crop.h) : createImageBitmap(video)).then(function (bitmap) {
+        return new Promise(function (resolve, reject) {
+          var id = ++askId;
+          asks[id] = { resolve: resolve, reject: reject };
+          w.postMessage({ type: "look", id: id, bitmap: bitmap, size: size, print: !!withPrint }, [bitmap]);
+        });
+      }).then(function (list) {
+        if (crop) list.forEach(function (f) {
+          var b = f.detection.box; b.x += crop.x; b.y += crop.y;
+          f.landmarks.positions.forEach(function (p) { p.x += crop.x; p.y += crop.y; });
+        });
+        return list;
+      });
+    }
+    if (!window.faceapi) return Promise.reject(new Error("the face model is not loaded"));
+    var src = video;
+    if (crop) {
+      src = cropCanvas || (cropCanvas = document.createElement("canvas"));
+      src.width = crop.w; src.height = crop.h;
+      src.getContext("2d").drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+    }
+    var q = window.faceapi.detectAllFaces(src, opts(size)).withFaceLandmarks();
+    return Promise.resolve(withPrint ? q.withFaceDescriptors() : q).then(function (list) {
+      if (!crop) return list;
+      return list.map(function (f) {                  // in the whole picture's place
+        var b = f.detection.box;
+        return { detection: { score: f.detection.score, box: { x: b.x + crop.x, y: b.y + crop.y, width: b.width, height: b.height, area: b.width * b.height } },
+                 landmarks: { positions: f.landmarks.positions.map(function (p) { return { x: p.x + crop.x, y: p.y + crop.y }; }) },
+                 descriptor: f.descriptor };
+      });
+    });
+  }
+  var cropCanvas = null;
   // start loading the model ahead (when the page is idle, or the pointer comes near the button), so Face ID opens
   // straight onto the camera with nothing to wait for
   function early(el) {
     var go = function () { model(el).catch(function () {}); };
     return go;
   }
-  function idle(fn) { (window.requestIdleCallback || function (f) { setTimeout(f, 600); })(fn); }
+  // (well after the page has opened, and when nothing else is going on, so even the graphics card's share of it
+  // never meets the opening animation)
+  function idle(fn) { setTimeout(function () { (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(fn, { timeout: 4000 }); }, 1500); }
   // Finding the face: a full look first; when nothing is found, a closer look (a smaller input misses a face that
   // is far from the camera). Every face in view is found, so "only one face" can be asked for; the biggest is used.
   function opts(size) { return new window.faceapi.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: 0.45 }); }
-  function find(video, size) { return window.faceapi.detectAllFaces(video, opts(size)).withFaceLandmarks().withFaceDescriptors(); }
+  function find(video, size) { return faces(video, size, true); }
   var lookTurn = 0;
   function look(video) {
     var size = (lookTurn++ % 4 === 3) ? 608 : 416;
@@ -85,11 +172,28 @@
   }
   // Signing in looks quickly, many times a second: only the face and its 68 points (no face print), so a blink,
   // which lasts a tenth of a second or two, is never missed between two looks. The face print is taken now and then.
+  // Once the face is found, the next looks are only at the part of the picture around it (where it can only have
+  // moved a little): the face is big there, so it is found surely and at once, even from a distance, and each look
+  // is several times quicker, so a blink is seen. Every second or so, and whenever it is lost, the whole picture is
+  // looked at again (so a second face coming into view is still noticed).
+  var track = null, wholeAt = 0, wholeTurn = 0, WHOLE = [416, 224, 608];
   function quick(video) {
-    return Promise.resolve(window.faceapi.detectAllFaces(video, opts(320)).withFaceLandmarks()).then(function (list) {
-      if (!list || !list.length) return null;
+    var W = video.videoWidth, H = video.videoHeight, now = performance.now(), crop = null;
+    if (track && now - wholeAt < 1000) {
+      var side = Math.min(Math.max(track.width, track.height) * 2.4, W, H);
+      var cx = track.x + track.width / 2, cy = track.y + track.height / 2;
+      var x = Math.round(Math.max(0, Math.min(W - side, cx - side / 2))), y = Math.round(Math.max(0, Math.min(H - side, cy - side / 2)));
+      crop = { x: x, y: y, w: Math.round(side), h: Math.round(side) };
+    } else wholeAt = now;
+    // (the face finder misses a face of some sizes at one input size and finds it at once at another, so the
+    // whole-picture looks take turns between three; inside the crop the face is always about the same size)
+    var size = crop ? 224 : WHOLE[wholeTurn++ % WHOLE.length];
+    return faces(video, size, false, crop).then(function (list) {
+      if (!list || !list.length) { track = null; return crop ? quick(video) : null; }
       list.sort(function (a, b) { return b.detection.box.area - a.detection.box.area; });
-      var r = list[0]; r.count = list.length; return r;
+      var r = list[0]; r.count = list.length;
+      track = r.detection.box;
+      return r;
     });
   }
   function avg(ps) { var x = 0, y = 0; ps.forEach(function (p) { x += p.x; y += p.y; }); return { x: x / ps.length, y: y / ps.length }; }
@@ -149,65 +253,216 @@
   }
 
   // ---------- one thing opening out of another (the button and the camera view), as Apple's views do ----------
-  /* One thing opening out of another, as Apple's views do: the button grows into the camera view, and the camera
-     view closes back into the button. A picture of what is closing flies to the new place and fades; what is opening
-     comes from the old place to its own; the card's height follows on the same spring. (Done by hand, not by the
-     browser's view transitions, which stretched the tall camera view into the button's shape and left it behind.) */
-  function morph(from, to, change) {
-    var card = from && from.closest(".auth-card, .panel");
-    if (calm || !from || !to || !from.animate) { change(); return Promise.resolve(); }
-    var spring = getComputedStyle(document.documentElement).getPropertyValue("--spring-zoom").trim() || "ease";
-    var T = 560;
-    var fr = from.getBoundingClientRect(), h0 = card ? card.getBoundingClientRect().height : 0;
-    // a picture of what is closing (the camera's last frame drawn in, as the camera itself stops)
-    var ghost = from.cloneNode(true);
-    ghost.removeAttribute("id"); ghost.setAttribute("aria-hidden", "true");
-    var v0 = from.querySelector("video"), v1 = ghost.querySelector("video");
+  /* The button itself opens into the camera view and closes back into it, as a button does on an iPhone (a container
+     transform): the button's own glass shape grows on the zoom spring (the same one the "Forgot Password?" and
+     "Create Account" pills use) to the size of the camera view and rounds off, while the button's words fade out
+     and the camera view fades in on top of it, growing with it; then the glass melts into the card. Closing is the
+     same backwards: the camera view fades while the glass shape comes back and shrinks into the button, and the
+     button's words return as it lands, with the pills' small squeeze. Everything is drawn live (no pictures of glass,
+     nothing stretched or cut), so no piece of the camera view is ever left on the button. The rest of the card fades
+     out or back in, and the card's height follows on the same spring. */
+  var KEEP_STYLE = ["display", "flex-direction", "align-items", "justify-items", "justify-content", "place-items", "gap",
+                    "row-gap", "column-gap", "padding-top", "padding-right", "padding-bottom", "padding-left",
+                    "grid-template-columns", "grid-template-rows", "text-align", "font-size", "line-height", "color"];
+  function layoutOf(el) {                               // its layout now (before the page changes it)
+    var cs = getComputedStyle(el), o = {};
+    KEEP_STYLE.forEach(function (k) { o[k] = cs.getPropertyValue(k); });
+    return o;
+  }
+  // a stand-in for an element, inside the card at the same place, keeping its own layout (and the camera's last
+  // frame, drawn in, in place of the video)
+  function standIn(el, r, was, host) {
+    var g = el.cloneNode(true), cs = was || layoutOf(el);
+    g.removeAttribute("id"); g.setAttribute("aria-hidden", "true"); g.removeAttribute("hidden");
+    var v0 = el.querySelector("video"), v1 = g.querySelector("video");
     if (v0 && v1) {
       var still = document.createElement("canvas");
       still.className = v0.className; still.width = v0.videoWidth || 2; still.height = v0.videoHeight || 2;
       try { still.getContext("2d").drawImage(v0, 0, 0, still.width, still.height); } catch (e) {}
       v1.parentNode.replaceChild(still, v1);
     }
-    ghost.style.cssText = "position:fixed;margin:0;left:" + fr.left + "px;top:" + fr.top + "px;width:" + fr.width + "px;height:" +
-      fr.height + "px;z-index:60;pointer-events:none;transform-origin:0 0;display:" + getComputedStyle(from).display;
-    ghost.classList.add("fid-ghost");
-    document.body.appendChild(ghost);
-    change();
-    var tr = to.getBoundingClientRect(), h1 = card ? card.getBoundingClientRect().height : 0;
-    if (!tr.width || !tr.height) { ghost.remove(); return Promise.resolve(); }
-    // a onto b, scaled evenly (nothing stretched), centre on centre
-    function fit(a, b) {
-      var k = Math.min(b.width / a.width, b.height / a.height);
-      var tx = b.left + b.width / 2 - a.left - k * a.width / 2, ty = b.top + b.height / 2 - a.top - k * a.height / 2;
-      return "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + k.toFixed(4) + ")";
+    KEEP_STYLE.forEach(function (k) { g.style.setProperty(k, cs[k]); });
+    place(g, r, host);
+    g.classList.add("fid-ghost");
+    return g;
+  }
+  function place(g, r, host) {
+    g.style.position = "absolute"; g.style.margin = "0"; g.style.boxSizing = "border-box";
+    g.style.left = r.left + "px"; g.style.top = r.top + "px"; g.style.width = r.width + "px"; g.style.height = r.height + "px";
+    g.style.pointerEvents = "none";
+    host.appendChild(g);
+  }
+  function bob(btn) {                                   // the pills' squeeze as they take a page back (style.css)
+    btn.classList.add("rs-arrive");
+    setTimeout(function () { btn.classList.remove("rs-arrive"); }, 900);
+  }
+  /* On the sign-in card, Face ID opens and closes exactly as "Forgot Password?" and "Create Account" do (the same
+     classes, the same spring, the same timing: style.css, "The pages before signing in"): the Face ID card grows out
+     of the button you pressed while the sign-in card cross-fades away under it, and "Sign In Another Way" shrinks
+     the Face ID card back into the button, which gives the pills' little squeeze as it catches it. The card is
+     morphed whole by the browser; the button itself is never stretched (a clear stand-in sits over it). */
+  var VT = !!(document.startViewTransition && window.CSS && CSS.supports && CSS.supports("view-transition-name", "a"));
+  var zooming = null;
+  function ghostAt(el) {
+    var r = window.rsRestRect ? window.rsRestRect(el) : el.getBoundingClientRect();
+    if (window.rsGhost) return window.rsGhost(r);
+    var g = document.createElement("div");
+    g.className = "vt-ghost";
+    g.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+    document.body.appendChild(g);
+    return g;
+  }
+  function cardZoom(from, to, card, change) {
+    var d = document.documentElement, opening = from.matches("button, .btn"), btn = opening ? from : to;
+    var kind = opening ? "vt-open" : "vt-back", ghost = null, vt;
+    // closing: the camera's last frame is drawn in over the video, so the card that shrinks shows your face, not a
+    // black circle (a live video is not always kept in the browser's picture of the card)
+    var still = null, v = !opening && card.querySelector("video");
+    if (v && v.videoWidth && v.readyState >= 2) {
+      still = document.createElement("canvas");
+      still.className = v.className; still.width = v.videoWidth; still.height = v.videoHeight;
+      still.setAttribute("aria-hidden", "true");
+      try { still.getContext("2d").drawImage(v, 0, 0, still.width, still.height); v.parentNode.insertBefore(still, v.nextSibling); }
+      catch (e) { still = null; }
     }
-    var runs = [];
-    // the closing one flies into the new place and fades
-    var opening = tr.width * tr.height > fr.width * fr.height * 1.5;
+    if (opening) { ghost = ghostAt(btn); ghost.style.viewTransitionName = "rs-card"; }
+    else card.style.viewTransitionName = "rs-card";
+    // the Dynamic Island is left out of the zoom: it opens and closes live, at once, on its own spring (style.css),
+    // instead of being frozen into the page's picture and cross-faded with it (which made it lag)
+    // (so are the notifications at the top: a banner showing when Face ID is chosen stays in front, live, moving
+    // down under the island, instead of being caught behind the card and then jumping to the front at the end)
+    var isl = function () {
+      var el = document.getElementById("rs-island"), bn = document.getElementById("banners");
+      if (el) el.style.viewTransitionName = "rs-island";
+      if (bn) bn.style.viewTransitionName = "rs-banners";
+    };
+    isl();
+    d.classList.remove("vt-open", "vt-back");
+    d.classList.add(kind, "vt-pub");
+    card.style.animation = "none";                      // (its entrance has played; it must not play again)
+    var tidy = function () {
+      if (ghost) { ghost.style.viewTransitionName = ""; ghost.remove(); ghost = null; }
+      if (zooming !== vt) return;                       // a newer open or close is running: it owns the rest
+      zooming = null;
+      ["rs-island", "banners"].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.viewTransitionName = ""; });
+      d.classList.remove("vt-open", "vt-back", "vt-pub");
+      card.style.viewTransitionName = "";
+    };
+    try {
+      vt = document.startViewTransition(function () {
+        if (ghost) { ghost.style.viewTransitionName = ""; ghost.remove(); ghost = null; }
+        if (still) { still.remove(); still = null; }
+        card.style.viewTransitionName = "";
+        change();
+        if (opening) card.style.viewTransitionName = "rs-card";
+        else { ghost = ghostAt(btn); ghost.style.viewTransitionName = "rs-card"; }
+        isl();                                          // (it may have been made just now, by the Face ID scan)
+      });
+    } catch (e) {
+      if (still) still.remove();
+      tidy(); d.classList.remove("vt-open", "vt-back", "vt-pub"); card.style.viewTransitionName = "";
+      ["rs-island", "banners"].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.viewTransitionName = ""; });
+      change(); return Promise.resolve();
+    }
+    zooming = vt;
+    vt.ready.catch(function () {});
+    if (!opening) setTimeout(function () { bob(btn); }, 260);
+    return vt.finished.then(tidy, tidy);
+  }
+  function morph(from, to, change) {
+    var card = from && from.closest(".auth-card, .panel");
+    if (calm || !from || !to || !card) { change(); return Promise.resolve(); }
+    if (VT && card.classList.contains("auth-card")) return cardZoom(from, to, card, change);
+    if (!from.animate) { change(); return Promise.resolve(); }
+    var rootCs = getComputedStyle(document.documentElement);
+    var spring = rootCs.getPropertyValue("--spring-zoom").trim() || "cubic-bezier(.2, .9, .25, 1)";
+    var T = 640;
+    var opening = from.matches("button, .btn");
+    var btn = opening ? from : to, view = opening ? to : from;
+    var staticCard = getComputedStyle(card).position === "static";
+    if (staticCard) card.style.position = "relative";
+    function rel(el) {                                  // where it is on the card
+      var r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
+      return { left: r.left - c.left - card.clientLeft, top: r.top - c.top - card.clientTop, width: r.width, height: r.height };
+    }
+    var h0 = card.getBoundingClientRect().height, fr = rel(from);
+    // what else is on the card now, to fade out what leaves and fade in what comes back
+    var kids = Array.prototype.filter.call(card.querySelectorAll(":scope > *, .faceid > *, .faceid-actions"), function (el) {
+      return !el.classList.contains("fid-ghost") && el !== from && el !== to && !el.contains(from) && !el.contains(to) && !from.contains(el) && !to.contains(el);
+    });
+    var shown = kids.map(function (el) { return el.getClientRects().length > 0; });
+    var before = kids.map(function (el, i) { return shown[i] ? rel(el) : null; });
+    var looks = kids.map(function (el, i) { return shown[i] ? layoutOf(el) : null; });
+    var bcs = getComputedStyle(btn);
+    // what is going away: the button's words (opening), or the camera view with its last frame (closing)
+    var going;
     if (opening) {
-      ghost.style.transformOrigin = "50% 50%";
-      // a small button opening into something big: its picture only gives way (a big stretched copy of the button
-      // behind the new view is what showed through before)
-      runs.push(ghost.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.06)", opacity: 0 }],
-                              { duration: 140, easing: "ease-out", fill: "forwards" }));
+      going = standIn(btn, fr, null, card);
+      going.style.background = "none"; going.style.boxShadow = "none"; going.style.borderColor = "transparent";
+      going.style.setProperty("backdrop-filter", "none"); going.style.setProperty("-webkit-backdrop-filter", "none");
+      going.classList.add("fid-bare");
+    } else going = standIn(view, fr, null, card);
+    change();
+    var tr = rel(to), h1 = card.getBoundingClientRect().height;
+    if (!tr.width || !tr.height) { going.remove(); if (staticCard) card.style.position = ""; return Promise.resolve(); }
+    var B = opening ? fr : tr, V = opening ? tr : fr;   // the button's place, the view's place
+    var pill = Math.min(parseFloat(bcs.borderTopLeftRadius) || B.height / 2, B.height / 2), round = 28;
+    // the glass shape: a copy of the button with nothing in it
+    var shell = btn.cloneNode(false);
+    shell.removeAttribute("id"); shell.removeAttribute("type"); shell.setAttribute("aria-hidden", "true"); shell.tabIndex = -1;
+    Array.prototype.slice.call(shell.classList).forEach(function (c) { if (/^faceid/.test(c)) shell.classList.remove(c); });
+    shell.classList.add("fid-shell");
+    shell.style.display = "block";
+    shell.style.minHeight = "0"; shell.style.minWidth = "0"; shell.style.padding = "0"; shell.style.transition = "none";
+    shell.style.setProperty("backdrop-filter", "blur(14px) saturate(160%)");
+    shell.style.setProperty("-webkit-backdrop-filter", "blur(14px) saturate(160%)");
+    var geo = function (r, rad) { return { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: rad + "px" }; };
+    place(shell, opening ? B : V, card);
+    card.insertBefore(shell, card.firstChild);          // behind everything it opens into
+    shell.style.zIndex = "1"; going.style.zIndex = "3";
+    var runs = [];
+    var shape = opening ? [geo(B, pill), geo(V, round)] : [geo(V, round), geo(B, pill)];
+    runs.push(shell.animate(shape, { duration: T, easing: spring, fill: "forwards" }));
+    // the view grows with the shape, from the button's middle; the button's words go
+    var ox = (B.left + B.width / 2) - V.left, oy = (B.top + B.height / 2) - V.top, k0 = Math.min(1, B.width / V.width).toFixed(4);
+    if (opening) {
+      runs.push(shell.animate([{ opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0, offset: .85 }, { opacity: 0 }], { duration: T, easing: "linear", fill: "forwards" }));
+      runs.push(going.animate([{ opacity: 1 }, { opacity: 0, offset: .22 }, { opacity: 0 }], { duration: T, easing: "linear", fill: "forwards" }));
+      view.style.position = "relative"; view.style.zIndex = "2"; view.style.transformOrigin = ox.toFixed(1) + "px " + oy.toFixed(1) + "px";
+      runs.push(view.animate([{ transform: "scale(" + k0 + ")" }, { transform: "none" }], { duration: T, easing: spring }));
+      runs.push(view.animate([{ opacity: 0 }, { opacity: 0, offset: .16 }, { opacity: 1, offset: .55 }, { opacity: 1 }], { duration: T, easing: "linear" }));
     } else {
-      runs.push(ghost.animate([{ transform: "none" }, { transform: fit(fr, tr) }], { duration: T, easing: spring, fill: "forwards" }));
-      runs.push(ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.45, easing: "ease-out", fill: "forwards" }));
+      // the view fades while it is still big, shrinking toward the button; the glass comes up under it and closes
+      going.style.transformOrigin = ox.toFixed(1) + "px " + oy.toFixed(1) + "px";
+      runs.push(going.animate([{ transform: "none" }, { transform: "scale(" + k0 + ")" }], { duration: T, easing: spring, fill: "forwards" }));
+      runs.push(going.animate([{ opacity: 1 }, { opacity: 0, offset: .28 }, { opacity: 0 }], { duration: T, easing: "linear", fill: "forwards" }));
+      runs.push(shell.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1 }], { duration: T, easing: "linear", fill: "forwards" }));
+      btn.style.position = "relative"; btn.style.zIndex = "2";
+      runs.push(btn.animate([{ opacity: 0 }, { opacity: 0, offset: .62 }, { opacity: 1, offset: .86 }, { opacity: 1 }], { duration: T, easing: "linear" }));
+      setTimeout(function () { bob(btn); }, T * .8);
     }
-    // the opening one comes from the old place
-    to.style.transformOrigin = "0 0";
-    runs.push(to.animate([{ transform: fit(tr, fr) }, { transform: "none" }], { duration: T, easing: spring }));
-    runs.push(to.animate([{ opacity: 0 }, { opacity: 0, offset: .15 }, { opacity: 1 }], { duration: T * 0.6, easing: "ease-out" }));
+    // the rest of the card: what left fades out where it was; what came back fades in
+    kids.forEach(function (el, i) {
+      var now = el.getClientRects().length > 0;
+      if (shown[i] && !now) {
+        var g = standIn(el, before[i], looks[i], card);
+        g.style.zIndex = "1";
+        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" })
+          .finished.then(function () { g.remove(); }, function () { g.remove(); });
+      } else if (!shown[i] && now) {
+        runs.push(el.animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1 }], { duration: T, easing: "ease-out" }));
+      }
+    });
     // and the card's height follows
-    if (card && Math.abs(h1 - h0) > 1) {
+    if (Math.abs(h1 - h0) > 1) {
       card.style.overflow = "clip";
       runs.push(card.animate([{ height: h0 + "px" }, { height: h1 + "px" }], { duration: T, easing: spring }));
     }
     return Promise.all(runs.map(function (r) { return r.finished.catch(function () {}); })).then(function () {
-      ghost.remove();
-      to.style.transformOrigin = "";
-      if (card) card.style.overflow = "";
+      going.remove(); shell.remove();
+      [view, btn].forEach(function (el) { el.style.position = ""; el.style.zIndex = ""; el.style.transformOrigin = ""; });
+      card.style.overflow = "";
+      if (staticCard) card.style.position = "";
     });
   }
 
@@ -242,12 +497,15 @@
     if (asked) { idle(early(box)); setTimeout(start, 380); }
     else if (remembered) idle(early(box));
 
+    var showing = false;                                // Face ID chosen (its view open or opening)
     function close(why) {                               // back to the password, closing into the button
+      if (!showing) return;                             // (pressed twice, or already closing)
+      showing = false;
       run++;
       island(null);
-      stop(video);
-      cam.classList.remove("live", "seen", "done");
-      morph(stage, btn, function () {
+      morph(stage, btn, function () {                   // (its stand-in takes the camera's last frame first)
+        stop(video);
+        cam.classList.remove("live", "seen", "done");
         card.classList.remove("faceid-on");
         if (note) { note.textContent = why || ""; note.hidden = !why; }
       }).then(function () {
@@ -260,8 +518,10 @@
       setTimeout(function () { island(null); close(why); }, 900);
     }
     function start() {
-      if (card.classList.contains("faceid-on")) return;
+      if (showing || card.classList.contains("faceid-on")) return;
+      showing = true;
       var me = ++run;
+      track = null;                                     // (find the face afresh)
       if (note) note.hidden = true;
       say.textContent = "Look at the camera";
       ring(cam, 0);
@@ -287,7 +547,7 @@
           : "Face ID couldn't start. Please " + OTHER + ".");
       });
 
-      var dipAt = -1e9, lastPrint = 0, printing = false;
+      var dipAt = -1e9, lastPrint = 0, printing = false, opens = [];
       function step() {
         if (me !== run) return;
         if (performance.now() - began > WAIT_MS) {
@@ -297,20 +557,31 @@
         quick(video).then(function (r) {
           if (me !== run) return;
           var why = check(r, video), now = performance.now();
+          // a blink: the eyes dip well below this person's usual open level and open again within a moment. The usual
+          // level is taken from the last looks (not the widest ever seen, which one jumpy look could set too high, so
+          // that the eyes never seemed to open again). A blink counts whenever one face is seen, even while the
+          // page is still asking to move closer or to center it.
+          if (r && r.count === 1 && !blinked) {
+            var e = eyes(r.landmarks.positions);
+            if (e > 0.12) { opens.push(e); if (opens.length > 14) opens.shift(); }
+            if (opens.length >= 4) {
+              base = opens.slice().sort(function (a, b) { return a - b; })[Math.floor(opens.length * 0.7)];
+              if (e < base * BLINK_SHUT) dipAt = now;
+              else if (e > base * BLINK_OPEN && now - dipAt < BLINK_MS) { blinked = true; lastPrint = 0; }
+            }
+          }
           if (r && !why) {
             cam.classList.add("seen");
             // a blink: the eyes dip well below this person's own open level and open again within a moment (relative,
             // so it works for any eyes, glasses and camera; a dip that fell between two looks still counts when the
             // eyes are seen partly closed and then open)
-            var e = eyes(r.landmarks.positions);
-            base = Math.max(e, base * 0.998);
-            if (e < base * BLINK_SHUT) dipAt = now;
-            else if (e > base * BLINK_OPEN && now - dipAt < BLINK_MS && !blinked) { blinked = true; lastPrint = 0; }
             say.textContent = blinked ? "Look at the camera" : "Now blink";
-            // a face print now and then, facing the camera (and at once after the blink)
-            if (!printing && now - lastPrint > 450 && Math.abs(pose(r.landmarks.positions).yaw) < 0.35) {
+            // a face print now and then, facing the camera: back to back once the blink is seen, and only now and then
+            // before it (each one holds up the quick looks for a moment, and a blink could slip by meanwhile)
+            if (!printing && now - lastPrint > (blinked ? 450 : 2000) && Math.abs(pose(r.landmarks.positions).yaw) < 0.35) {
               printing = true; lastPrint = now;
-              Promise.resolve(window.faceapi.detectSingleFace(video, opts(416)).withFaceLandmarks().withFaceDescriptor()).then(function (f) {
+              faces(video, 416, true).then(function (list) {
+                var f = (list || []).reduce(function (a, b) { return !a || b.detection.score > a.detection.score ? b : a; }, null);   // the surest face
                 printing = false;
                 if (me !== run || !f) return;
                 prints.push(print(f.descriptor)); if (prints.length > 4) prints.shift();
@@ -375,8 +646,7 @@
     function done(text, isError) {
       run++;
       island(null);
-      stop(video);
-      morph(enrol, add, function () { enrol.hidden = true; actions.hidden = false; cam.classList.remove("live", "seen", "done"); });
+      morph(enrol, add, function () { stop(video); enrol.hidden = true; actions.hidden = false; cam.classList.remove("live", "seen", "done"); });
       if (text) { msg.textContent = text; msg.hidden = false; msg.classList.toggle("bad", !!isError); }
     }
     cancel.addEventListener("click", function () { done(""); });

@@ -23,7 +23,6 @@
     {% if v.video_path %}
       <h2 style="margin-top:1rem">Video clip</h2>
       <video id="clip" controls preload="metadata" playsinline style="width:100%" src="{{ url_for('user.clip', vid=v.id) }}"></video>
-      <button type="button" class="btn btn-ghost btn-sm zoombtn" data-zoomvideo="clip">Enlarge Video</button>
     {% endif %}
     {% if v.audio_path %}
       <h2 style="margin-top:1rem">Sound</h2>

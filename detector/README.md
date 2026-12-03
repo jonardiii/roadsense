@@ -145,6 +145,56 @@ It listens on this laptop only. Set `"live_host": "0.0.0.0"` to let other device
 watch, but the picture shows plates and people and the sound may carry voices, so do that only on a
 network you trust.
 
+## Two cameras: a plate camera (Tapo C246D)
+
+A second, zoomed-in camera can read plates while the main camera does everything else. The Tapo C246D
+has both in one body: a wide lens (2.8 mm, `stream1`) and a telephoto lens (6 mm, `stream6`) that sees
+about twice as close, so a motorcycle's small plate has about twice the pixels each way.
+
+- The **wide lens is the main camera** (`source`): it finds, tracks and times every vehicle, and its
+  picture is the evidence photo, exactly as with one camera. The speed calibration is done on it.
+- The **telephoto lens is the plate camera** (`plate_source`): it only reads plates. Aim it, inside the
+  wide view, at the spot where vehicles pass nearest (for a camera that sees the backs of vehicles: just
+  after they pass it). Save that position as a preset in the Tapo app and turn **off** auto-tracking,
+  patrol and privacy mode, so it never moves by itself.
+
+```json
+"source": "rtsp://CAMERA-USERNAME:CAMERA-PASSWORD@CAMERA-IP-ADDRESS:554/stream1",
+"plate_source": "rtsp://CAMERA-USERNAME:CAMERA-PASSWORD@CAMERA-IP-ADDRESS:554/stream6",
+```
+
+Both use the same camera account. Plate reading must be on (`plate_model`).
+
+**How it knows which vehicle is which.** The detector finds where the plate camera looks inside the main
+picture by matching the two pictures (the same kerb, gate and markings in both), and does it again every
+minute, so a lens that was nudged is followed. Each vehicle the plate camera sees is placed on the main
+picture at the same moment and gets the number of the main camera's vehicle in that place. Its plate
+readings then join that vehicle's vote with the main camera's own. A vehicle that cannot be linked
+surely (two vehicles side by side in that spot) is not linked: the main camera reads its plate alone.
+
+**Check the aim** after mounting or moving the camera, in daylight:
+
+    python platecam_check.py --config detector_config.json
+
+It saves `platecam_check.jpg`: the main picture with the plate camera's view outlined, and the plate
+camera's picture beside it. It also prints a `plate_cam_area` line. Copy that into the config: the
+detector uses it only when it cannot match the two pictures by itself (at night, for example).
+
+**What you see.** The live feed and the violation clips show the main picture with the plate camera's
+picture in the top right corner (`"live_layout": "pip"`). `"live_layout": "plate"` shows the plate camera
+large, which is handy while aiming it; `"main"` shows the main camera alone. Each evidence photo gets the
+plate camera's best close-up of that vehicle, plate boxed, in its top right corner. The status line on the
+website says "plate camera offline" when its stream is lost (the main camera carries on alone).
+
+**Testing with recordings.** Record both streams at the same time (for example with VLC or ffmpeg), then:
+
+    python run_detector.py --config detector_config.json --source wide.mp4 --plate-source tele.mp4 --preview
+
+Other settings: `plate_cam_imgsz` (960) is the detection size on the plate camera, where vehicles are big;
+`plate_cam_lag_s` (0) shifts its times if its picture runs behind the main one. The C246D sends 15 frames a
+second over 2.4 GHz Wi-Fi only: keep the laptop's hotspot or router close, and keep the laptop plugged in,
+since two streams take more of the graphics card.
+
 ## 6. Horn detection
 
 Plug in the microphone first, then test it on its own (no camera needed):

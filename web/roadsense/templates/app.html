@@ -174,6 +174,24 @@
         }
         window.addEventListener("scroll", function () { if (!queued) { queued = true; requestAnimationFrame(look); } }, { passive: true });
         window.addEventListener("resize", function () { k = 0; look(); });
+        // The bar itself can move without a scroll: when the Dynamic Island shows or folds up, the bar grows or shrinks
+        // on a spring to keep the title clear of it. The title is placed from the bar, so it follows the bar every
+        // frame until it settles (it used to stay where the last scroll left it, stuck halfway); and once more when a
+        // scroll ends (a smooth scroll to the player, from a tap on the island).
+        var follow = 0;
+        function followBar() {
+          var until = performance.now() + 750;
+          if (follow) return void (follow = until);
+          follow = until;
+          (function tick(now) {
+            look();
+            if (now < follow) requestAnimationFrame(tick); else follow = 0;
+          })(performance.now());
+        }
+        bar.addEventListener("transitionrun", followBar);
+        bar.addEventListener("transitionend", function () { look(); });
+        if (window.MutationObserver) new MutationObserver(followBar).observe(d, { attributes: true, attributeFilter: ["class"] });
+        window.addEventListener("scrollend", function () { look(); });
         look();
       })();
     </script>

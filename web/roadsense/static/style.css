@@ -2410,24 +2410,33 @@ html.vt-page::view-transition-new(rs-page-in) {
 .isl-wave-big i { width: 2.5px; height: calc(3px + var(--h, 0) * 36px); }
 .isl-prog { display: flex; align-items: center; gap: 10px; margin: 16px 2px 8px; font: 600 11px/1 var(--body); color: rgba(255, 255, 255, .55); font-variant-numeric: tabular-nums; }
 .isl-cur, .isl-dur { min-width: 34px; } .isl-dur { text-align: right; }
-.isl-track { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .18); overflow: hidden; }
-.isl-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: rgba(255, 255, 255, .85); }
+.isl-track { flex: 1; height: 5px; border-radius: 4px; background: rgba(255, 255, 255, .18); overflow: hidden;
+  transition: height .4s var(--spring-bouncy), background .25s ease; }
+.isl-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: rgba(255, 255, 255, .85); transition: background .25s ease; }
+/* the scrubber (island.js), as on an iPhone: a tall row to grab, and while held the bar swells and brightens and the
+   times light up */
+#rs-island:not(.isl-is-live) .isl-prog { cursor: pointer; touch-action: none; margin: 10px 2px 2px; padding: 6px 0; }
+.isl-cur, .isl-dur { transition: color .25s ease; }
+#rs-island.isl-scrub .isl-track { height: 9px; background: rgba(255, 255, 255, .26); }
+#rs-island.isl-scrub .isl-fill { background: #fff; }
+#rs-island.isl-scrub .isl-cur, #rs-island.isl-scrub .isl-dur { color: rgba(255, 255, 255, .92); }
 #rs-island.isl-is-live .isl-dur { color: #ff453a; letter-spacing: .06em; }
 #rs-island.isl-is-live .isl-fill { background: linear-gradient(90deg, rgba(255, 69, 58, .5), #ff453a); }
-.isl-ctrl { display: flex; justify-content: center; align-items: center; gap: 26px; }
+.isl-ctrl { display: flex; justify-content: center; align-items: center; }   /* play/pause alone, in the middle */
 .isl-ctrl button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer;
   transition: background .2s ease, scale .35s var(--spring-bouncy); }
 .isl-ctrl button svg { width: 24px; height: 24px; }
 .isl-ctrl button:hover { background: rgba(255, 255, 255, .12); }
 .isl-ctrl button:active { scale: .86; }
 .isl-ctrl .isl-play svg { width: 30px; height: 30px; }
-#rs-island.isl-is-live [data-a="back"], #rs-island.isl-is-live [data-a="fwd"] { opacity: .3; pointer-events: none; }
 /* in the app, the island sits over the middle of the page beside the sidebar, where the banners drop in */
 html:has(.shell) #rs-island { left: calc(282px + (100% - 282px) / 2); }
 @media (max-width: 900px) { html:has(.shell) #rs-island { left: 50%; } }
 /* while the island shows, the banners drop in under it instead of colliding with it (as on an iPhone) */
-html.island-on .banners { top: max(58px, var(--banners-top, 14px)); }
-html.island-on:has(.public-top) .banners { top: 84px; }
+/* notifications drop in just under the island, as on an iPhone, however big it is (compact, open, or the Face ID
+   scan): island.js says where its bottom is (--isl-bottom) */
+html.island-on .banners { top: max(var(--banners-top, 14px), calc(var(--isl-bottom, 48px) + 10px)); }
+html.island-on:has(.public-top) .banners { top: max(84px, calc(var(--isl-bottom, 48px) + 10px)); }
 .banners { transition: top .5s var(--spring-bouncy); }
 @media (prefers-reduced-motion: reduce) { #rs-island, #rs-island.isl-on, #rs-island.isl-out, #rs-island > * { animation: none; transition: none; } }
 
@@ -2724,6 +2733,12 @@ html[data-theme=dark] .auth-icon .mark { box-shadow: inset 0 1px 0 rgba(255, 255
 .faceid-msg.bad { color: #b81d30; }
 html[data-theme=dark] .faceid-msg.bad { color: #ff8a96; }
 /* the button grows into the camera view and the camera view closes back into it, on the app's open/close spring */
+/* the Dynamic Island while the Face ID card zooms (face.js): shown live, where it is, never frozen or faded */
+/* (and the notifications, the same way, just under it) */
+::view-transition-group(rs-island) { animation: none; z-index: 4; }
+::view-transition-group(rs-banners) { animation: none; z-index: 3; }
+::view-transition-old(rs-island), ::view-transition-old(rs-banners) { display: none; }
+::view-transition-new(rs-island), ::view-transition-new(rs-banners) { animation: none; }
 ::view-transition-group(rs-fid), ::view-transition-group(rs-fid-card) { animation-duration: var(--zoom-time); animation-timing-function: var(--spring-zoom); }
 ::view-transition-image-pair(rs-fid) { overflow: clip; border-radius: 28px; }
 ::view-transition-old(rs-fid), ::view-transition-new(rs-fid) { width: 100%; height: 100%; object-fit: contain; }
@@ -2753,16 +2768,46 @@ html.title-morph .nav-title { translate: none; filter: none; transition: margin-
 html.title-morph .main .page-head h1 { will-change: opacity; }
 @media (max-width: 900px) { html.title-morph.island-on .nav-title { opacity: 0 !important; } }
 
-/* ---------- a group of banners (banners.js): "3 More" under it; open, "Show Less" and "Clear All", and it scrolls ---------- */
-.banners-bar { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: center; gap: 8px;
-  pointer-events: none; opacity: 0; scale: .9; transition: translate .5s var(--spring-bouncy), opacity .25s var(--spring-smooth), scale .45s var(--spring-bouncy); }
+/* ---------- a group of banners (banners.js), as on an iPhone: tucked in, the front one says "3 more notifications"
+   and the ones behind show only as plates of the same height; opened, "Show Less" and x ("Clear All") at the top
+   right, and it scrolls when it is long ---------- */
+.banner-count { display: block; margin-top: 3px; font-size: .76rem; font-weight: 500; color: var(--muted); }
+/* the plates behind: the front one's height, no words, a light shadow (three full shadows would pile up grey) */
+.banners.stacked .bwrap:not([data-depth="0"]) .banner {
+  box-sizing: border-box; height: var(--front-h, auto); overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 0 0 1px rgba(18, 28, 60, .06), 0 8px 18px -10px rgba(18, 28, 48, .28);
+}
+.banners.stacked .bwrap[data-depth="1"] .banner { background: linear-gradient(160deg, rgba(250, 251, 253, .82), rgba(244, 246, 250, .74)); }
+.banners.stacked .bwrap[data-depth="2"] .banner { background: linear-gradient(160deg, rgba(244, 246, 250, .76), rgba(238, 241, 246, .68)); }
+/* the front one of a group is a little more solid, so the plates behind it never show through it as a pale box with
+   its own corners */
+.banners.stacked .bwrap[data-depth="0"] .banner { background: linear-gradient(160deg, rgba(255, 255, 255, .95), rgba(252, 253, 255, .9)); }
+html[data-theme=dark] .banners.stacked .bwrap[data-depth="0"] .banner { background: linear-gradient(160deg, rgba(60, 65, 77, .96), rgba(38, 41, 50, .94)); }
+html[data-theme=dark] .banners.stacked .bwrap[data-depth="1"] .banner { background: linear-gradient(160deg, rgba(50, 54, 64, .86), rgba(34, 37, 45, .8)); }
+html[data-theme=dark] .banners.stacked .bwrap[data-depth="2"] .banner { background: linear-gradient(160deg, rgba(44, 48, 57, .8), rgba(30, 33, 40, .74)); }
+html[data-theme=dark] .banners.stacked .bwrap:not([data-depth="0"]) .banner { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(0, 0, 0, .4), 0 8px 18px -10px rgba(0, 0, 0, .6); }
+.banners.stacked .bwrap { cursor: pointer; }
+
+.banners-bar { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: flex-end; gap: 8px; z-index: 60;
+  pointer-events: none; opacity: 0; scale: .9; transform-origin: 100% 50%;
+  transition: opacity .25s var(--spring-smooth), scale .45s var(--spring-bouncy); }
 .banners-bar.on { pointer-events: auto; opacity: 1; scale: 1; }
 .banners-bar .btn { min-height: 30px; padding: 0 .9rem; font-size: .8rem; -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%); }
-.banners-bar .bb-clear[hidden] { display: none; }
-.banners.open { pointer-events: auto; overflow-y: auto; overflow-x: visible; overscroll-behavior: contain; scrollbar-width: none;
-  max-height: calc(100vh - 40px); padding-bottom: 48px; box-sizing: content-box; }
-.banners.open::-webkit-scrollbar { display: none; }
-@media (prefers-reduced-motion: reduce) { .banners-bar { transition: none; } }
+/* x, which opens into "Clear All" when pointed at (as on a Mac) */
+.banners-bar .bb-clear { min-width: 30px; padding: 0 .56rem; gap: 0; }
+.banners-bar .bb-clear svg { flex: none; }
+.banners-bar .bb-clear span { display: inline-block; max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0;
+  transition: max-width .4s var(--spring-bouncy), opacity .2s ease, margin .4s var(--spring-bouncy); }
+.banners-bar .bb-clear:hover span, .banners-bar .bb-clear:focus-visible span { max-width: 6rem; opacity: 1; margin-left: .4rem; }
+.banners.open { pointer-events: auto; }
+.banners.open.scroll { overflow-y: auto; overflow-x: visible; overscroll-behavior: contain; scrollbar-width: none;
+  max-height: calc(100vh - 40px); padding-bottom: 12px; box-sizing: content-box; }
+.banners.open.scroll::-webkit-scrollbar { display: none; }
+/* the controls sit over whatever is under the group (a logo, a heading): nearly solid, so they read cleanly and the
+   page never shows bent through them */
+.banners-bar .btn { background: linear-gradient(180deg, rgba(255, 255, 255, .97), rgba(246, 248, 252, .92)); }
+html[data-theme=dark] .banners-bar .btn { background: linear-gradient(180deg, rgba(64, 69, 80, .97), rgba(42, 46, 55, .94)); }
+@media (prefers-reduced-motion: reduce) { .banners-bar, .banners-bar .bb-clear span { transition: none; } }
 /* Face ID never looks like it is loading: no spinning arc in the island, no pulsing glyph, no countdown ring; the
    sign-in ring only appears, green, once you are recognised (set-up keeps its filling ring, as Apple's does) */
 #rs-island[data-face=scan] .fid-ring { opacity: 0; animation: none; }

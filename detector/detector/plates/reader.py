@@ -110,6 +110,12 @@ class PlateReader:
         self._verified = set(verified)
         self._votes, self._frames, self._attempts = {}, {}, {}
         self._boxes = {}   # track id -> where the plate was last seen, for the live picture
+        # The plate camera (a second, zoomed-in lens such as the Tapo C246D's telephoto one, see platecam.py) reads
+        # the same vehicles closer up. Its readings join the same vote; its own counters and its best close-up are
+        # kept apart, because its pictures and boxes are of the other camera.
+        self._close_frames, self._close_attempts = {}, {}
+        self._close = {}   # track id -> (quality, close-up picture, vehicle box, plate box) of its best reading
+        self.close_every_n = 1                      # the plate camera sees a vehicle only briefly: every frame
         self._failures, self._failed_at = 0, 0.0
 
     def set_verified(self, plates):
@@ -130,10 +136,25 @@ class PlateReader:
                 log.exception("Plate reading failed (%d time(s) in a row). Speeds are still measured.",
                               self._failures)
 
-    def _observe(self, track_id, image, box):
-        n = self._frames.get(track_id, 0)
-        self._frames[track_id] = n + 1
-        if n % self.every_n or self._attempts.get(track_id, 0) >= self.max_attempts:
+    def observe_close(self, track_id, image, box):
+        """Read the plate of one vehicle (numbered as on the main camera) on a frame of the plate camera."""
+        try:
+            self._observe(track_id, image, box, close=True)
+            self._failures = 0
+        except Exception:  # noqa: BLE001
+            self._failures += 1
+            now = time.monotonic()
+            if self._failures == 1 or now - self._failed_at >= 60:
+                self._failed_at = now
+                log.exception("Plate reading on the plate camera failed (%d time(s) in a row). Speeds are still "
+                              "measured.", self._failures)
+
+    def _observe(self, track_id, image, box, close=False):
+        frames, attempts = (self._close_frames, self._close_attempts) if close else (self._frames, self._attempts)
+        every = self.close_every_n if close else self.every_n
+        n = frames.get(track_id, 0)
+        frames[track_id] = n + 1
+        if n % every or attempts.get(track_id, 0) >= self.max_attempts:
             return
         x1, y1, x2, y2 = (int(v) for v in box)
         width, height = x2 - x1, y2 - y1
@@ -141,7 +162,7 @@ class PlateReader:
         # "too far away" at a distance where a car's plate is read
         if max(width, height) < self.min_vehicle_width:
             return
-        self._attempts[track_id] = self._attempts.get(track_id, 0) + 1
+        attempts[track_id] = attempts.get(track_id, 0) + 1
 
         # Plates sit in the lower part of a vehicle, so search there.
         ih, iw = image.shape[:2]
@@ -156,12 +177,23 @@ class PlateReader:
         if not item or not item["raw"]:
             return
         pb = item["box"]
-        self._boxes[track_id] = (max(0, x1) + int(pb[0]), top + int(pb[1]), max(0, x1) + int(pb[2]), top + int(pb[3]))
+        plate_box = (max(0, x1) + int(pb[0]), top + int(pb[1]), max(0, x1) + int(pb[2]), top + int(pb[3]))
+        if not close:
+            self._boxes[track_id] = plate_box
         text, conf, plate_w = item["raw"], item["ocr_conf"], item["box"][2] - item["box"][0]
         sharp, plate_conf = sharpness(item["crop"]), item["plate_conf"]
         # How much to trust this frame: a larger, sharper, surely-a-plate view counts for more.
         quality = min(1.0, plate_w / 140.0) * min(1.0, 0.4 + sharp / 150.0) * plate_conf
-        self._votes.setdefault(track_id, PlateVote(self.max_reads)).add(text, conf, quality)
+        added = self._votes.setdefault(track_id, PlateVote(self.max_reads)).add(text, conf, quality)
+        if close and added:
+            score = quality * conf * (1.2 if item["valid"] else 1.0)
+            if track_id not in self._close or score > self._close[track_id][0]:
+                # only the part around the vehicle is kept (a whole camera frame is 9 MB), boxes moved to match
+                mx, my = int(0.25 * width), int(0.15 * height)
+                cx1, cy1 = max(0, x1 - mx), max(0, y1 - my)
+                crop = image[cy1:min(ih, y2 + my), cx1:min(iw, x2 + mx)].copy()
+                self._close[track_id] = (score, crop, (x1 - cx1, y1 - cy1, x2 - cx1, y2 - cy1),
+                                         (plate_box[0] - cx1, plate_box[1] - cy1, plate_box[2] - cx1, plate_box[3] - cy1))
 
     def guess(self, track_id):
         """Best plate so far and its confidence, even if too low to use."""
@@ -179,12 +211,20 @@ class PlateReader:
         return bool(c) and (c.verified or formats.is_valid_format(c.text))
 
     def visible(self, track_id):
-        """(box, text, confidence) to draw on the live picture, only for readings that would be sent."""
+        """(box, text, confidence) to draw on the live picture, only for readings that would be sent. The box is
+        None when only the plate camera has read the plate (its box is on the other camera's picture)."""
         box = self._boxes.get(track_id)
         text, conf = self.guess(track_id)
-        if not box or not text or not self.accepted(track_id) or conf < self.min_confidence:
+        if not text or not self.accepted(track_id) or conf < self.min_confidence:
             return None   # a doubtful reading is not drawn: it would only mislead
+        if not box and track_id not in self._close:
+            return None
         return box, text, conf
+
+    def close_view(self, track_id):
+        """The plate camera's best view of this vehicle: (picture, vehicle box, plate box), or None."""
+        c = self._close.get(track_id)
+        return c[1:] if c else None
 
     def result(self, track_id):
         """(plate, confidence) if confident enough to send, otherwise (None, confidence)."""
@@ -217,5 +257,6 @@ class PlateReader:
         return self._boxes.get(track_id)
 
     def forget(self, track_id):
-        for d in (self._votes, self._frames, self._attempts, self._boxes):
+        for d in (self._votes, self._frames, self._attempts, self._boxes, self._close_frames, self._close_attempts,
+                  self._close):
             d.pop(track_id, None)

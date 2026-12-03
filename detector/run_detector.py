@@ -46,7 +46,14 @@ def draw_preview(image, pipeline, calibration, tracks=None, focus=None, show_zon
         if focus is not None or (x2 - x1) >= big:
             cv2.putText(out, label, (x1, max(25, y1 - 8)),
                         cv2.FONT_HERSHEY_SIMPLEX, 1.0, color, 2, cv2.LINE_AA)
-        if shown_plate:
+        if shown_plate and shown_plate[0] is None:
+            # read by the plate camera only: the reading goes under the vehicle's label
+            text = f"{shown_plate[1]} ({shown_plate[2]:.2f})"
+            (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.9, 2)
+            ty = min(out.shape[0] - 6, y2 + th + 10)
+            cv2.rectangle(out, (x1, ty - th - 6), (x1 + tw + 8, ty + 6), (0, 0, 0), -1)
+            cv2.putText(out, text, (x1 + 4, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 200, 0), 2, cv2.LINE_AA)
+        elif shown_plate:
             # The plate gets its own box, with the reading written on the plate, not on the vehicle.
             (px1, py1, px2, py2), plate, conf = shown_plate
             cv2.rectangle(out, (px1, py1), (px2, py2), (255, 200, 0), 3)
@@ -70,6 +77,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="detector_config.json")
     ap.add_argument("--source", help="override the video source in the config")
+    ap.add_argument("--plate-source", help="override the plate camera in the config (e.g. a video file recorded "
+                                           "with the plate camera at the same time as --source)")
     ap.add_argument("--preview", action="store_true", help="show a window (press Q to stop)")
     ap.add_argument("--realtime", action="store_true", help="play a video file at normal speed")
     ap.add_argument("--verbose", action="store_true")
@@ -90,6 +99,14 @@ def main():
         config_error(f"Cannot read the settings file {args.config}: {exc}")
     if args.source:
         cfg.source = args.source
+    if args.plate_source:
+        cfg.plate_source = args.plate_source
+    if cfg.live_layout not in ("pip", "plate", "main"):
+        config_error(f'live_layout must be "pip", "plate" or "main", not "{cfg.live_layout}".')
+    if cfg.plate_cam_area and (len(cfg.plate_cam_area) != 4 or not all(0 <= float(v) <= 1 for v in cfg.plate_cam_area)
+                               or cfg.plate_cam_area[0] >= cfg.plate_cam_area[2] or cfg.plate_cam_area[1] >= cfg.plate_cam_area[3]):
+        config_error("plate_cam_area must be [x1, y1, x2, y2] as shares of the main picture, between 0 and 1, "
+                     "for example [0.35, 0.40, 0.80, 0.95].")
     if not cfg.source:
         config_error("Set a video source in the config file or pass --source.")
     if not cfg.api_key:
@@ -141,6 +158,22 @@ def main():
     else:
         log.warning("Plate reading is off: no plate_model in the config. Violations will be sent "
                     "without a plate.")
+    platecam = None
+    if cfg.plate_source:
+        if plate_reader is None:
+            log.warning("plate_source is set but plate reading is off (no plate_model): the plate camera is not used.")
+        else:
+            from detector.platecam import PlateCamera
+            if os.path.isfile(str(cfg.source)) != os.path.isfile(str(cfg.plate_source)):
+                config_error("source and plate_source must both be cameras or both be video files (recorded at the "
+                             "same time): their times are compared to tell which vehicle is which.")
+            platecam = PlateCamera(cfg.plate_source,
+                                   YoloTracker(cfg.model, cfg.device, cfg.plate_cam_imgsz, cfg.plate_cam_conf, cfg.iou,
+                                               cfg.vehicle_classes, cfg.tracker, low_light_luma=cfg.low_light_luma),
+                                   plate_reader, area=cfg.plate_cam_area or None, lag_s=cfg.plate_cam_lag_s,
+                                   camera_audio_off=cfg.camera_audio_off).start()
+            log.info("Plate camera on: plates are also read on its closer view (%s).",
+                     "a video file" if platecam.is_file else "second stream")
     clips = None
     if cfg.clip_enabled:
         from detector.clips import ClipRecorder
@@ -284,7 +317,8 @@ def main():
 
     def report(text, camera):
         mic = mic_state()
-        reported.update(camera=camera, mic=mic, text=text, at=time.monotonic())
+        reported.update(camera=camera, mic=mic, text=text, at=time.monotonic(),
+                        plate=platecam.connected() if platecam else None)
         net.heartbeat(text, camera=camera, mic=mic)
 
     def camera_seen(within_s=10.0):
@@ -332,6 +366,8 @@ def main():
                     pipeline.speed_hold_reason = ("the camera has moved since it was calibrated"
                                                   if monitor.moved and cfg.hold_speed_if_camera_moved else None)
                 pipeline.process(frame.image, frame.t, frame.wall)
+                if platecam:
+                    platecam.step(pipeline.track_log, frame.t, frame.image)
                 frames += 1
                 now = time.monotonic()
                 if now - fps_since >= 5:
@@ -344,11 +380,16 @@ def main():
                                     "delete old recordings or move the evidence folder.", free)
                     last_disk = now
                 # a change of the camera or the microphone is reported at once, the rest every heartbeat_s
-                changed = reported["camera"] != "online" or reported["mic"] != mic_state()
+                changed = reported["camera"] != "online" or reported["mic"] != mic_state() or \
+                    (platecam is not None and reported.get("plate") != platecam.connected())
                 if changed or now - last_beat >= cfg.heartbeat_s:
                     extra = (", camera moved" if monitor and monitor.moved else "") + (", disk low" if disk_low else "")
                     if cfg.device == "cpu" and gpu_wanted:
                         extra += ", NO GPU (slow)"
+                    if platecam and not platecam.connected():
+                        extra += ", plate camera offline"
+                    elif platecam and platecam.H is None:
+                        extra += ", plate camera view not found"
                     if net.backlog() > 5:
                         extra += f", {net.backlog()} uploads waiting"
                     report(f"{fps:.0f} fps, {pipeline.stats['violations']} sent{extra}", "online")
@@ -371,6 +412,11 @@ def main():
                 # One picture with boxes, speeds and plates serves the live feed, the preview window,
                 # the video clip and the photo evidence.
                 shown = draw_preview(frame.image, pipeline, calibration, show_zone=cfg.show_zone)
+                if platecam:
+                    # both views in one picture: the plate camera's in a corner (live_layout)
+                    from detector.platecam import compose
+                    plate_pic, note = platecam.live_picture()
+                    shown = compose(shown, plate_pic, cfg.live_layout, note)
                 if live and live.wanted():
                     live.update(shown)
                 if stream:
@@ -397,6 +443,11 @@ def main():
         watchdog.stop()
         pulse_stop.set()
         source.close()
+        if platecam:
+            platecam.close()
+            log.info("Plate camera: %d pictures read, %d sightings of vehicles linked to the main camera's (%s).",
+                     platecam.stats["frames"], platecam.stats["linked"],
+                     f"view {platecam.how}" if platecam.H is not None else "its view was never found")
         if live:
             live.close()
         if stream:

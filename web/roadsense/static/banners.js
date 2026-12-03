@@ -5,9 +5,10 @@
      the plate and the reading. Click it to open that record.
    - Point at a banner to keep it; drag it up (or press x) to put it away; pulled down, it gives a little and springs
      back.
-   - Several at once group as on an iPhone: the newest in front, the older ones tucked in behind it, each a little
-     smaller, and a small "3 More" under the group. Point at the group (or press "3 More") and it opens into a list,
-     with "Show Less" and "Clear All", the way a group opens in Notification Center; it scrolls when it is long. None
+   - Several at once group as on an iPhone: the newest in front with "3 more notifications" written in it, the older
+     ones tucked in behind it as plates of the same height, each a little smaller. Click (or tap) the group and it
+     opens into a list, with "Show Less" and a clear button (x, "Clear All") at its top right, the way a group opens
+     in Notification Center; it scrolls when it is long. None
      is dropped when many arrive at once, nothing times out while the list is open, and each new one keeps the group
      up a little longer, so an older one never vanishes while it is being read. Each banner sits in a holder (.bwrap)
      that does the stacking, so the banner's own drop, drag and press never fight with it. */
@@ -16,24 +17,56 @@
   var stack = document.getElementById("banners");
   if (!stack) return;
   var calm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-  var KEEP = 20, PEEK = 10, GAP = 8, open = false, pinned = false, closeTimer = 0;
-  // the group's controls: "3 More" when tucked in; "Show Less" and "Clear All" when open
+  var KEEP = 20, MAX = 4, PEEK = 10, GAP = 8, HEAD = 40, open = false, pinned = false, closeTimer = 0;   // MAX: more new alerts than this at once come as one "N new violations"
+  // the open group's controls, at its top right as in Notification Center: "Show Less", and x, which reads
+  // "Clear All" when pointed at
   var bar = document.createElement("div");
   bar.className = "banners-bar";
-  bar.innerHTML = '<button type="button" class="btn btn-sm bb-more"></button><button type="button" class="btn btn-sm bb-clear">Clear All</button>';
+  bar.innerHTML = '<button type="button" class="btn btn-sm bb-more">Show Less</button>' +
+    '<button type="button" class="btn btn-sm bb-clear" aria-label="Clear All"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" ' +
+    'stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Clear All</span></button>';
   stack.appendChild(bar);
   var moreBtn = bar.querySelector(".bb-more"), clearBtn = bar.querySelector(".bb-clear");
-  moreBtn.addEventListener("click", function () { if (open) { pinned = false; open = false; resume(); layout(); } else { pinned = true; fan(true); } });
+  moreBtn.addEventListener("click", function () { pinned = false; open = false; resume(); layout(); });
   clearBtn.addEventListener("click", function () { pinned = false; open = false; live().forEach(function (w) { dismiss(w.firstElementChild); }); });
+  // a click (or tap) on a tucked-in group opens it, as on an iPhone, instead of opening the front one; then each
+  // one can be read, opened or put away
+  stack.addEventListener("click", function (e) {
+    if (open || live().length < 2) return;
+    var w = e.target.closest && e.target.closest(".bwrap"), b = w && w.firstElementChild;
+    if (!w || w._gone || !b || b._moved || e.target.closest(".banner-close")) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    pinned = true; fan(true);
+  }, true);
+  // "3 more notifications", written in the front one while the group is tucked in
+  function count(b, n) {
+    if (!b) return;
+    var c = b.querySelector(".banner-count");
+    if (!n) { if (c) c.remove(); return; }
+    if (!c) {
+      c = document.createElement("span"); c.className = "banner-count";
+      (b.querySelector(".banner-body") || b).appendChild(c);
+    }
+    c.textContent = n + (n === 1 ? " more notification" : " more notifications");
+  }
   function pauseAll() { live().forEach(function (w) { var b = w.firstElementChild; if (b && b._pause) b._pause(); }); }
   function resume() { live().forEach(function (w) { var b = w.firstElementChild; if (b && b._run && !b._held) b._run(); }); }
 
   // ---- the stack: where each holder sits (tucked in, or fanned out while pointed at) ----
   function live() { return Array.prototype.filter.call(stack.children, function (w) { return w.classList.contains("bwrap") && !w._gone; }); }
   function layout() {
-    var ws = live(), y = 0;
+    var ws = live(), many = ws.length > 1, spread = open && many, y = spread ? HEAD : 0;
+    stack.classList.toggle("open", spread);
+    stack.classList.toggle("stacked", many && !open);
+    // depths first: the plates behind take the front one's height, and the front one says how many are behind it
     ws.forEach(function (w, i) {
-      var h = w.firstElementChild ? w.firstElementChild.offsetHeight : 0, d = Math.min(i, 3);
+      w.setAttribute("data-depth", open ? "0" : String(Math.min(i, 3)));
+      count(w.firstElementChild, !open && many && i === 0 ? ws.length - 1 : 0);
+    });
+    var first = ws[0] && ws[0].firstElementChild ? ws[0].firstElementChild.offsetHeight : 0;
+    stack.style.setProperty("--front-h", first + "px");
+    ws.forEach(function (w, i) {
+      var h = w.firstElementChild ? w.firstElementChild.offsetHeight : 0;
       if (open) { w.style.translate = "0 " + y + "px"; w.style.scale = "1"; w.style.opacity = "1"; y += h + GAP; }
       else {
         w.style.translate = "0 " + (Math.min(i, 2) * PEEK) + "px";
@@ -41,19 +74,16 @@
         w.style.opacity = i > 2 ? "0" : "1";
       }
       w.style.zIndex = String(50 - i);
-      w.setAttribute("data-depth", open ? "0" : String(d));
     });
-    var first = ws[0] && ws[0].firstElementChild ? ws[0].firstElementChild.offsetHeight : 0;
     var h = open ? Math.max(0, y - GAP) : first + Math.min(ws.length - 1, 2) * PEEK;
     stack.style.height = h + "px";
-    // the group's controls, under it
-    var many = ws.length > 1;
-    bar.classList.toggle("on", many);
-    bar.style.translate = "0 " + (h + 8) + "px";
-    moreBtn.textContent = open ? "Show Less" : (ws.length - 1) + " More";
-    clearBtn.hidden = !open;
-    stack.classList.toggle("open", open && many);
-    if (!many && open) { open = false; pinned = false; stack.classList.remove("open"); resume(); }
+    // the open group's controls, over it at the top right
+    bar.classList.toggle("on", spread);
+    // The open list scrolls only when it is taller than the window. A scrolling box frosts its whole rectangle behind
+    // the glass banners in Chrome (a pale box with square corners around the list), so it is not one unless it must be.
+    var room = window.innerHeight - stack.getBoundingClientRect().top - 56;
+    stack.classList.toggle("scroll", spread && h > room);
+    if (!many && open) { open = false; pinned = false; stack.classList.remove("open"); resume(); layout(); }
   }
   // a click anywhere else closes an opened group, as tapping away does on an iPhone
   document.addEventListener("pointerdown", function (e) {
@@ -65,15 +95,11 @@
     if (on) { open = true; pauseAll(); layout(); }
     else if (!pinned) closeTimer = setTimeout(function () { open = false; resume(); layout(); }, 260);
   }
-  bar.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") clearTimeout(closeTimer); });
-  bar.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") fan(false); });
   function wrap(b) {
     var w = document.createElement("div");
     w.className = "bwrap";
     b.parentNode ? b.parentNode.insertBefore(w, b) : stack.insertBefore(w, stack.firstChild);
     w.appendChild(b);
-    w.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse" && live().length > 1) fan(true); });
-    w.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") fan(false); });
     return w;
   }
 
@@ -98,7 +124,9 @@
     var close = b.querySelector(".banner-close");
     if (close) close.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); dismiss(b); });
 
-    // drag up to put it away (down: it gives a little, like rubber)
+    // drag up to put it away (down: it gives a little, like rubber). A live alert is a link, and the browser would
+    // pick a link up to drop it elsewhere (and stop the drag here), so it is not draggable that way.
+    if (b.tagName === "A") b.setAttribute("draggable", "false");
     var drag = null, moved = false;
     b.addEventListener("pointerdown", function (e) {
       if (e.button || (close && close.contains(e.target))) return;
@@ -109,7 +137,7 @@
       if (!drag || e.pointerId !== drag.id) return;
       var dy = e.clientY - drag.y;
       if (!moved && Math.abs(dy) < 5) return;
-      if (!moved) { moved = true; b._held = true; if (b._glide) b._glide.cancel(); try { b.setPointerCapture(e.pointerId); } catch (err) {} pause(); }
+      if (!moved) { moved = true; b._moved = true; b._held = true; if (b._glide) b._glide.cancel(); try { b.setPointerCapture(e.pointerId); } catch (err) {} pause(); }
       drag.dy = dy;
       b.style.translate = "0 " + (dy < 0 ? dy : Math.pow(dy, .7)).toFixed(1) + "px";
     });
@@ -117,6 +145,7 @@
       if (!drag || (e && e.pointerId !== drag.id)) return;
       var d = drag; drag = null; b._held = false;
       if (!moved) return;
+      setTimeout(function () { b._moved = false; }, 0);   // the click that ends this drag still sees it, the next one not
       var speed = d.dy / Math.max(1, performance.now() - d.t);       // px per ms; negative is up
       b.style.transition = "translate .5s cubic-bezier(.2, 1.25, .3, 1)";
       if (d.dy < -28 || speed < -0.5) { b.style.translate = "0 -140%"; b.style.opacity = "0"; b.style.transition += ", opacity .3s"; dismiss(b); }
@@ -124,7 +153,7 @@
     }
     b.addEventListener("pointerup", release);
     b.addEventListener("pointercancel", release);
-    b.addEventListener("click", function (e) { if (moved) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; } }, true);
+    b.addEventListener("click", function (e) { if (moved) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; } b._moved = false; }, true);
     run();
   }
 
@@ -149,7 +178,12 @@
       if (o && o._pause && !o._held && !open) { o._pause(); o._extend(b._stay || 6000); o._run(); }
     }
   }
-  Array.prototype.forEach.call(stack.querySelectorAll(".banner"), function (b) { wrap(b); arm(b); });
+  // the page's own messages come already in their holders (_flash.html): a banner moved into one after it has
+  // started to drop in would start over, and seem to arrive twice
+  Array.prototype.forEach.call(stack.querySelectorAll(".banner"), function (b) {
+    if (!(b.parentNode && b.parentNode.classList.contains("bwrap"))) wrap(b);
+    arm(b);
+  });
   layout();
   window.addEventListener("resize", layout);
   window.rsBanner = add;

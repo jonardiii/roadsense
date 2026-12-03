@@ -176,7 +176,7 @@
   // Dropdowns and date fields too: their lists are placed from the field's resting place (rsRestRect below; for a
   // dropdown, select.js keeps a marker there for its list to hang from), so the list never stretches or slides with
   // the field. The sidebar's pill has its own version (app.html).
-  var PRESS = ".btn, button.zoombtn, a.rec, .gbar > .gbtn, .gbig, .cal-nav, .cal-btn-text, .cal-wrap, select.has-lens, #zv .zgroup, #zv .zclose, .gbar > .gseg, #rs-island";
+  var PRESS = ".btn, button.zoombtn, a.rec, .gbar > .gbtn, .gbig, .cal-nav, .cal-btn-text, .cal-wrap, select.has-lens, #zv .zgroup, #zv .zclose, .gbar > .gseg, #rs-island:not(.isl-big)";   // (opened, the island holds still: its scrubber and buttons are what move)
   function Spring(v) { this.v = v; this.to = v; this.s = 0; }
   Spring.prototype.step = function (k, c, dt) { this.s += (-k * (this.v - this.to) - c * this.s) * dt; this.v += this.s * dt; };
   Spring.prototype.still = function (eps) { return Math.abs(this.v - this.to) < eps && Math.abs(this.s) < eps * 20; };
@@ -529,8 +529,9 @@
   var chromium = !!(window.chrome || (navigator.userAgentData && navigator.userAgentData.brands &&
                     navigator.userAgentData.brands.some(function (b) { return /Chromium/i.test(b.brand); })));
   var clearer = window.matchMedia && window.matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more)").matches;
-  // content glass (panels and cards) is for reading and stays unbent; the dialog's dimmed backdrop is not a control
-  var CONTENT = ".panel, .stat, .facts > div, .page-head, .hero, .auth-card, #zv";
+  // content glass (panels, cards and the notification banners) is for reading and stays unbent; the dialog's dimmed
+  // backdrop is not a control
+  var CONTENT = ".panel, .stat, .facts > div, .page-head, .hero, .auth-card, #zv, .banner";
   var NS = "http://www.w3.org/2000/svg", rfSvg = null, maps = {}, nmaps = 0, queue = [], busy = false, seen = new WeakSet(), sizer = null;
 
   function mapFor(w, h, rad, blur) {

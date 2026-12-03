@@ -62,6 +62,18 @@ class Config:
     min_plate_width_px: int = 50
     min_plate_sharpness: float = 25.0
 
+    # Plate camera: a second, zoomed-in camera aimed at the spot where vehicles pass nearest, only for reading plates
+    # (the telephoto lens of a Tapo C246D: its stream6; the wide lens, stream1, is `source`). Empty = one camera.
+    # Needs plate_model. See README, "Two cameras".
+    plate_source: str = ""
+    plate_cam_imgsz: int = 960             # detection size for vehicles on the plate camera (they are big there)
+    plate_cam_conf: float = 0.35
+    plate_cam_area: list = field(default_factory=list)   # [x1, y1, x2, y2], shares 0-1 of the main picture: where the
+                                           # plate camera looks, used only when the two pictures cannot be matched
+    plate_cam_lag_s: float = 0.0           # if the plate camera's picture runs behind the main one, by this much
+    live_layout: str = "pip"               # live feed and clips: "pip" main camera with the plate camera in a corner,
+                                           # "plate" the plate camera large (handy while aiming it), "main" main only
+
     # Horn detection from the microphone (off until horn_enabled is true)
     horn_enabled: bool = False
     audio_device: str = ""                 # empty = the external AT2020USB-X, found by name; or part of another external

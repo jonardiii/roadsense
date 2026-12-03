@@ -45,6 +45,9 @@ class NullPlateReader:
     def forget(self, track_id):
         pass
 
+    def close_view(self, track_id):
+        return None
+
 
 class Pipeline:
     def __init__(self, tracker, estimator, sender, speed_limit_kmh=10.0, margin_kmh=0.0,
@@ -104,6 +107,9 @@ class Pipeline:
         self._recent = collections.deque()    # (frame time, smaller image) every half second, with or without vehicles
         self._recent_at = -1e9
         self._horns = []
+        # where each vehicle was, frame by frame, for the plate camera to tell which vehicle it sees (platecam.py)
+        from .platecam import TrackLog
+        self.track_log = TrackLog()
 
     @property
     def flag_above_kmh(self):
@@ -126,6 +132,7 @@ class Pipeline:
         tracks = [d for d in self.tracker.track(image) if d.name in VEHICLE_KINDS]
         tracks = [d for d in tracks if not self._is_parked(d, t)]   # parked vehicles are not tracked at all
         self.last_tracks = tracks
+        self.track_log.add(t, tracks)
         events = []
         stamp = wall.timestamp()
         self._stamp = stamp
@@ -452,6 +459,8 @@ class Pipeline:
                 cv2.rectangle(img, (x1, y1), (x2, y2), colour, 3)
             x1, y1 = int(min(d.box[0] for d in near)), int(min(d.box[1] for d in near))
             self._label(img, x1, y1, note, colour)
+            if track_id is not None:
+                img = self._close_up(img, track_id)
             ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
             jpeg = buf.tobytes() if ok else None
         except Exception:  # noqa: BLE001 - the horn is reported even if its photo could not be made
@@ -517,8 +526,21 @@ class Pipeline:
             x1, y1, x2, y2 = (int(v) for v in box)
             cv2.rectangle(img, (x1, y1), (x2, y2), (0, 0, 255), 3)
             self._label(img, x1, y1, label, (0, 0, 255))
+        img = self._close_up(img, reading.track_id)
         ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
         return buf.tobytes() if ok else None
+
+    def _close_up(self, img, track_id):
+        """With a plate camera: its best close-up of the vehicle, in a corner of the photo."""
+        view = getattr(self.plates, "close_view", lambda _t: None)(track_id)
+        if view is None:
+            return img
+        try:
+            from .platecam import with_close_up
+            return with_close_up(img, view)
+        except Exception:  # noqa: BLE001 - the photo without the close-up
+            log.exception("Could not add the plate camera's close-up to the photo")
+            return img
 
     def _kind(self, track_id):
         seen = self._kinds.get(track_id)

@@ -4,7 +4,9 @@
      right (low notes on the left bars, high notes on the right, moving with the sound itself: Web Audio's analyser).
      Muted, ended or silent for a moment, it folds back up.
    - Tap it: the player comes into view. Press and hold: it springs open into the expanded Live Activity, with what is
-     playing, a bigger spectrum, the time (or LIVE) and the controls. Tap outside, press Esc, or tap it again to close.
+     playing, a bigger spectrum, the time (or LIVE) and play/pause. Its time bar is a scrubber, as on an
+     iPhone: drag along it (or tap a place on it) and the recording follows; the bar swells while you hold it. Tap
+     outside, press Esc, or tap it again to close.
    - It squishes when pressed, like all the glass (glass.js), and changes size on a spring, never in a straight line.
    - Other parts of the app use it too: window.RSIsland.face(...) shows Face ID while signing in (face.js).
    The sound keeps going to the speakers as before: the analyser only listens in on the way. A recording from another
@@ -69,11 +71,7 @@
   };
   var ICON = {
     play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
-    pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor"/></svg>',
-    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6 5 12l6 6M19 6l-6 6 6 6"/></svg>',
-    fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 6 6 6-6 6M5 6l6 6-6 6"/></svg>',
-    vol: '<svg viewBox="0 0 24 24"><path d="M3.2 9.6v4.8h3.2l4.6 3.9V5.7L6.4 9.6z" fill="currentColor"/><path d="M14 10.1a2.7 2.7 0 0 1 0 3.8M16.3 7.9a5.8 5.8 0 0 1 0 8.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
-    mute: '<svg viewBox="0 0 24 24"><path d="M6.2 9.6v4.8h3.2l4.6 3.9V5.7L9.4 9.6z" fill="currentColor"/><path d="M5 4.8l13.6 14.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+    pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor"/></svg>'
   };
 
   // ---------- the island ----------
@@ -94,10 +92,9 @@
       '<div class="isl-expanded" aria-hidden="true">' +
         '<div class="isl-head"><span class="isl-art"></span><span class="isl-meta"><b class="isl-t1"></b><span class="isl-t2"></span></span><span class="isl-wave isl-wave-big"></span></div>' +
         '<div class="isl-prog"><span class="isl-cur">0:00</span><span class="isl-track"><span class="isl-fill"></span></span><span class="isl-dur">0:00</span></div>' +
-        '<div class="isl-ctrl"><button type="button" data-a="back" aria-label="Back 5 seconds">' + ICON.back + '</button>' +
-        '<button type="button" data-a="play" class="isl-play" aria-label="Pause">' + ICON.pause + '</button>' +
-        '<button type="button" data-a="fwd" aria-label="Forward 5 seconds">' + ICON.fwd + '</button>' +
-        '<button type="button" data-a="mute" aria-label="Mute">' + ICON.vol + '</button></div>' +
+        // play/pause only: no skip buttons (the time bar itself is dragged, and there is no next or previous recording
+        // to skip to) and no mute (the player's own sound control does that; muted, the island folds up anyway)
+        '<div class="isl-ctrl"><button type="button" data-a="play" class="isl-play" aria-label="Pause">' + ICON.pause + '</button></div>' +
       '</div>' +
       '<div class="isl-face" aria-live="polite"></div>';
     bars(island.querySelector(".isl-compact .isl-wave"), small, SMALL);
@@ -113,6 +110,7 @@
     island.addEventListener("click", function (e) {
       if (mode !== "media") return;
       if (held) { held = false; return; }
+      if (big && e.target.closest(".isl-prog")) return;           // (the scrubber: dragged or tapped, see scrubber())
       var b = e.target.closest("button[data-a]");
       if (big && b) { act(b.getAttribute("data-a")); return; }
       if (big) { expand(false); return; }
@@ -121,6 +119,7 @@
       if (!host.closest("#zv")) host.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
     });
     island.addEventListener("contextmenu", function (e) { e.preventDefault(); });          // (a long press on a phone)
+    scrubber(island.querySelector(".isl-prog"), island.querySelector(".isl-track"));
     document.addEventListener("pointerdown", function (e) { if (big && !island.contains(e.target)) expand(false); }, true);
     document.addEventListener("keydown", function (e) { if (big && e.key === "Escape") expand(false); });
     document.body.appendChild(island);
@@ -132,6 +131,8 @@
     else if (big) { w = Math.min(400, innerWidth - 24); h = 172; }
     else { var c = island.querySelector(".isl-compact"); w = Math.ceil(c.scrollWidth) + 2; h = 38; }
     island.style.width = w + "px"; island.style.height = h + "px";
+    // where its bottom is, so notifications drop in under it rather than behind it (style.css)
+    if (shown) document.documentElement.style.setProperty("--isl-bottom", (parseFloat(getComputedStyle(island).top) || 10) + h + "px");
   }
   function show() {
     build(); clearTimeout(hideTimer);
@@ -146,6 +147,7 @@
     shown = false; big = false; island.classList.remove("isl-big");
     island.classList.remove("isl-on"); island.classList.add("isl-out");
     document.documentElement.classList.remove("island-on");
+    document.documentElement.style.removeProperty("--isl-bottom");
     hideTimer = setTimeout(function () { if (!shown && island) island.classList.remove("isl-out"); }, 600);
   }
   function expand(on) {
@@ -166,25 +168,69 @@
     island.querySelector(".isl-t2").textContent = w[2];
     island.setAttribute("data-kind", w[1]);
   }
+  // The time bar as a scrubber, as on an iPhone: hold it and it swells; the recording follows your finger (sought a few
+  // times a second while you drag, exactly where you let go); the times beside it count with you. The live feed has
+  // no end to scrub to, so its bar stays a plain LIVE bar.
+  var scrubbing = false, scrubAt = 0, scrubFrac = 0, sought = 0;
+  function scrubber(row, track) {
+    function frac(e) {
+      var r = track.getBoundingClientRect();
+      return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0;
+    }
+    function scrubbable() { return big && current && isFinite(current.duration) && current.duration > 0 && !island.classList.contains("isl-is-live"); }
+    function preview(f) {
+      var d = current.duration;
+      island.querySelector(".isl-fill").style.width = (100 * f).toFixed(2) + "%";
+      island.querySelector(".isl-cur").textContent = clock(f * d);
+      island.querySelector(".isl-dur").textContent = "-" + clock(d - f * d);
+    }
+    function seek(f, now, holding) {
+      sought = now;
+      var d = current.duration, t = f * d;
+      if (holding) t = Math.min(t, Math.max(0, d - 0.15));         // (held at the very end it must not "end" and fold up)
+      try { current.currentTime = t; } catch (e) {}
+    }
+    row.addEventListener("pointerdown", function (e) {
+      if (e.button || !scrubbable()) return;
+      e.preventDefault(); e.stopPropagation();
+      scrubbing = true; scrubAt = e.pointerId;
+      try { row.setPointerCapture(e.pointerId); } catch (x) {}
+      island.classList.add("isl-scrub");
+      scrubFrac = frac(e); preview(scrubFrac); seek(scrubFrac, performance.now(), true);
+    });
+    row.addEventListener("pointermove", function (e) {
+      if (!scrubbing || e.pointerId !== scrubAt || !current) return;
+      scrubFrac = frac(e); preview(scrubFrac);
+      var now = performance.now();
+      if (now - sought > 90) seek(scrubFrac, now, true);          // (the video shows the place as you drag)
+    });
+    function end(e) {
+      if (!scrubbing || (e.pointerId !== undefined && e.pointerId !== scrubAt)) return;
+      scrubbing = false;
+      island.classList.remove("isl-scrub");
+      if (current && isFinite(current.duration)) seek(scrubFrac, performance.now());
+      setTimeout(paint, 60);
+    }
+    row.addEventListener("pointerup", end);
+    row.addEventListener("pointercancel", end);
+    row.addEventListener("lostpointercapture", end);
+  }
   function clock(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
   function paint() {                                                // the expanded view's time and buttons
     if (!island || !current || !big) return;
     var live = island.getAttribute("data-kind") === "live" || !isFinite(current.duration);
     island.classList.toggle("isl-is-live", live);
-    island.querySelector(".isl-cur").textContent = live ? "" : clock(current.currentTime);
-    island.querySelector(".isl-dur").textContent = live ? "LIVE" : "-" + clock(current.duration - current.currentTime);
-    island.querySelector(".isl-fill").style.width = live ? "100%" : (100 * current.currentTime / (current.duration || 1)).toFixed(2) + "%";
+    if (!scrubbing) {                                               // (while dragging, the bar follows the finger)
+      island.querySelector(".isl-cur").textContent = live ? "" : clock(current.currentTime);
+      island.querySelector(".isl-dur").textContent = live ? "LIVE" : "-" + clock(current.duration - current.currentTime);
+      island.querySelector(".isl-fill").style.width = live ? "100%" : (100 * current.currentTime / (current.duration || 1)).toFixed(2) + "%";
+    }
     var p = island.querySelector(".isl-play");
     p.innerHTML = current.paused ? ICON.play : ICON.pause; p.setAttribute("aria-label", current.paused ? "Play" : "Pause");
-    var m = island.querySelector('[data-a="mute"]');
-    m.innerHTML = current.muted ? ICON.mute : ICON.vol; m.setAttribute("aria-label", current.muted ? "Unmute" : "Mute");
   }
   function act(a) {
     var m = current; if (!m) return;
     if (a === "play") { if (m.paused) { var p = m.play(); if (p && p.catch) p.catch(function () {}); } else m.pause(); }
-    else if (a === "back" && isFinite(m.duration)) m.currentTime = Math.max(0, m.currentTime - 5);
-    else if (a === "fwd" && isFinite(m.duration)) m.currentTime = Math.min(m.duration, m.currentTime + 5);
-    else if (a === "mute") m.muted = !m.muted;
     setTimeout(paint, 30);
   }
 
