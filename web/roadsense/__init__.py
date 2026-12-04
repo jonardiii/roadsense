@@ -32,6 +32,13 @@ def create_app(test_config=None):
         app.config.update(test_config)
     os.makedirs(app.config["EVIDENCE_DIR"], exist_ok=True)
 
+    if os.environ.get("ROADSENSE_PROXY") == "1":
+        # Behind Cloudflare Tunnel: visitors use https://<your address>, but the tunnel reaches this laptop over plain
+        # http. Trust the tunnel's X-Forwarded-* headers, so the addresses the site builds (Google sign-in's return
+        # address, links in emails) start with https and the public name, not http://localhost.
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
     db.init_app(app)
 
     from . import admin, alerts, api, auth, cli, undo, user

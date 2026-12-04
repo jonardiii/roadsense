@@ -14,6 +14,7 @@ import argparse
 import csv
 import os
 import random
+import zlib
 import sys
 
 import numpy as np
@@ -65,6 +66,9 @@ def split_of(path, source, hornbase_split, rng):
         return "test" if base.split("-")[0] == "5" else "train"
     if source == "hornbase" and base in hornbase_split:
         return hornbase_split[base]
+    if base.startswith("vaani_"):     # several clips are cut from one recording: keep them on the same side
+        group = base.rsplit("_", 1)[0]
+        return "test" if zlib.crc32(group.encode()) % 5 == 0 else "train"
     return "test" if rng.random() < 0.2 else "train"
 
 
@@ -92,7 +96,8 @@ def main():
 
     clips = [(p, k, args.dataset) for p, k in list_clips(args.dataset, args.root)]
     for extra in args.extra:
-        clips += [(p, k, "folders") for p, k in list_clips("folders", extra)]
+        name = os.path.basename(os.path.normpath(extra)) or "folders"
+        clips += [(p, k, name) for p, k in list_clips("folders", extra)]
     for spec in args.also:
         name, _, folder = spec.partition(":")
         if name not in ("urbansound8k", "esc50", "hornbase") or not folder:
