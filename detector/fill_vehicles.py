@@ -29,6 +29,11 @@ def iou(a, b):
     return inter / union if union > 0 else 0.0
 
 
+def inside(a, b):
+    """The centre of box a (cx, cy, w, h) lies inside box b."""
+    return abs(a[0] - b[0]) <= b[2] / 2 and abs(a[1] - b[1]) <= b[3] / 2
+
+
 def read_boxes(path):
     boxes = []
     if os.path.exists(path):
@@ -50,6 +55,9 @@ def main():
     ap.add_argument("--model", default="models/vehicle.pt", help="your current vehicle model")
     ap.add_argument("--conf", type=float, default=0.5, help="lowest confidence for an added box")
     ap.add_argument("--imgsz", type=int, default=960)
+    ap.add_argument("--add-motorcycles", action="store_true",
+                    help="also box the motorcycles the set left unlabelled (a helmet set boxes only some riders; the "
+                         "others would be learnt as background)")
     ap.add_argument("--device", default="0")
     args = ap.parse_args()
 
@@ -85,10 +93,12 @@ def main():
                 if res.boxes is not None and len(res.boxes):
                     for c, b in zip(res.boxes.cls.tolist(), res.boxes.xywhn.tolist()):
                         c = int(c)
-                        if c == moto:                         # motorcycles are the set's own boxes
+                        if c == moto and not args.add_motorcycles:   # motorcycles are the set's own boxes
                             continue
                         if any(iou(b, r) > 0.3 for r in riders):   # the same rider seen as another type
                             continue
+                        if c == moto and any(inside(r, b) or inside(b, r) for r in riders):
+                            continue                          # a rider the set already boxed (its box a part of this)
                         rows.append([c] + b)
                         added += 1
                 shutil.copy2(os.path.join(img_dir, f), os.path.join(out_img, f))
@@ -104,7 +114,8 @@ def main():
         if os.path.isdir(os.path.join(args.out, "test")):
             fh.write("test: test/images\n")
         fh.write(f"nc: {len(names)}\nnames: {names}\n")
-    print(f"Done: {images} images, {kept} boxes kept as motorcycle, {added} other vehicles added. Saved in {args.out}")
+    print(f"Done: {images} images, {kept} boxes kept as motorcycle, {added} vehicles added"
+          f"{' (unlabelled motorcycles included)' if args.add_motorcycles else ''}. Saved in {args.out}")
 
 
 if __name__ == "__main__":

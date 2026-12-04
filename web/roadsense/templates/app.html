@@ -138,7 +138,7 @@
         if (!bar) return;
         var h = document.querySelector(".main .page-head h1") || document.querySelector(".main h1");
         if (t && h) t.textContent = h.textContent.replace(/\s+/g, " ").trim();
-        var queued = false, docked = false, k = 0;
+        var queued = false, docked = false, k = 0, room = 0, at = { p: 0, start: 0, span: 0 };
         var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (t && h && !calm) d.classList.add("title-morph");
         /* The page's name moves into the bar, as on iOS, following the scroll itself (so it is as smooth as the finger
@@ -156,6 +156,12 @@
           // title meets the bar (at once, where the title already sits under the clear bar at the top)
           var start = Math.max(0, r.top + window.scrollY - edge - 6), span = Math.max(36, r.height * 2.2);
           var p = r.height ? clamp((window.scrollY - start) / span) : 0;
+          at = { p: p, start: start, span: span };
+          // a short page (the live feed, say) must still scroll far enough for the title to go all the way into the
+          // bar, or it stays stuck halfway: the page is given that much room to scroll, as an iPhone always lets a
+          // page scroll a little
+          var need = Math.ceil(start + span + 2);
+          if (need !== room) { room = need; document.body.style.minHeight = "calc(100vh + " + need + "px)"; }
           var now = p > 0.5;
           if (now !== docked) { docked = now; d.classList.toggle("title-docked", now); }
           if (!d.classList.contains("title-morph")) return;
@@ -190,8 +196,18 @@
         }
         bar.addEventListener("transitionrun", followBar);
         bar.addEventListener("transitionend", function () { look(); });
-        if (window.MutationObserver) new MutationObserver(followBar).observe(d, { attributes: true, attributeFilter: ["class"] });
-        window.addEventListener("scrollend", function () { look(); });
+        var islandWas = d.classList.contains("island-on");
+        if (window.MutationObserver) new MutationObserver(function () {
+          var on = d.classList.contains("island-on");             // (only the island moves the bar; other classes don't)
+          if (on !== islandWas) { islandWas = on; followBar(); }
+        }).observe(d, { attributes: true, attributeFilter: ["class"] });
+        // and, as on an iPhone, the title is never left halfway: let go with it partly in the bar and the page glides
+        // to whichever side is nearer, the title all the way into the bar or all the way back
+        window.addEventListener("scrollend", function () {
+          look();
+          if (calm || !d.classList.contains("title-morph") || at.p <= 0.001 || at.p >= 0.999) return;
+          window.scrollTo({ top: at.p >= 0.5 ? at.start + at.span : at.start, behavior: "smooth" });
+        });
         look();
       })();
     </script>

@@ -182,7 +182,11 @@ def main():
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     np.savez(args.out, w=head[0], b=head[1], mean=head[2], std=head[3], threshold=best_thr,
              normalize=bool(args.normalize))
-    print(f"Saved {args.out}. The detector uses it automatically when it starts.")
+    if os.path.normcase(os.path.normpath(args.out)) == os.path.normcase(os.path.normpath("models/horn_head.npz")):
+        print(f"Saved {args.out}. The detector uses it automatically when it starts.")
+    else:
+        print(f"Saved {args.out}. The detector does NOT use it yet: it reads models\\horn_head.npz (horn_head in the "
+              "config). To use this one, copy it over that file (keep a backup), or set horn_head to it.")
 
 
 if __name__ == "__main__":
