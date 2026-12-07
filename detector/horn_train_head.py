@@ -66,7 +66,7 @@ def split_of(path, source, hornbase_split, rng):
         return "test" if base.split("-")[0] == "5" else "train"
     if source == "hornbase" and base in hornbase_split:
         return hornbase_split[base]
-    if base.startswith("vaani_"):     # several clips are cut from one recording: keep them on the same side
+    if base.startswith(("vaani_", "astrong_")):   # several clips are cut from one recording: keep them together
         group = base.rsplit("_", 1)[0]
         return "test" if zlib.crc32(group.encode()) % 5 == 0 else "train"
     return "test" if rng.random() < 0.2 else "train"
