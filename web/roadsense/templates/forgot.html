@@ -1,12 +1,12 @@
 {% extends "public.html" %}
 {% from "_brand.html" import mark %}
-{% block title %}Forgot password | RoadSense{% endblock %}
+{% block title %}Forgot Password | RoadSense{% endblock %}
 {% block content %}
 <main class="auth-wrap">
   <div class="auth-card">
     <div class="auth-icon" aria-hidden="true">{{ mark() }}</div>
-    <h1>Forgot password</h1>
-    <p>Enter your email. We will send a 6-digit code to the mobile number and the email on your account.</p>
+    <h1>Forgot Password</h1>
+    <p>We’ll send a code to your mobile number and email.</p>
     <form method="post" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field"><label for="email">Email</label>

@@ -46,7 +46,7 @@ def two_step_confirm(page, flash):
     secret = session.get("totp_new")
     step = totp.check(secret, request.form.get("code", "")) if secret else None
     if not step:
-        flash("Incorrect code. Scan the QR code again, then enter the latest code.", "error")
+        flash("Incorrect code. Try the latest one.", "error")
         return _back(page)
     codes, hashes = totp.new_backup_codes()
     conn = db.get_db()
@@ -55,19 +55,19 @@ def two_step_confirm(page, flash):
     conn.commit()
     session.pop("totp_new", None)
     session["totp_codes_once"] = codes
-    flash("Two-step sign-in is on. Keep your backup codes somewhere safe.", "ok")
+    flash("Two-factor authentication is on. Keep your backup codes safe.", "ok")
     return _back(page)
 
 
 def two_step_codes(page, flash):
     if not g.user["totp_secret"] or not _password_ok():
-        flash("Incorrect password. No new backup codes were made.", "error")
+        flash("Incorrect password.", "error")
         return _back(page)
     codes, hashes = totp.new_backup_codes()
     db.get_db().execute("UPDATE users SET totp_backup = ? WHERE id = ?", (hashes, g.user["id"]))
     db.get_db().commit()
     session["totp_codes_once"] = codes
-    flash("New backup codes are ready. The old ones no longer work.", "ok")
+    flash("New backup codes ready. Old ones no longer work.", "ok")
     return _back(page)
 
 
@@ -75,19 +75,19 @@ def two_step_off(page, flash):
     u = g.user
     if not u["totp_secret"] or not _password_ok() or not totp.check(u["totp_secret"], request.form.get("code", ""),
                                                                      u["totp_last"] or 0):
-        flash("Incorrect password or code. Two-step sign-in is still on.", "error")
+        flash("Incorrect password or code.", "error")
         return _back(page)
     db.get_db().execute("UPDATE users SET totp_secret = NULL, totp_backup = NULL, totp_last = NULL, totp_since = NULL "
                         "WHERE id = ?", (u["id"],))
     db.get_db().commit()
-    flash("Two-step sign-in is off.", "ok")
+    flash("Two-factor authentication is off.", "ok")
     return _back(page)
 
 
 # ---------- notifications on this device (Web Push) ----------
 def push_key():
     if not push.available():
-        return jsonify(ok=False, error="Notifications need the pywebpush package on the website's computer."), 503
+        return jsonify(ok=False, error="Notifications need pywebpush installed on the server."), 503
     return jsonify(ok=True, key=push.keys()[1])
 
 
@@ -97,7 +97,7 @@ def push_subscribe():
     except ValueError:
         sub = None
     if not push.subscribe(g.user["id"], sub):
-        return jsonify(ok=False, error="This browser's notification details could not be used."), 400
+        return jsonify(ok=False, error="This browser’s notification setup didn’t work."), 400
     return jsonify(ok=True)
 
 
@@ -119,7 +119,7 @@ def face_add():
 
 def face_remove(page, flash):
     if not _password_ok():
-        flash("Incorrect password. Face ID is still on.", "error")
+        flash("Incorrect password.", "error")
     elif faceid.remove(g.user["id"]):
-        flash("Face ID is off. Your face prints were deleted.", "ok")
+        flash("Face ID is off.", "ok")
     return redirect(page + "#face-id")

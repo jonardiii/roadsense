@@ -40,7 +40,7 @@ def verify(token, ip=None):
     if not enabled():
         return True, ""
     if not token:
-        return False, "Tick the \"I am human\" box first. If it does not appear, reload the page: it needs the internet."
+        return False, "Complete the human verification. If it’s missing, reload the page."
     data = {"secret": keys()[1], "response": token}
     if ip:
         data["remoteip"] = ip
@@ -53,4 +53,4 @@ def verify(token, ip=None):
     if answer.get("success"):
         return True, ""
     log.info("Turnstile check failed: %s", answer.get("error-codes"))
-    return False, "The \"I am human\" check did not pass. Reload the page and try again."
+    return False, "Verification failed. Reload and try again."

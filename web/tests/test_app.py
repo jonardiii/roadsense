@@ -120,7 +120,7 @@ class AppTest(unittest.TestCase):
         r = self.api(admin, type="honking", plate="HHH1111", db_level="95", detected_at="2026-11-10T09:00:00",
                      sound_note="Vehicle horn, car horn, honking 0.82; Engine 0.30")
         vid = r.get_json()["id"]
-        self.assertIn(b"Sound heard", admin.get(f"/admin/violations/{vid}").data)
+        self.assertIn(b"Sound Heard", admin.get(f"/admin/violations/{vid}").data)
         self.post(admin, f"/admin/violations/{vid}/decision", {"decision": "dismissed"})
         with self.app.app_context():
             row = db.get_db().execute("SELECT status, offense_no FROM violations WHERE id=?", (vid,)).fetchone()
@@ -134,7 +134,7 @@ class AppTest(unittest.TestCase):
         # a wrongly read plate is corrected by hand; the old plate's count closes up
         r2 = self.api(admin, type="speeding", plate="AAA1111", speed_kmh="31", detected_at="2026-11-10T08:30:00")
         self.assertEqual(r2.get_json()["offense_no"], 2)
-        self.assertIn(b"Correct the plate", admin.get(f"/admin/violations/{vid}").data)
+        self.assertIn(b"Correct Plate", admin.get(f"/admin/violations/{vid}").data)
         self.post(admin, f"/admin/violations/{vid}/set-plate", {"plate": "bbb 2222"})
         with self.app.app_context():
             conn = db.get_db()
@@ -146,7 +146,7 @@ class AppTest(unittest.TestCase):
             row = db.get_db().execute("SELECT status, offense_no FROM violations WHERE id=?", (vid,)).fetchone()
         self.assertEqual((row["status"], row["offense_no"]), ("dismissed", None))
         page = admin.get(f"/admin/violations/{vid}").data
-        self.assertIn(b"Restore Violation", page)
+        self.assertIn(b">Restore</button>", page)
         self.assertIn(b"chip-dismissed", page)
         self.post(admin, f"/admin/violations/{vid}/decision", {"decision": "restored"})
         with self.app.app_context():
@@ -165,7 +165,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual(tuple(row), ("awaiting_review", None, "none"))
         page = admin.get(f"/admin/violations/{vid}").data
         self.assertIn(b"Not in view", page)
-        self.assertIn(b"No vehicle was in view", page)
+        self.assertIn(b"No vehicle in view", page)
         self.assertNotIn(b"Confirm horn", page)
         self.assertIn(b"Not in view", admin.get("/admin/violations").data)
         # it is a lead, not a violation: the totals and the unidentified list leave it out
@@ -178,7 +178,7 @@ class AppTest(unittest.TestCase):
         with self.app.app_context():
             row = db.get_db().execute("SELECT plate, offense_no, horn_source FROM violations WHERE id=?", (vid,)).fetchone()
         self.assertEqual(tuple(row), ("CCC3333", 1, "identified"))
-        self.assertIn(b"Identified by an administrator", admin.get(f"/admin/violations/{vid}").data)
+        self.assertIn(b"Set by an administrator", admin.get(f"/admin/violations/{vid}").data)
 
     def test_horn_source_is_only_accepted_for_honking_and_known_values(self):
         admin = self.app.test_client()
@@ -201,7 +201,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual(b.get_json()["offense_no"], 2)
         self.assertEqual(c.get_json()["offense_no"], 1)   # plate not read: still counted, on its own
         page = admin.get(f"/admin/violations/{c.get_json()['id']}").data
-        self.assertIn(b"Identify the vehicle", page)
+        self.assertIn(b"Identify Vehicle", page)
         # repeat list shows the plate with 2 violations, and the unidentified record
         rep = admin.get("/admin/repeat").data
         self.assertIn(b"QQQ 1111", rep) if b"QQQ 1111" in rep else self.assertIn(b"QQQ1111", rep)
@@ -277,8 +277,8 @@ class AppTest(unittest.TestCase):
             ids = [r["id"] for r in db.get_db().execute("SELECT id FROM violations ORDER BY id")]
         self.assertEqual(len(ids), 3)
         page = admin.get("/admin/violations?type=speeding")
-        self.assertIn(b"Type DELETE to confirm", page.data)
-        self.assertIn(b"Delete violation", admin.get(f"/admin/violations/{ids[0]}").data)
+        self.assertIn(b"Type DELETE to Confirm", page.data)
+        self.assertIn(b"Delete Violation", admin.get(f"/admin/violations/{ids[0]}").data)
         files_before = [f for f in os.listdir(self.tmp.name) if f.endswith(".jpg")]
         r = self.post(admin, f"/admin/violations/{ids[0]}/delete")
         self.assertEqual(r.status_code, 302)
@@ -411,7 +411,7 @@ class AppTest(unittest.TestCase):
         second_id = body["id"]
         with self.app.app_context():
             self.assertEqual(db.get_db().execute("SELECT COUNT(*) FROM sms_log").fetchone()[0], 0)
-        self.assertIn(b"Confirm horn", admin.get(f"/admin/violations/{second_id}").data)
+        self.assertIn(b"Confirm Horn", admin.get(f"/admin/violations/{second_id}").data)
         self.post(admin, f"/admin/violations/{second_id}/confirm-horn")
         with self.app.app_context():
             log = db.get_db().execute("SELECT phone, message FROM sms_log").fetchall()
@@ -673,27 +673,27 @@ class AppTest(unittest.TestCase):
             return admin.get("/admin/live/status").get_json()
 
         st = beat("offline", "offline")
-        self.assertEqual(st["sentence"], "Camera is offline, microphone is offline (reconnecting)")
+        self.assertEqual(st["sentence"], "Camera and microphone reconnecting")
         self.assertEqual(st["level"], "bad")
         st = beat("online", "offline")
-        self.assertEqual(st["sentence"], "Camera is online, microphone is offline (reconnecting)")
+        self.assertEqual(st["sentence"], "Camera connected, microphone reconnecting")
         self.assertEqual(st["level"], "warn")
         st = beat("offline", "online")
-        self.assertEqual(st["sentence"], "Camera is offline (reconnecting), microphone is online")
+        self.assertEqual(st["sentence"], "Camera reconnecting, microphone connected")
         self.assertEqual(st["level"], "warn")
         st = beat("online", "online")
-        self.assertEqual(st["sentence"], "Camera and microphone are online")
+        self.assertEqual(st["sentence"], "Camera and microphone connected")
         self.assertEqual((st["level"], st["details"]), ("ok", "12 fps, 0 sent"))
         st = beat("online", "off")
-        self.assertEqual(st["sentence"], "Camera is online, microphone is off (horn detection is turned off)")
+        self.assertEqual(st["sentence"], "Camera connected, microphone off")
         html = admin.get("/admin/live").get_data(as_text=True)
-        self.assertIn("Camera is online, microphone is off", html)
+        self.assertIn("Camera connected, microphone off", html)
         self.assertIn("status devstat ok", html)
         with self.app.app_context():
             db.set_setting("heartbeat_at", "2000-01-01 00:00:00")
         st = admin.get("/admin/live/status").get_json()
         self.assertFalse(st["running"])
-        self.assertEqual(st["sentence"], "The detector is not running: camera and microphone are offline")
+        self.assertEqual(st["sentence"], "Detector not running")
         # a camera reported offline is not "in use" for the Online pill either
         with self.app.app_context():
             db.set_setting("sms_mode", "live"); db.set_setting("semaphore_api_key", "k")
@@ -712,9 +712,9 @@ class AppTest(unittest.TestCase):
         with self.app.app_context():
             db.set_setting("stream_url", "http://localhost:5001/video_feed")     # the older form still works
         html = admin.get("/admin/live").get_data(as_text=True)
-        self.assertIn("<title>Live feed | RoadSense</title>", html)
-        self.assertIn("<h1>Live feed</h1>", html)
-        self.assertIn("The feed comes from the camera and microphone.", html)
+        self.assertIn("<title>Live Feed | RoadSense</title>", html)
+        self.assertIn("<h1>Live Feed</h1>", html)
+        self.assertIn("Camera and microphone.", html)
         self.assertNotIn("Live camera", html)
         self.assertNotIn("Detector says", html)
         self.assertIn('data-hls="http://localhost:5001/live/live.m3u8"', html)
@@ -1153,7 +1153,7 @@ class AdminOnTheWebTest(unittest.TestCase):
             self.assertNotIn("confirm(", html, name)          # no browser pop-up
             self.assertNotIn("onsubmit=", html, name)
             self.assertIn("confirm.js", html, name)
-        self.assertIn("Delete this speeding violation?", pages["one"])
+        self.assertRegex(pages["one"], r"Delete RS-\d{8}-\d{5}\?")
         js = open(os.path.join(os.path.dirname(__file__), "..", "roadsense", "static", "confirm.js"), encoding="utf-8").read()
         self.assertIn("showModal", js)
         self.assertEqual(self.app.test_client().get("/static/confirm.js").status_code, 200)
@@ -1166,20 +1166,19 @@ class AdminOnTheWebTest(unittest.TestCase):
         sp2 = self.api(api, type="speeding", speed_kmh="15", plate="ABC1235", image=JPEG, detected_at="2026-11-05T09:05:00+08:00").get_json()["id"]
         hk = self.api(api, type="honking", plate="XYZ9876", image=JPEG, detected_at="2026-11-05T09:10:00+08:00").get_json()["id"]
         page = admin.get("/admin/violations").get_data(as_text=True)
-        self.assertIn(f'This removes the speeding violation RS-', page)
-        self.assertIn(f'This removes the honking violation', page)
-        self.assertIn("Delete this honking violation?", page)
-        self.assertIn("This removes 2 speeding and 1 honking violations. You can undo it for 10 seconds afterwards.", page)
+        self.assertRegex(page, r'data-confirm-title="Delete RS-\d{8}-\d{5}\?"')
+        self.assertIn("You can undo for 10 seconds.", page)
+        self.assertIn("2 speeding and 1 honking violations. You can undo for 10 seconds.", page)
         self.assertIn('data-confirm-title="Delete these speeding and honking violations?"', page)
-        self.assertRegex(admin.get(f"/admin/violations/{hk}").get_data(as_text=True), r"This removes the honking violation RS-\d{8}-\d{5}\. You can undo it for 10 seconds afterwards\.")
-        self.assertRegex(admin.get(f"/admin/violations/{sp}").get_data(as_text=True), r"This removes the speeding violation RS-\d{8}-\d{5}\. You can undo it for 10 seconds afterwards\.")
+        self.assertRegex(admin.get(f"/admin/violations/{hk}").get_data(as_text=True), r'data-confirm-title="Delete RS-\d{8}-\d{5}\?"')
+        self.assertRegex(admin.get(f"/admin/violations/{sp}").get_data(as_text=True), r'data-confirm-title="Delete RS-\d{8}-\d{5}\?"')
         only = admin.get("/admin/violations?type=honking").get_data(as_text=True)
-        self.assertIn("This removes 1 honking violation. You can undo it for 10 seconds afterwards.", only)
+        self.assertIn("1 honking violation. You can undo for 10 seconds.", only)
         self.assertIn('data-confirm-title="Delete this honking violation?"', only)
-        self.assertNotIn("speeding", only.split('data-confirm="This removes 1')[1].split('"')[0])
+        self.assertNotIn("speeding", only.split('data-confirm="1 honking')[1].split('"')[0])
         only = admin.get("/admin/violations?type=speeding").get_data(as_text=True)
-        self.assertIn("This removes 2 speeding violations. You can undo it for 10 seconds afterwards.", only)
-        self.assertNotIn("honking", only.split("data-confirm=\"This removes 2")[1].split('"')[0])
+        self.assertIn("2 speeding violations. You can undo for 10 seconds.", only)
+        self.assertNotIn("honking", only.split("data-confirm=\"2 speeding")[1].split('"')[0])
         one = admin.get("/admin/violations?q=ABC1234").get_data(as_text=True)          # just one speeding record
         self.assertIn('data-confirm-title="Delete this speeding violation?"', one)
         self.assertIn('data-confirm-title="Delete these speeding violations?"', only)
@@ -1192,7 +1191,7 @@ class AdminOnTheWebTest(unittest.TestCase):
         self.api(api, type="honking", plate="BTH1111", image=JPEG, detected_at="2026-11-06T09:00:02+08:00")
         both = admin.get("/admin/violations?q=BTH1111").get_data(as_text=True)
         self.assertIn('data-confirm-title="Delete this speeding and honking violation?"', both)
-        self.assertIn("This removes 1 speeding and 1 honking violations. You can undo it for 10 seconds afterwards.", both)
+        self.assertIn("1 speeding and 1 honking violations. You can undo for 10 seconds.", both)
 
 
 class FirstSetupTest(unittest.TestCase):

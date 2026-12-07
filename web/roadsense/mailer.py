@@ -73,14 +73,14 @@ def send_code(to, code, purpose="reset"):
         status, detail = _deliver(
             to, "Your RoadSense setup code",
             f"Your RoadSense setup code is {code}.\n\n"
-            "Enter it on the Set up page to finish creating the administrator account. It expires in 10 minutes.\n"
-            "If you did not start this, ignore this email: no account was made.\n")
+            "It expires in 10 minutes.\n"
+            "Didn’t request this? You can ignore this email.\n")
     else:
         status, detail = _deliver(
             to, "Your RoadSense password reset code",
             f"Your RoadSense password reset code is {code}.\n\n"
-            "It expires in 10 minutes. Do not share it with anyone.\n"
-            "If you did not ask to reset your password, ignore this email: your password has not changed.\n")
+            "It expires in 10 minutes. Don’t share it with anyone.\n"
+            "Didn’t request this? You can ignore this email. Your password hasn’t changed.\n")
     if status == "queued":
         status = "failed"                     # a code is not tried again later: it is simply not sent
     if status == "failed":
@@ -105,7 +105,7 @@ def compose_violation(v, name=None):
     what = "Speeding" if v["type"] == "speeding" else "Horn"
     plate = utils.format_plate(v["plate"]) if v["plate"] else "your vehicle"
     lines = [f"Hello {name}," if name else "Hello,", "",
-             f"{plate[0].upper() + plate[1:]} was recorded {'speeding' if v['type'] == 'speeding' else 'honking'} at the Bukidnon State University campus gate.", "",
+             f"{plate[0].upper() + plate[1:]} was recorded {'speeding' if v['type'] == 'speeding' else 'honking'} at the BukSU gate.", "",
              f"Record:   {v['record_id'] or v['id']}",
              f"When:     {utils.fmt_dt(v['detected_at'])}"]
     if v["plate"]:
@@ -118,12 +118,10 @@ def compose_violation(v, name=None):
     if v["offense_no"]:
         lines.append(f"Offense:  #{v['offense_no']}. {utils.next_step(v['offense_no'])}")
     base = (db.get_setting("public_url") or "").strip().rstrip("/")
-    evidence = "the photo and the video clip" if v["video_path"] else "the photo"
-    lines += ["", f"Sign in to RoadSense to see {evidence} and to send an appeal (a letter of apology "
-              "or a dispute)" + (":" if base else ".")]
+    lines += ["", "Sign in to RoadSense to see the evidence or send an appeal" + (":" if base else ".")]
     if base:
         lines.append(f"{base}/me/violations/{v['id']}")
-    lines += ["", "This is an automatic message from RoadSense. Replies aren't read."]
+    lines += ["", "This is an automated message. Please don’t reply."]
     subject = f"RoadSense: {what} violation, {plate}" + (f" (offense #{v['offense_no']})" if v["offense_no"] else "")
     return subject, "\n".join(lines) + "\n"
 

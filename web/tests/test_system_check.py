@@ -73,14 +73,14 @@ class SystemCheckTest(base.AppTest):
                        detected_at="2026-11-28T08:00:00+08:00").get_json()["id"]
         a = self.admin()
         page = self.post(a, f"/admin/violations/{vid}/confirm-horn", follow_redirects=True).get_data(as_text=True)
-        self.assertIn("Text in test mode (logged, not sent); email in test mode (logged, not sent).", page)
+        self.assertIn("Text in test mode; email in test mode.", page)
         self.assertNotIn("was texted and emailed", page)
 
     def test_the_microphone_turned_off_is_not_called_offline(self):
         self.app.test_client().post("/api/v1/heartbeat", json={"info": "12 fps", "camera": "online", "mic": "off"},
                                     headers={"X-API-Key": self.key})
         page = self.admin().get("/admin/").get_data(as_text=True)
-        self.assertIn("Microphone off (horn detection is turned off)", page)
+        self.assertIn("Microphone off", page)
 
     def test_every_page_chooses_light_or_dark_before_drawing(self):
         for url in ("/", "/login", "/signup"):

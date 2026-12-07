@@ -141,9 +141,9 @@ def next_step(offense_no):
     if not offense_no:
         return ""
     if offense_no == 1:
-        return "Send an appeal or a letter of apology."
+        return "Send an appeal or apology."
     if offense_no == 2:
-        return "Report to the Security Services office in person."
+        return "Report to Security Services in person."
     return "Your gate pass is suspended."
 
 
@@ -201,7 +201,7 @@ def update_account(user, form, phone_required):
             return "error", "Your current password is incorrect."
         new = form.get("new", "")
         if len(new) < 8 or new != form.get("confirm", ""):
-            return "error", "Use a new password of at least 8 characters, entered twice the same."
+            return "error", "New password must be at least 8 characters and match."
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                      (generate_password_hash(new), user["id"]))
         conn.commit()
@@ -210,8 +210,8 @@ def update_account(user, form, phone_required):
     raw_phone = form.get("phone", "").strip()
     phone = normalize_phone(raw_phone) if raw_phone else None
     if not 2 <= len(name) <= 80 or (raw_phone and not phone) or (phone_required and not phone):
-        return "error", ("Enter your name and a Philippine mobile number, like 09171234567." if phone_required
-                         else "Enter your name, and a Philippine mobile number like 09171234567 (or leave it empty).")
+        return "error", ("Enter your name and a mobile number, like 09171234567." if phone_required
+                         else "Enter your name. Mobile number is optional, like 09171234567.")
     conn.execute("UPDATE users SET full_name = ?, phone = ? WHERE id = ?", (name, phone, user["id"]))
     conn.commit()
     return "ok", "Profile saved." if phone_required else "Account saved."
@@ -247,7 +247,7 @@ def inject_globals():
 
 LABELS = {
     "flagged": "Flagged",
-    "under_review": "Under review",
+    "under_review": "Under Review",
     "resolved": "Resolved",
     "dismissed": "Dismissed",
     "speeding": "Speeding",

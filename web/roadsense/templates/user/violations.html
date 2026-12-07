@@ -1,8 +1,8 @@
 {% extends "app.html" %}
-{% block title %}My violations | RoadSense{% endblock %}
+{% block title %}My Violations | RoadSense{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>My violations</h1><p>{% if args %}{{ rows | length }} record{{ '' if rows | length == 1 else 's' }} match.{% else %}Open a record to see the photo and send an appeal.{% endif %}</p></div>
+  <div><h1>My Violations</h1><p>{% if args %}{{ rows | length }} record{{ '' if rows | length == 1 else 's' }} match.{% else %}Open a record to see it or appeal.{% endif %}</p></div>
 </div>
 {# the same filters as the Security Services office's list #}
 <form class="panel filters" method="get">

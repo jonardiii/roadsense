@@ -78,16 +78,16 @@ def appeal(vid):
     message = request.form.get("message", "").strip()
     if v["status"] != "flagged" or conn.execute(
             "SELECT 1 FROM appeals WHERE violation_id = ?", (vid,)).fetchone():
-        flash("This violation already has an appeal or is closed.", "error")
+        flash("Already appealed or closed.", "error")
     elif kind not in ("apology", "dispute") or not 10 <= len(message) <= 1000:
-        flash("Pick a type and write between 10 and 1000 characters.", "error")
+        flash("Choose a type and write 10 to 1000 characters.", "error")
     else:
         conn.execute(
             "INSERT INTO appeals(violation_id, user_id, kind, message, created_at) VALUES (?, ?, ?, ?, ?)",
             (vid, g.user["id"], kind, message, utils.now_str()))
         conn.execute("UPDATE violations SET status = 'under_review' WHERE id = ?", (vid,))
         conn.commit()
-        flash("Appeal sent to the Security Services office.", "ok")
+        flash("Appeal sent.", "ok")
     return redirect(url_for("user.violation_detail", vid=vid))
 
 
@@ -131,13 +131,13 @@ def vehicles():
         if not utils.valid_plate(plate):
             flash("Enter a valid plate number, like ABC 1234.", "error")
         elif conn.execute("SELECT 1 FROM vehicles WHERE plate = ?", (plate,)).fetchone():
-            flash("This plate is already registered. Ask the Security Services office if it's yours.", "error")
+            flash("This plate is already registered. If it’s yours, contact Security Services.", "error")
         else:
             conn.execute(
                 "INSERT INTO vehicles(user_id, plate, vehicle_type, verified, created_at) VALUES (?, ?, ?, 0, ?)",
                 (g.user["id"], plate, vtype, utils.now_str()))
             conn.commit()
-            flash(f"{plate} added. It will show violations after the office verifies it.", "ok")
+            flash(f"{plate} added. Waiting for verification.", "ok")
         return redirect(url_for("user.vehicles"))
     rows = conn.execute("SELECT * FROM vehicles WHERE user_id = ? ORDER BY plate", (g.user["id"],)).fetchall()
     return render_template("user/vehicles.html", rows=rows)
@@ -150,7 +150,7 @@ def remove_vehicle(vid):
     if row is None:
         abort(404)
     if row["verified"]:
-        flash("Verified plates can only be removed by the Security Services office.", "error")
+        flash("Only Security Services can remove a verified plate.", "error")
     else:
         keep = undo.Undo(f"{utils.format_plate(row['plate'])} removed.", f"{utils.format_plate(row['plate'])} is back.")
         keep.take("vehicles", "id", [vid])

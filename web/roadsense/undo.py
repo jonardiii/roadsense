@@ -125,7 +125,7 @@ def undo():
     except sqlite3.IntegrityError:
         # something new took its place in the meantime (the same plate registered again, say)
         conn.rollback()
-        flash("That couldn't be undone: something new has taken its place since.", "error")
+        flash("Couldn’t undo. Something changed since.", "error")
         return redirect(back)
     conn.execute("DELETE FROM undo_log WHERE token = ?", (token,))
     conn.commit()

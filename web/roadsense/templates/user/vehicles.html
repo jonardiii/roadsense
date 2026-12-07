@@ -1,8 +1,8 @@
 {% extends "app.html" %}
 {% from "_trash.html" import trash %}
-{% block title %}My vehicles | RoadSense{% endblock %}
+{% block title %}My Vehicles | RoadSense{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>My vehicles</h1><p>The Security Services office verifies each plate before violations are linked to you.</p></div></div>
+<div class="page-head"><div><h1>My Vehicles</h1><p>Security Services verifies each plate.</p></div></div>
 
 <section class="panel">
   {% if rows %}
@@ -13,9 +13,9 @@
       <tr data-row="vehicle-{{ v.id }}">
         <td><span class="plate">{{ v.plate | plate }}</span></td>
         <td>{{ v.vehicle_type | capitalize }}</td>
-        <td>{% if v.verified %}<span class="chip chip-ok">Verified</span>{% else %}<span class="chip chip-flagged">Waiting for verification</span>{% endif %}</td>
+        <td>{% if v.verified %}<span class="chip chip-ok">Verified</span>{% else %}<span class="chip chip-flagged">Not Verified</span>{% endif %}</td>
         <td class="actions">{% if not v.verified %}
-          <form class="inline" method="post" action="{{ url_for('user.remove_vehicle', vid=v.id) }}" data-confirm="The plate comes off your account. You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="Remove {{ v.plate | plate }}?" data-confirm-ok="Remove" data-confirm-tone="danger">
+          <form class="inline" method="post" action="{{ url_for('user.remove_vehicle', vid=v.id) }}" data-confirm="You can undo for {{ undo_seconds }} seconds." data-confirm-title="Remove {{ v.plate | plate }}?" data-confirm-ok="Remove" data-confirm-tone="danger">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-ghost btn-sm btn-danger btn-icon" type="submit" title="Remove" aria-label="Remove {{ v.plate | plate }}">{{ trash() }}</button>
           </form>{% endif %}</td>
@@ -23,16 +23,16 @@
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}<p class="empty">You haven't added a plate yet.</p>{% endif %}
+  {% else %}<p class="empty">No Plates Yet</p>{% endif %}
 </section>
 
 <section class="panel">
-  <h2>Add a plate</h2>
+  <h2>Add Plate</h2>
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="grid-2">
-      <div class="field"><label for="plate">Plate number</label><input id="plate" name="plate" type="text" autocomplete="off" placeholder="ABC 1234" required></div>
-      <div class="field"><label for="vehicle_type">Vehicle type</label>
+      <div class="field"><label for="plate">Plate Number</label><input id="plate" name="plate" type="text" autocomplete="off" placeholder="ABC 1234" required></div>
+      <div class="field"><label for="vehicle_type">Type</label>
         <select id="vehicle_type" name="vehicle_type"><option value="car">Car</option><option value="motorcycle">Motorcycle</option><option value="other">Other</option></select></div>
     </div>
     <button class="btn btn-primary" type="submit">Add Plate</button>

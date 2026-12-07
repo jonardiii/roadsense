@@ -74,7 +74,7 @@ class FaceIdTest(base.AppTest):
     def test_set_up_then_sign_in_with_a_look(self):
         a = self.admin()
         self.set_up(a, ALICE)
-        self.assertIn("Face ID is on", a.get("/admin/account").get_data(as_text=True))
+        self.assertIn("Face ID Is On", a.get("/admin/account").get_data(as_text=True))
         c, r = self.sign_in(ALICE)
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.get_json()["ok"])
@@ -160,7 +160,7 @@ class FaceIdTest(base.AppTest):
         d = self.app.test_client()
         self.signup(d)
         self.set_up(d, BOB, prefix="/me")
-        self.assertIn("Face ID is on", d.get("/me/profile").get_data(as_text=True))
+        self.assertIn("Face ID Is On", d.get("/me/profile").get_data(as_text=True))
         c, r = self.sign_in(BOB)
         self.assertEqual(r.get_json()["next"], "/me/")
 

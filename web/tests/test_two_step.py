@@ -52,7 +52,7 @@ class TwoStepTest(base.AppTest):
         r = self.post(a, "/admin/two-step/confirm", {"code": totp.code_at(secret, int(time.time()) // 30)},
                       follow_redirects=True)
         page = r.get_data(as_text=True)
-        self.assertIn("Two-step sign-in is on", page)
+        self.assertIn("Two-factor authentication is on", page)
         codes = re.findall(r"<code>(\d{4}-\d{4})</code>", page)
         self.assertEqual(len(codes), 8)
         self.assertNotIn("<code>" + codes[0], a.get("/admin/account").get_data(as_text=True))   # shown once
@@ -117,7 +117,7 @@ class TwoStepTest(base.AppTest):
     def test_without_it_nothing_changes(self):
         c, r = self.log_in()
         self.assertFalse(r.headers["Location"].endswith("/login/code"))
-        self.assertIn("Set Up Two-Step Sign-In", self.admin().get("/admin/account").get_data(as_text=True))
+        self.assertIn("Set Up Two-Factor Authentication", self.admin().get("/admin/account").get_data(as_text=True))
 
 
 if __name__ == "__main__":

@@ -52,7 +52,7 @@ class PushTest(base.AppTest):
         self.post(a, "/admin/push/subscribe", {"subscription": json.dumps(SUB)})      # again: still one
         with self.app.app_context():
             self.assertEqual(db.get_db().execute("SELECT COUNT(*) FROM push_subscriptions").fetchone()[0], 1)
-        self.assertIn("It is on in 1 browser of yours", a.get("/admin/account").get_data(as_text=True))
+        self.assertIn("On in 1 browser.", a.get("/admin/account").get_data(as_text=True))
         self.post(a, "/admin/push/unsubscribe", {"endpoint": SUB["endpoint"]})
         with self.app.app_context():
             self.assertEqual(db.get_db().execute("SELECT COUNT(*) FROM push_subscriptions").fetchone()[0], 0)
@@ -80,7 +80,7 @@ class PushTest(base.AppTest):
         endpoint, data, claims = got[0]
         self.assertEqual(endpoint, SUB["endpoint"])
         self.assertEqual(data["title"], "Review Horn")
-        self.assertEqual(data["body"], "A horn was heard but no vehicle was in view")
+        self.assertEqual(data["body"], "No vehicle in view")
         self.assertEqual(data["url"], f"/admin/violations/{vid}")
         self.assertTrue(claims["sub"].startswith("mailto:"))
 

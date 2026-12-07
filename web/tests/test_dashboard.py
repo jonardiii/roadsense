@@ -32,9 +32,9 @@ class DashboardTest(base.AppTest):
 
     def test_an_empty_system(self):
         page = self.text(self.admin())
-        for text in ("Needs your attention", "All caught up.", "Busiest hours", "No violations yet.", "Speed this week",
-                     "No speeding in the last 7 days.", "Honking this week", "No honking in the last 7 days.", "Repeat offenders this week", "Alerts sent today",
-                     "No texts or emails to drivers yet today.", "Detector", "Never"):
+        for text in ("Needs Attention", "All caught up.", "Busiest Hours", "No violations yet.", "Speeding This Week",
+                     "No speeding.", "Honking This Week", "No honking.", "Repeat Offenders This Week", "Alerts Today",
+                     "No alerts sent today.", "Detector", "Never"):
             self.assertIn(text, page)
 
     def test_the_panels_fill_in(self):
@@ -49,8 +49,8 @@ class DashboardTest(base.AppTest):
         page, words = a.get("/admin/").get_data(as_text=True), self.text(a)
         self.assertIn("1 vehicle not identified", words)
         self.assertIn("#unidentified", page)
-        self.assertIn("from 7 AM to 8 AM (3)", words)
-        self.assertIn("4 speeding violations in the last 7 days.", words)
+        self.assertIn("Busiest: 7 AM to 8 AM (3)", words)
+        self.assertIn("Speeding This Week 4 violations", words)
         self.assertIn("30.0 km/h", words)                                   # the fastest
         self.assertIn("ZZZ 1234", words)
         self.assertRegex(page, r'class="num rep-n">3<')                     # ZZZ1234 three times this week
@@ -64,10 +64,10 @@ class DashboardTest(base.AppTest):
         self.api(api, type="honking", db_level="96", plate="BBB2222", image=base.JPEG, detected_at=self.at(30))
         self.api(api, type="honking", db_level="99", plate="CCC3333", image=base.JPEG, detected_at=self.at(24 * 9))  # too old
         words = self.text(a)
-        self.assertIn("2 honking violations in the last 7 days.", words)
-        self.assertIn("Average loudness 93 dB", words)
+        self.assertIn("Honking This Week 2 violations", words)
+        self.assertIn("Average Loudness 93 dB", words)
         self.assertIn("Loudest BBB 2222 96 dB", words)
-        self.assertIn("Over the horn level, on average +8 dB", words)          # the level set is 85 dB
+        self.assertIn("Average Over Threshold +8 dB", words)          # the level set is 85 dB
 
     def test_waiting_appeals_and_plates_name_the_next_one(self):
         a = self.admin()

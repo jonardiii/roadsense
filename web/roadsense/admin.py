@@ -70,29 +70,28 @@ def _device_status():
         m = re.search(r"\bmic (on|off)\b", info)
         mic = {"on": "online", "off": "offline"}.get(m.group(1), "") if m else ""
     if not running:
-        sentence = ("The detector is not running: camera and microphone are offline" if beat
-                    else "The detector has not connected yet: camera and microphone are offline")
+        sentence = ("Detector not running" if beat else "Detector not connected yet")
         return {"running": False, "camera": False, "mic": False, "mic_state": "", "mic_known": bool(mic),
                 "sentence": sentence, "level": "bad", "details": "", "beat": beat}
     cam_on, mic_on = cam == "online", mic == "online"
     if cam_on and mic_on:
-        sentence = "Camera and microphone are online"
+        sentence = "Camera and microphone connected"
     elif mic == "off":
-        sentence = ("Camera is online" if cam_on else "Camera is offline (reconnecting)") + \
-            ", microphone is off (horn detection is turned off)"
+        sentence = ("Camera connected" if cam_on else "Camera reconnecting") + \
+            ", microphone off"
     elif not mic:
-        sentence = ("Camera is online" if cam_on else "Camera is offline (reconnecting)") + \
-            ", microphone not reported (update the detector)"
+        sentence = ("Camera connected" if cam_on else "Camera reconnecting") + \
+            ", microphone unknown (update the detector)"
     elif cam_on:
-        sentence = "Camera is online, microphone is offline (reconnecting)"
+        sentence = "Camera connected, microphone reconnecting"
     elif mic_on:
-        sentence = "Camera is offline (reconnecting), microphone is online"
+        sentence = "Camera reconnecting, microphone connected"
     else:
-        sentence = "Camera is offline, microphone is offline (reconnecting)"
+        sentence = "Camera and microphone reconnecting"
     level = "ok" if cam_on and (mic_on or mic == "off") else ("warn" if cam_on or mic_on else "bad")
     # a second camera that only reads plates (the detector's plate_source): the main camera carries on without it
     if cam_on and re.search(r"\bplate camera offline\b", info):
-        sentence += "; plate camera is offline (reconnecting)"
+        sentence += "; plate camera reconnecting"
         level = "warn" if level == "ok" else level
     details = info if cam_on else ""
     return {"running": True, "camera": cam_on, "mic": mic_on, "mic_state": mic, "mic_known": bool(mic),
@@ -408,7 +407,7 @@ def delete_violation(vid):
 def delete_matching_violations():
     """Delete every violation that matches the filters on the list page (all of them with no filter)."""
     if request.form.get("confirm", "").strip() != "DELETE":
-        flash("Nothing was deleted. Type DELETE in capital letters to confirm.", "error")
+        flash("Nothing deleted. Type DELETE to confirm.", "error")
         return redirect(url_for("admin.violations"))
     clause, params = _violation_filters(request.form)
     found = db.get_db().execute(f"SELECT v.id, v.type FROM violations v {clause}", params).fetchall()
@@ -428,14 +427,14 @@ def resend_sms(vid):
     row = conn.execute("SELECT * FROM sms_log WHERE violation_id = ? AND status IN ('queued', 'failed') "
                        "ORDER BY id DESC LIMIT 1", (vid,)).fetchone()
     if row is None:
-        flash("There's no unsent text for this violation.", "error")
+        flash("No unsent text.", "error")
     elif db.get_setting("sms_mode", "log") != "live":
-        flash("Texts aren't live, so nothing was sent. Turn them on in Settings.", "error")
+        flash("Texts are off. Turn them on in Settings.", "error")
     else:
         status = sms.retry_one({**dict(row), "attempts": 0})   # an admin's try starts the count again
-        flash({"sent": "The text message was sent.",
-               "queued": "Could not reach the SMS service. It will be tried again automatically.",
-               }.get(status, "The text message could not be sent. See the SMS log for the reason."),
+        flash({"sent": "Text sent.",
+               "queued": "Couldn’t reach the text service. Retrying automatically.",
+               }.get(status, "Text not sent. See the log below."),
               "ok" if status == "sent" else "error")
     return redirect(url_for("admin.violation_detail", vid=vid))
 
@@ -446,14 +445,14 @@ def resend_email(vid):
     row = conn.execute("SELECT * FROM email_log WHERE violation_id = ? AND status IN ('queued', 'failed') "
                        "ORDER BY id DESC LIMIT 1", (vid,)).fetchone()
     if row is None:
-        flash("There's no unsent email for this violation.", "error")
+        flash("No unsent email.", "error")
     elif db.get_setting("email_mode", "log") != "live":
-        flash("Violation emails aren't live, so nothing was sent. Turn them on in Settings.", "error")
+        flash("Emails are off. Turn them on in Settings.", "error")
     else:
         status = mailer.retry_one({**dict(row), "attempts": 0})   # an admin's try starts the count again
-        flash({"sent": "The email was sent.",
-               "queued": "Could not reach Gmail. It will be tried again automatically.",
-               }.get(status, "The email could not be sent. See the email log for the reason."),
+        flash({"sent": "Email sent.",
+               "queued": "Couldn’t reach Gmail. Retrying automatically.",
+               }.get(status, "Email not sent. See the log below."),
               "ok" if status == "sent" else "error")
     return redirect(url_for("admin.violation_detail", vid=vid))
 
@@ -477,7 +476,7 @@ def decide(vid):
         db.recompute_offenses(v["user_id"])
         if v["user_id"] is None:
             db.recompute_plate_offenses(v["plate"])
-        flash("Violation restored. It counts again.", "ok")
+        flash("Restored.", "ok")
         return redirect(url_for("admin.violation_detail", vid=vid))
     pending = conn.execute(
         "SELECT 1 FROM appeals WHERE violation_id = ? AND status = 'pending'", (vid,)).fetchone()
@@ -485,7 +484,7 @@ def decide(vid):
     if v["status"] == "dismissed" or (decision == "resolved" and (
             v["status"] not in ("flagged", "under_review") or not (
                 pending or awaiting or db.get_setting("allow_direct_review") == "1"))):
-        flash("You can close this violation after the driver sends an appeal.", "error")
+        flash("You can close this after the driver appeals.", "error")
         return redirect(url_for("admin.violation_detail", vid=vid))
     conn.execute("UPDATE violations SET status = ? WHERE id = ?", (decision, vid))
     conn.execute(
@@ -498,7 +497,7 @@ def decide(vid):
     db.recompute_offenses(v["user_id"])
     if v["user_id"] is None:
         db.recompute_plate_offenses(v["plate"])
-    flash("Violation marked as " + utils.label(decision).lower() + ".", "ok")
+    flash("Marked as " + utils.label(decision).lower() + ".", "ok")
     return redirect(url_for("admin.violation_detail", vid=vid))
 
 
@@ -511,14 +510,14 @@ def confirm_horn(vid):
     if v is None:
         abort(404)
     if v["sms_status"] != "awaiting_review":
-        flash("This record is not waiting for a review.", "error")
+        flash("This record doesn’t need review.", "error")
         return redirect(url_for("admin.violation_detail", vid=vid))
     what = "Horn confirmed." if v["type"] == "honking" else "Record confirmed."
     if v["user_id"] is None:
         conn.execute("UPDATE violations SET sms_status = 'not_registered', email_status = 'not_registered' "
                      "WHERE id = ?", (vid,))
         conn.commit()
-        flash(what + " The plate is not registered, so no one was notified.", "ok")
+        flash(what + " Plate not registered, so no one was notified.", "ok")
     else:
         flash(what + " " + notify.summary(*notify.driver(vid, v["user_id"])), "ok")
     return redirect(url_for("admin.violation_detail", vid=vid))
@@ -561,7 +560,7 @@ def set_plate(vid):
             notify.hold(vid)       # the rest of the record is still to be checked (a typed plate is not checked again)
         elif vehicle:
             notify.driver(vid, vehicle["user_id"])
-        flash(f"Plate {'corrected to' if old_plate else 'set to'} {plate}. The record now counts under that plate.", "ok")
+        flash(f"Plate {'corrected to' if old_plate else 'set to'} {plate}.", "ok")
     return redirect(url_for("admin.violation_detail", vid=vid))
 
 
@@ -812,7 +811,7 @@ def _driver_to_delete(uid):
         flash("You can't delete your own account.", "error")
         return None
     if row["role"] != "user":
-        flash("Administrator accounts can't be deleted here. Deactivate it instead.", "error")
+        flash("Administrators can’t be deleted. Deactivate instead.", "error")
         return None
     return row
 
@@ -830,7 +829,7 @@ def delete_user(uid):
     plates = [r["plate"] for r in conn.execute("SELECT plate FROM vehicles WHERE user_id = ?", (uid,))]
     if request.method == "POST":
         if request.form.get("confirm", "").strip() != "DELETE":
-            flash("Nothing was deleted. Type DELETE in capital letters to confirm.", "error")
+            flash("Nothing deleted. Type DELETE to confirm.", "error")
             return redirect(url_for("admin.delete_user", uid=uid))
         vids = [r["id"] for r in conn.execute("SELECT id FROM violations WHERE user_id = ?", (uid,))]
         keep = undo.Undo(f"{row['full_name']} was deleted. Their {len(vids)} violation record{'' if len(vids) == 1 else 's'} "
@@ -914,7 +913,7 @@ def add_vehicle():
     owner = conn.execute("SELECT id FROM users WHERE id = ? AND role = 'user'",
                          (request.form.get("user_id", 0),)).fetchone()
     if not owner or not utils.valid_plate(plate):
-        flash("Pick a driver and enter a valid plate, like ABC1234.", "error")
+        flash("Choose a driver and enter a valid plate, like ABC 1234.", "error")
     elif conn.execute("SELECT 1 FROM vehicles WHERE plate = ?", (plate,)).fetchone():
         flash("That plate is already registered.", "error")
     else:
@@ -942,7 +941,7 @@ def verify_vehicle(vid):
         conn.execute("UPDATE vehicles SET verified = 1 WHERE id = ?", (vid,))
         conn.commit()
         _link_past(vehicle)
-        flash(f"{vehicle['plate']} verified. Past violations for this plate are now linked to the driver.", "ok")
+        flash(f"{vehicle['plate']} verified. Past violations now count for the driver.", "ok")
     return redirect(_back_to("admin.vehicles"))
 
 
@@ -1097,11 +1096,11 @@ def settings():
 def test_email():
     """Send a test email to the administrator who is logged in, and say what happened."""
     if not mailer.enabled():
-        flash("Save the Gmail address and App password first.", "error")
+        flash("Add the Gmail address and app password first.", "error")
     else:
         status, detail = mailer.send_test(g.user["email"])
         if status == "sent":
-            flash(f"Test email sent to {g.user['email']}. Check the inbox and the Spam folder.", "ok")
+            flash(f"Test email sent to {g.user['email']}. Check Spam if you don’t see it.", "ok")
         else:
             flash(detail, "error")
     return redirect(url_for("admin.settings"))
@@ -1127,7 +1126,7 @@ def show_key():
     if not row or not check_password_hash(row["password_hash"], request.form.get("password", "")):
         session["key_tries"] = tries + [now]
         left = 5 - len(tries) - 1
-        return jsonify(ok=False, error="That is not your password." + (f" {left} more tries." if left <= 2 else "")), 403
+        return jsonify(ok=False, error="Incorrect password." + (f" {left} tries left." if left <= 2 else "")), 403
     session.pop("key_tries", None)
     resp = jsonify(ok=True, key=db.get_setting("api_key"))
     resp.headers["Cache-Control"] = "no-store"
@@ -1137,5 +1136,5 @@ def show_key():
 @bp.route("/settings/api-key", methods=["POST"])
 def regenerate_key():
     db.set_setting("api_key", secrets.token_urlsafe(32))
-    flash("New detector key created. Show it with your password, then copy it into the detector.", "ok")
+    flash("New key created. Add it to the detector.", "ok")
     return redirect(url_for("admin.settings"))

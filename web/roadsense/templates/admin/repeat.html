@@ -1,14 +1,14 @@
 {% extends "app.html" %}
-{% block title %}Repeat plates | RoadSense{% endblock %}
+{% block title %}Repeat Plates | RoadSense{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Repeat plates</h1>
-  <p class="muted">Vehicles not registered to any driver that have two or more violations. Use this list at the exit.</p></div></div>
+<div class="page-head"><div><h1>Repeat Plates</h1>
+  <p class="muted">Unregistered plates with two or more violations.</p></div></div>
 
 <section class="panel">
-  <h2>Plates with repeat violations</h2>
+  <h2>Repeat Plates</h2>
   {% if rows %}
   <div class="table-wrap"><table>
-    <thead><tr><th>Plate</th><th>Violations</th><th>Speeding</th><th>Honking</th><th>Vehicle</th><th>First seen</th><th>Last seen</th><th></th></tr></thead>
+    <thead><tr><th>Plate</th><th>Violations</th><th>Speeding</th><th>Honking</th><th>Vehicle</th><th>First Seen</th><th>Last Seen</th><th></th></tr></thead>
     <tbody>
     {% for r in rows %}
       <tr>
@@ -19,7 +19,7 @@
         <td>{{ (r.kind or '-') | capitalize }}</td>
         <td data-label="First">{{ r.first_at | dt }}</td>
         <td data-label="Last">{{ r.last_at | dt }}</td>
-        <td><a class="rec" href="{{ url_for('admin.violations', q=r.plate) }}">View records</a></td>
+        <td><a class="rec" href="{{ url_for('admin.violations', q=r.plate) }}">View</a></td>
       </tr>
     {% endfor %}
     </tbody>
@@ -30,13 +30,13 @@
     {% if page < pages %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.repeat', page=page + 1) }}">Next</a>{% endif %}
   </div>{% endif %}
   {% else %}
-    <p class="muted">No unregistered plate has repeated yet.</p>
+    <p class="muted">None yet.</p>
   {% endif %}
 </section>
 
 <section class="panel" id="unidentified">
-  <h2>Vehicles not identified yet</h2>
-  <p class="muted">The plate was not read. Open the record, check the photo and video, and enter the plate if you can see it.</p>
+  <h2>Unidentified Vehicles</h2>
+  <p class="muted">Plate not read. Open a record to enter it.</p>
   {% if unknown %}
   <div class="table-wrap"><table>
     <thead><tr><th>Record</th><th>Type</th><th>Vehicle</th><th>When</th></tr></thead>

@@ -4,32 +4,32 @@
 {% block title %}Delete {{ u.full_name }} | RoadSense{% endblock %}
 {% block content %}
 {{ back(url_for('admin.users'), 'Drivers') }}
-<div class="page-head"><div><h1>Delete {{ u.full_name }}?</h1><p>Use this for a student who graduated or a staff member who left. You'll have {{ undo_seconds }} seconds to undo it; after that it's for good.</p></div></div>
+<div class="page-head"><div><h1>Delete {{ u.full_name }}?</h1><p>For someone who has left the school. You can undo for {{ undo_seconds }} seconds.</p></div></div>
 
 <section class="panel">
   <h2>{{ u.full_name }}</h2>
-  <p class="muted">{{ u.email }}{% if u.phone %} · {{ u.phone }}{% endif %}{% if u.gate_pass_no %} · Gate pass {{ u.gate_pass_no }}{% endif %}</p>
-  <h3>What happens</h3>
+  <p class="muted">{{ u.email }}{% if u.phone %} · {{ u.phone }}{% endif %}{% if u.gate_pass_no %} · Gate Pass {{ u.gate_pass_no }}{% endif %}</p>
+  <h3>What Happens</h3>
   <ul>
-    <li><strong>Deleted:</strong> the account and its login, {% if counts.vehicles %}the {{ counts.vehicles }} registered plate{{ '' if counts.vehicles == 1 else 's' }} ({{ plates | join(', ') }}){% else %}the registered plates (none){% endif %}, and {{ counts.appeals }} appeal{{ '' if counts.appeals == 1 else 's' }}.</li>
-    <li><strong>Kept:</strong> {{ counts.violations }} violation record{{ '' if counts.violations == 1 else 's' }}, with their photos and clips. They stay under the plate and are no longer tied to a person, so the history of the vehicle is not lost.</li>
-    <li><strong>Stopped:</strong> text messages still waiting for this driver are cancelled, and the phone number is removed from the SMS log.</li>
-    <li>The plates become free: someone else, or the same person with a new account, can register them again.</li>
+    <li><strong>Deleted:</strong> the account{% if counts.vehicles %}, {{ counts.vehicles }} plate{{ '' if counts.vehicles == 1 else 's' }} ({{ plates | join(', ') }}){% endif %}{% if counts.appeals %}, {{ counts.appeals }} appeal{{ '' if counts.appeals == 1 else 's' }}{% endif %}.</li>
+    <li><strong>Kept:</strong> {{ counts.violations }} violation{{ '' if counts.violations == 1 else 's' }}, under the plate.</li>
+    <li><strong>Cancelled:</strong> waiting texts. The number is removed from the text log.</li>
+    <li>The plates can be registered again.</li>
   </ul>
-  <p class="muted">Only want to pause the account for now? Deactivate it instead and it can be turned back on.</p>
-  <form class="inline" method="post" action="{{ url_for('admin.toggle_user', uid=u.id) }}" data-back-into data-confirm="{% if u.active %}{{ u.full_name }} can't sign in until the account is reactivated. Their plates and records stay as they are.{% else %}{{ u.full_name }} can sign in again.{% endif %} You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="{{ 'Deactivate' if u.active else 'Reactivate' }} {{ u.full_name }}?" data-confirm-ok="{{ 'Deactivate' if u.active else 'Reactivate' }}"{% if u.active %} data-confirm-tone="danger"{% endif %}>
+  <p class="muted">Just want to pause the account? Deactivate it instead.</p>
+  <form class="inline" method="post" action="{{ url_for('admin.toggle_user', uid=u.id) }}" data-back-into data-confirm="{% if u.active %}They can't sign in until reactivated. Records stay.{% else %}They can sign in again.{% endif %} You can undo for {{ undo_seconds }} seconds." data-confirm-title="{{ 'Deactivate' if u.active else 'Reactivate' }} {{ u.full_name }}?" data-confirm-ok="{{ 'Deactivate' if u.active else 'Reactivate' }}"{% if u.active %} data-confirm-tone="danger"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-ghost btn-sm" type="submit">{{ 'Deactivate instead' if u.active else 'Reactivate' }}</button>
   </form>
 </section>
 
 <section class="panel">
-  <h2>Delete this driver</h2>
-  <form method="post" data-confirm="{{ u.full_name }}'s account and plates will be removed. Their violation records stay with the plate. You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="Delete this driver?" data-confirm-ok="Delete driver" data-confirm-tone="danger">
+  <h2>Delete Driver</h2>
+  <form method="post" data-confirm="Violations stay with the plate. You can undo for {{ undo_seconds }} seconds." data-confirm-title="Delete {{ u.full_name }}?" data-confirm-ok="Delete" data-confirm-tone="danger">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field"><label for="confirm">Type DELETE to confirm</label>
+    <div class="field"><label for="confirm">Type DELETE to Confirm</label>
       <input id="confirm" name="confirm" type="text" autocomplete="off" placeholder="DELETE"></div>
-    <button class="btn btn-danger" type="submit">{{ trash() }}Delete driver</button>
+    <button class="btn btn-danger" type="submit">{{ trash() }}Delete Driver</button>
     <a class="btn btn-ghost" href="{{ url_for('admin.users') }}" data-back>Cancel</a>
   </form>
 </section>

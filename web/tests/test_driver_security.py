@@ -51,10 +51,10 @@ class DriverSecurityTest(base.AppTest):
     # ---- the Profile page ----
     def test_profile_has_both_panels_pointing_at_the_drivers_own_routes(self):
         page = self.driver().get("/me/profile").get_data(as_text=True)
-        self.assertIn("Notifications on this device", page)
+        self.assertIn("<h2>Notifications</h2>", page)
         self.assertIn('data-subscribe="/me/push/subscribe"', page)
-        self.assertIn("when a violation is recorded for your vehicle", page)
-        self.assertIn("Two-step sign-in", page)
+        self.assertIn("when your vehicle gets a violation", page)
+        self.assertIn("Two-Factor Authentication", page)
         self.assertIn('action="/me/two-step/start"', page)
         self.assertNotIn("/admin/", page.split('id="push-panel"')[1].split("Change password")[0])
 
@@ -63,7 +63,7 @@ class DriverSecurityTest(base.AppTest):
         self.login(a, "admin@example.com", "adminpass1")
         page = a.get("/admin/account").get_data(as_text=True)
         self.assertIn('data-subscribe="/admin/push/subscribe"', page)
-        self.assertIn("when a record waits for your check", page)
+        self.assertIn("when a record needs review", page)
         self.assertIn('action="/admin/two-step/start"', page)
 
     def test_a_driver_cannot_use_the_administrators_routes_nor_the_other_way(self):
@@ -81,7 +81,7 @@ class DriverSecurityTest(base.AppTest):
         r = self.post(d, "/me/two-step/confirm", {"code": totp.code_at(secret, int(time.time()) // 30)},
                       follow_redirects=True)
         page = r.get_data(as_text=True)
-        self.assertIn("Two-step sign-in is on", page)
+        self.assertIn("Two-factor authentication is on", page)
         return secret, re.findall(r"<code>(\d{4}-\d{4})</code>", page)
 
     def test_a_driver_turns_it_on_and_logging_in_then_asks_for_the_code(self):
@@ -114,7 +114,7 @@ class DriverSecurityTest(base.AppTest):
     def test_a_driver_turns_notifications_on_and_off(self):
         d = self.driver()
         self.assertEqual(self.post(d, "/me/push/subscribe", {"subscription": json.dumps(SUB)}).get_json(), {"ok": True})
-        self.assertIn("It is on in 1 browser of yours", d.get("/me/profile").get_data(as_text=True))
+        self.assertIn("On in 1 browser.", d.get("/me/profile").get_data(as_text=True))
         self.post(d, "/me/push/unsubscribe", {"endpoint": SUB["endpoint"]})
         with self.app.app_context():
             self.assertEqual(push.count(self.uid()), 0)

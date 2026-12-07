@@ -22,7 +22,7 @@ def compose(violation_type, plate, detected_at, offense_no):
     step = utils.next_step(offense_no)
     who = utils.format_plate(plate) if plate else "Your vehicle"
     return (
-        f"RoadSense: {who} was recorded {doing} at the campus gate on {utils.fmt_dt(detected_at)}. "
+        f"RoadSense: {who} was recorded {doing} at the BukSU gate on {utils.fmt_dt(detected_at)}. "
         f"Offense #{offense_no}. {step} See the evidence in RoadSense."
     )
 
@@ -80,7 +80,7 @@ def send_code(phone, code, purpose="reset"):
     what = "setup code" if purpose == "setup" else "password reset code"
     if mode == "live":
         status, detail = _deliver(phone, f"RoadSense: your {what} is {code}. "
-                                         "It expires in 10 minutes. Do not share it with anyone.")
+                                         "It expires in 10 minutes. Don’t share it.")
     elif mode == "log":
         status, detail = "logged", "Dry run: not sent"
         log.info("Password reset code for the number ending %s (dry run, not sent): %s", phone[-4:], code)

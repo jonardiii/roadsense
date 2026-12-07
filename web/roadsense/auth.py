@@ -96,7 +96,7 @@ def setup():
             return redirect(url_for("auth.setup"))
         if pending and action == "resend":
             if now - pending["sent_at"] < RESEND_SECONDS:
-                flash("A code was just sent. Wait a minute to request another.", "error")
+                flash("Code already sent. Wait a minute to request another.", "error")
             else:
                 flash(_send_setup_code(pending), "ok")
             return redirect(url_for("auth.setup"))
@@ -108,7 +108,7 @@ def setup():
                 entry[0] += 1
                 if pending["attempts"] >= SETUP_TRIES:
                     store.pop(session.pop("setup_token", None), None)
-                    flash("Too many incorrect codes. Start again to get a new one.", "error")
+                    flash("Too many incorrect codes. Start over to get a new one.", "error")
                     return redirect(url_for("auth.setup"))
                 flash("Incorrect code.", "error")
                 return render_template("setup.html", form=form, pending=pending), 400
@@ -127,10 +127,10 @@ def setup():
             session.clear()
             session["uid"] = cur.lastrowid
             session["launch"] = True             # the first page opens like an app launching
-            flash("Administrator created. Next, open Settings to set up the camera feed, SMS, email and Google sign-in.", "ok")
+            flash("Administrator created. Next, open Settings.", "ok")
             return redirect(url_for("admin.dashboard"))
         if action in ("verify", "resend"):                 # no setup in progress in this browser (or the code expired)
-            flash("Start again: enter your details to get a new code.", "error")
+            flash("Start over to get a new code.", "error")
             return redirect(url_for("auth.setup"))
         # action == "start": check the details and send the code
         form = {k: request.form.get(k, "").strip() for k in ("full_name", "email", "phone")}
@@ -259,8 +259,7 @@ def login_code():
                 if used:
                     conn.execute("UPDATE users SET totp_backup = ? WHERE id = ?", (left, row["id"]))
                     ok = True
-                    flash(f"Backup code used. {len(json.loads(left))} left: make new ones on your account page if few are left.",
-                          "ok")
+                    flash(f"Backup code used. {len(json.loads(left))} left.", "ok")
             conn.commit()
         if ok:
             session.clear()
@@ -269,7 +268,7 @@ def login_code():
             return redirect(utils.home_for(row))
         pend["tries"] = pend.get("tries", 0) + 1
         session["two_step"] = pend
-        flash("Incorrect code. Enter the latest code from your authenticator app.", "error")
+        flash("Incorrect code. Try again.", "error")
         return render_template("login_code.html"), 401
     return render_template("login_code.html")
 
@@ -336,8 +335,7 @@ def signup():
         session.clear()
         session["uid"] = cur.lastrowid
         session["launch"] = True             # the first page opens like an app launching
-        flash("Account created. Violations are linked to you once the Security Services "
-              "office verifies your plate.", "ok")
+        flash("Account created. Your plate will be verified by Security Services.", "ok")
         return redirect(url_for("user.dashboard"))
     return render_template("signup.html", form=form)
 
@@ -353,7 +351,7 @@ def google_start():
     if g.user:
         return redirect(utils.home_for(g.user))
     if not google.enabled():
-        return _google_fail("Sign in with Google is not set up yet. Ask the Security Services office.")
+        return _google_fail("Sign in with Google isn’t set up yet.")
     state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
     session["g_state"], session["g_nonce"] = state, nonce
     return redirect(google.authorize_url(url_for("auth.google_callback", _external=True), state, nonce))
@@ -364,16 +362,15 @@ def google_callback():
     state, nonce = session.pop("g_state", ""), session.pop("g_nonce", "")
     err = request.args.get("error", "")
     if err == "access_denied":
-        return _google_fail("Google didn't allow the sign-in. If it was cancelled, try again. If RoadSense is still in "
-                            "Testing on Google Cloud, the Gmail address must be added as a test user.")
+        return _google_fail("Google didn’t allow the sign-in. Try again, or ask the administrator to add your Gmail as a test user.")
     if err:
         return _google_fail("Google sign-in didn't finish. Try again.")
     sent = request.args.get("state", "")
     if not state or not sent or not secrets.compare_digest(state, sent):
-        return _google_fail("That sign-in link expired. Start again from the Sign In page.")
+        return _google_fail("Sign-in expired. Try again.")
     code = request.args.get("code", "")
     if not code or not google.enabled():
-        return _google_fail("Google sign-in did not finish. Try again.")
+        return _google_fail("Google sign-in didn’t finish. Try again.")
     try:
         who = google.identify(code, url_for("auth.google_callback", _external=True), nonce)
     except google.GoogleError as exc:
@@ -384,12 +381,12 @@ def google_callback():
     if row is None:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (who["email"],)).fetchone()
         if row is not None and row["google_sub"] and row["google_sub"] != who["sub"]:
-            return _google_fail("That email belongs to an account linked to a different Google account.")
+            return _google_fail("This email is linked to a different Google account.")
     if row is not None:
         if row["role"] == "admin":          # administrators log in with their email and password only
-            return _google_fail("Administrator accounts sign in with email and password, not Google.")
+            return _google_fail("Administrators sign in with email and password.")
         if not row["active"]:
-            return _google_fail("This account is deactivated. Ask the Security Services office.")
+            return _google_fail("This account is deactivated. Contact Security Services.")
         if not row["google_sub"]:
             # An account made with an email and password meets Google for the first time. Sign-up does not check
             # the email, so someone else could have made it: ask for its password once before joining the two.
@@ -415,7 +412,7 @@ def google_link():
             (pending["uid"],)).fetchone()
     if row is None:
         session.pop("google_link", None)
-        return _google_fail("That took too long. Start again with Continue with Google.")
+        return _google_fail("That took too long. Try again.")
     if request.method == "POST":
         key = (request.remote_addr, pending["email"])          # the same limit as the Log in page
         if _locked(key):
@@ -427,7 +424,7 @@ def google_link():
             conn.execute("UPDATE users SET google_sub = ? WHERE id = ?", (pending["sub"], row["id"]))
             conn.commit()
             session.clear()
-            flash("Google is connected. Next time, choose Continue with Google.", "ok")
+            flash("Google connected.", "ok")
             return _signed_in(row)
         entry = _failures().setdefault(key, [0, time.time()])
         entry[0] += 1
@@ -460,7 +457,7 @@ def google_signup():
         if not errors:
             if conn.execute("SELECT 1 FROM users WHERE email = ?", (who["email"],)).fetchone():
                 session.pop("google_new", None)
-                return _google_fail("An account with this email already exists. Log in with Google again.")
+                return _google_fail("An account with this email already exists. Sign in with Google again.")
             if plate and conn.execute("SELECT 1 FROM vehicles WHERE plate = ?", (plate,)).fetchone():
                 errors.append("This plate is already registered. Ask the Security Services office if it's yours.")
         if errors:
@@ -480,8 +477,7 @@ def google_signup():
         session.clear()
         session["uid"] = cur.lastrowid
         session["launch"] = True             # the first page opens like an app launching
-        flash("Account created. Violations are linked to you once the Security Services "
-              "office verifies your plate.", "ok")
+        flash("Account created. Your plate will be verified by Security Services.", "ok")
         return redirect(url_for("user.dashboard"))
     return render_template("google_signup.html", form=form, email=who["email"])
 
@@ -512,8 +508,7 @@ def forgot():
                     sms.send_code(row["phone"], code)       # the same code goes to the phone and to the email
                 mailer.send_code(row["email"], code)
         # The same answer whether or not the account exists, so the form cannot be used to find accounts.
-        flash("If that email has an account, a 6-digit code was sent to its mobile number and email.",
-              "ok")
+        flash("If there’s an account for that email, we sent a code.", "ok")
         return redirect(url_for("auth.reset"))
     return render_template("forgot.html", email="")
 
@@ -535,7 +530,7 @@ def reset():
             conn.commit()
             valid = False
         if not valid:
-            flash("This code is invalid or has expired. Request a new one.", "error")
+            flash("Code invalid or expired. Request a new one.", "error")
             return render_template("reset.html"), 400
         errors = []
         if len(password) < 8:
@@ -550,7 +545,7 @@ def reset():
         conn.execute("DELETE FROM password_resets WHERE user_id = ?", (uid,))
         conn.commit()
         session.clear()
-        flash("Password changed. Sign in with your new password.", "ok")
+        flash("Password changed. Sign in again.", "ok")
         return redirect(url_for("auth.login"))
     return render_template("reset.html")
 

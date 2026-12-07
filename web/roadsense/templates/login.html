@@ -23,7 +23,7 @@
       <button class="btn faceid-btn" type="button"><svg viewBox="0 0 80 80" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24V16a8 8 0 0 1 8-8h8M56 8h8a8 8 0 0 1 8 8v8M72 56v8a8 8 0 0 1-8 8h-8M24 72h-8a8 8 0 0 1-8-8v-8M28 30v5M52 30v5M40 30v13a3 3 0 0 1-3 3h-2M29 54c6 5 16 5 22 0"/></svg>Sign in with Face ID</button>
       <p class="faceid-note banner-note" role="status" hidden></p>
     </div>
-    {% if no_admin %}<p class="notice">There is no administrator account yet. <a class="btn btn-sm auth-link" href="{{ url_for('auth.setup') }}">Set Up the First Administrator</a>.</p>{% endif %}
+    {% if no_admin %}<p class="notice">No administrator yet. <a class="btn btn-sm auth-link" href="{{ url_for('auth.setup') }}">Set Up Administrator</a></p>{% endif %}
     {% include "_google_button.html" ignore missing %}
     <form method="post" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

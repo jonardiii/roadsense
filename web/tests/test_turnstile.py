@@ -72,7 +72,7 @@ class TurnstileTest(base.AppTest):
         self.turn_on()
         r = self.signup(self.app.test_client())
         self.assertEqual(r.status_code, 400)
-        self.assertIn("I am human", r.get_data(as_text=True))
+        self.assertIn("uman verification", r.get_data(as_text=True))
         with self.app.app_context():
             self.assertIsNone(db.get_db().execute("SELECT 1 FROM users WHERE email = 'juan@example.com'").fetchone())
 
@@ -90,7 +90,7 @@ class TurnstileTest(base.AppTest):
         with cloudflare(False):
             r = self.signup(self.app.test_client(), **{"cf-turnstile-response": "bad"})
         self.assertEqual(r.status_code, 400)
-        self.assertIn("did not pass", r.get_data(as_text=True))
+        self.assertIn("Verification failed", r.get_data(as_text=True))
 
     def test_other_mistakes_are_shown_first_without_calling_cloudflare(self):
         self.turn_on()
@@ -103,7 +103,7 @@ class TurnstileTest(base.AppTest):
         self.turn_on()
         r = self.forgot(self.app.test_client())
         self.assertEqual(r.status_code, 400)
-        self.assertIn("I am human", r.get_data(as_text=True))
+        self.assertIn("uman verification", r.get_data(as_text=True))
         with cloudflare(True):
             self.assertEqual(self.forgot(self.app.test_client(), **{"cf-turnstile-response": "tok"}).status_code, 302)
 
@@ -121,7 +121,7 @@ class TurnstileTest(base.AppTest):
         self.assertIn("cf-turnstile", r.get_data(as_text=True))
         r = self.login(c, "admin@example.com", "adminpass1")         # right password but no check
         self.assertEqual(r.status_code, 400)
-        self.assertIn("I am human", r.get_data(as_text=True))
+        self.assertIn("uman verification", r.get_data(as_text=True))
         with cloudflare(True):
             r = self.post(c, "/login", {"email": "admin@example.com", "password": "adminpass1",
                                         "cf-turnstile-response": "tok"})
@@ -146,12 +146,12 @@ class TurnstileTest(base.AppTest):
     def test_settings_save_keep_and_clear_the_keys(self):
         a = self.admin()
         page = a.get("/admin/settings").get_data(as_text=True)
-        self.assertIn("I am human", page)
-        self.assertIn("It is off until both keys are saved", page)
+        self.assertIn("Human Verification", page)
+        self.assertIn("Add both keys to turn on.", page)
         self.assertNotIn('name="turnstile_on"', page)                       # no switch before there are keys
         self.post(a, "/admin/settings", self.form(turnstile_site_key=SITE, turnstile_secret=SECRET))
         page = a.get("/admin/settings").get_data(as_text=True)
-        self.assertIn("It is on.", page)                                     # keys saved: on
+        self.assertIn("<strong>On.</strong>", page)                                     # keys saved: on
         self.assertIn(SITE, page)
         self.assertNotIn(SECRET, page)
         self.assertRegex(page, r'name="turnstile_on" checked')               # the switch shows on, as it is
@@ -164,7 +164,7 @@ class TurnstileTest(base.AppTest):
             self.assertFalse(captcha.enabled())
             self.assertEqual((db.get_setting("turnstile_site_key"), db.get_setting("turnstile_secret")), (SITE, SECRET))
         page = a.get("/admin/settings").get_data(as_text=True)
-        self.assertIn("It is off (the keys are kept)", page)
+        self.assertIn("Off.</p>", page.replace(" Needs internet.", ""))
         self.assertNotRegex(page, r'name="turnstile_on" checked')
         self.assertNotIn("cf-turnstile", self.app.test_client().get("/signup").get_data(as_text=True))
         # and on again, without typing the keys again

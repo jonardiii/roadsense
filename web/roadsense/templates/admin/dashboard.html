@@ -3,17 +3,17 @@
 {% block title %}Dashboard | RoadSense{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Dashboard</h1><p>Violations recorded on campus, last 7 days.</p></div>
+  <div><h1>Dashboard</h1><p>Last 7 days on campus.</p></div>
   {% include "_status.html" %}
 </div>
 
 <div class="stats">
-  <div class="stat zone"><div class="v num">{{ stats.today }}</div><div class="l">Violations today</div></div>
-  <div class="stat"><div class="v num">{{ stats.total }}</div><div class="l">Violations in total</div></div>
-  <div class="stat"><div class="v num">{{ stats.drivers }}</div><div class="l">Drivers listed</div></div>
-  <div class="stat {{ 'alert' if stats.appeals }}"><div class="v num">{{ stats.appeals }}</div><div class="l">Appeals waiting</div></div>
-  <div class="stat"><div class="v num">{{ stats.unmatched }}</div><div class="l">Plates not matched to a driver</div></div>
-  <div class="stat {{ 'alert' if stats.unverified }}"><div class="v num">{{ stats.unverified }}</div><div class="l">Plates to verify</div></div>
+  <div class="stat zone"><div class="v num">{{ stats.today }}</div><div class="l">Today</div></div>
+  <div class="stat"><div class="v num">{{ stats.total }}</div><div class="l">All Violations</div></div>
+  <div class="stat"><div class="v num">{{ stats.drivers }}</div><div class="l">Drivers</div></div>
+  <div class="stat {{ 'alert' if stats.appeals }}"><div class="v num">{{ stats.appeals }}</div><div class="l">Appeals to Review</div></div>
+  <div class="stat"><div class="v num">{{ stats.unmatched }}</div><div class="l">Unknown Plates</div></div>
+  <div class="stat {{ 'alert' if stats.unverified }}"><div class="v num">{{ stats.unverified }}</div><div class="l">Plates to Verify</div></div>
 </div>
 
 {# Two columns that stack their own panels (so a long list on one side never leaves a hole on the other), then a row of
@@ -21,7 +21,7 @@
 <div class="cols dash-cols">
   <div class="dash-col">
     <section class="panel">
-      <h2>Violations per day</h2>
+      <h2>Violations per Day</h2>
       <div class="bars" role="img" aria-label="Violations per day for the last 7 days">
         {% for d in chart %}
           <div class="bar-col">
@@ -37,7 +37,7 @@
     </section>
 
     <section class="panel attention">
-      <h2>Needs your attention</h2>
+      <h2>Needs Attention</h2>
       {% if attention %}
         <div class="table-wrap"><table>
           <tbody>
@@ -51,13 +51,13 @@
           </tbody>
         </table></div>
       {% else %}
-        <p class="all-clear">{{ icon('check') }}<span><strong>All caught up.</strong><span class="muted">No appeals, horns, speeding records, plates or unread plates are waiting.</span></span></p>
+        <p class="all-clear">{{ icon('check') }}<span><strong>All caught up.</strong><span class="muted">Nothing to review.</span></span></p>
       {% endif %}
     </section>
 
     <section class="panel grow">
-      <h2>Busiest hours</h2>
-      <p class="muted panel-sub">{% if hours.top is not none %}Last 30 days. Most violations happen from <strong>{{ hours.top_label }}</strong> ({{ hours.top_n }}), a good time to have a guard at the gate.{% else %}Last 30 days. No violations yet.{% endif %}</p>
+      <h2>Busiest Hours</h2>
+      <p class="muted panel-sub">{% if hours.top is not none %}Last 30 days. Busiest: <strong>{{ hours.top_label }}</strong> ({{ hours.top_n }}).{% else %}Last 30 days. No violations yet.{% endif %}</p>
       <div class="bars hours" role="img" aria-label="Violations by hour of the day over the last 30 days">
         {% for h in hours.bars %}
           <div class="bar-col{{ ' peak' if h.h == hours.top }}">
@@ -73,7 +73,7 @@
 
   <div class="dash-col">
     <section class="panel">
-      <h2>Latest violations</h2>
+      <h2>Latest Violations</h2>
       {% if recent %}
         <div class="table-wrap"><table>
           <tbody>
@@ -87,7 +87,7 @@
           </tbody>
         </table></div>
       {% else %}
-        <p class="empty">No violations yet. Records appear here as soon as the detector sends them.</p>
+        <p class="empty">No violations yet.</p>
       {% endif %}
     </section>
 
@@ -95,9 +95,9 @@
       <h2>Detector</h2>
       <ul class="health">
         <li><span class="dot {{ 'on sig' if device.camera else ('warn' if device.running else 'off') }}"></span>{{ icon('camera') }}<span>Camera</span><span class="muted">{{ 'Online' if device.camera else ('Reconnecting' if device.running else 'Offline') }}</span></li>
-        <li><span class="dot {{ 'on sig' if device.mic else ('on' if device.mic_state == 'off' else ('warn' if device.running and device.mic_known else 'off')) }}"></span>{{ icon('mic') }}<span>Microphone</span><span class="muted">{{ 'Online' if device.mic else ('Turned off' if device.mic_state == 'off' else ('Reconnecting' if device.running and device.mic_known else 'Offline')) }}</span></li>
-        <li><span class="dot {{ 'on sig' if device.running else 'off' }}"></span>{{ icon('clock') }}<span>Last check-in</span><span class="muted">{{ device.beat | dt if device.beat else 'Never' }}</span></li>
-        <li><span class="dot on"></span>{{ icon('violations') }}<span>Records received today</span><span class="num">{{ received_today }}</span></li>
+        <li><span class="dot {{ 'on sig' if device.mic else ('on' if device.mic_state == 'off' else ('warn' if device.running and device.mic_known else 'off')) }}"></span>{{ icon('mic') }}<span>Microphone</span><span class="muted">{{ 'Online' if device.mic else ('Off' if device.mic_state == 'off' else ('Reconnecting' if device.running and device.mic_known else 'Offline')) }}</span></li>
+        <li><span class="dot {{ 'on sig' if device.running else 'off' }}"></span>{{ icon('clock') }}<span>Last Check-In</span><span class="muted">{{ device.beat | dt if device.beat else 'Never' }}</span></li>
+        <li><span class="dot on"></span>{{ icon('violations') }}<span>Received Today</span><span class="num">{{ received_today }}</span></li>
       </ul>
       {% if device.details %}<p class="muted health-info">{{ device.details }}</p>{% endif %}
       <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.live') }}">Open Live Feed</a>
@@ -107,35 +107,35 @@
 
 <div class="dash-row">
   <section class="panel">
-    <h2>Speed this week</h2>
+    <h2>Speeding This Week</h2>
     {% if speed.n %}
-      <p class="muted panel-sub">{{ speed.n }} speeding violation{{ '' if speed.n == 1 else 's' }} in the last 7 days.</p>
+      <p class="muted panel-sub">{{ speed.n }} violation{{ '' if speed.n == 1 else 's' }}</p>
       <ul class="health figures">
-        <li>{{ icon('gauge') }}<span>Average speed</span><strong class="num">{{ '%.1f' | format(speed.avg) }} km/h</strong></li>
+        <li>{{ icon('gauge') }}<span>Average</span><strong class="num">{{ '%.1f' | format(speed.avg) }} km/h</strong></li>
         <li>{{ icon('violations') }}<span>Fastest{% if speed.top.plate %} <a class="plate-link" href="{{ url_for('admin.violation_detail', vid=speed.top.id) }}"><span class="plate">{{ speed.top.plate | plate }}</span></a>{% endif %}</span><strong class="num">{{ '%.1f' | format(speed.top.speed_kmh) }} km/h</strong></li>
-        {% if speed.over is not none %}<li>{{ icon('reports') }}<span>Over the limit, on average</span><strong class="num">{{ '+%.1f' | format(speed.over) if speed.over > 0 else '%.1f' | format(speed.over) }} km/h</strong></li>{% endif %}
+        {% if speed.over is not none %}<li>{{ icon('reports') }}<span>Average Over Limit</span><strong class="num">{{ '+%.1f' | format(speed.over) if speed.over > 0 else '%.1f' | format(speed.over) }} km/h</strong></li>{% endif %}
       </ul>
     {% else %}
-      <p class="empty">No speeding in the last 7 days.</p>
+      <p class="empty">No speeding.</p>
     {% endif %}
   </section>
 
   <section class="panel">
-    <h2>Honking this week</h2>
+    <h2>Honking This Week</h2>
     {% if horn.n %}
-      <p class="muted panel-sub">{{ horn.n }} honking violation{{ '' if horn.n == 1 else 's' }} in the last 7 days.</p>
+      <p class="muted panel-sub">{{ horn.n }} violation{{ '' if horn.n == 1 else 's' }}</p>
       <ul class="health figures">
-        <li>{{ icon('horn') }}<span>Average loudness</span><strong class="num">{{ '%.0f' | format(horn.avg) }} dB</strong></li>
+        <li>{{ icon('horn') }}<span>Average Loudness</span><strong class="num">{{ '%.0f' | format(horn.avg) }} dB</strong></li>
         <li>{{ icon('violations') }}<span>Loudest{% if horn.top.plate %} <a class="plate-link" href="{{ url_for('admin.violation_detail', vid=horn.top.id) }}"><span class="plate">{{ horn.top.plate | plate }}</span></a>{% endif %}</span><strong class="num">{{ '%.0f' | format(horn.top.db_level) }} dB</strong></li>
-        {% if horn.over is not none %}<li>{{ icon('reports') }}<span>Over the horn level, on average</span><strong class="num">{{ '+%.0f' | format(horn.over) if horn.over > 0 else '%.0f' | format(horn.over) }} dB</strong></li>{% endif %}
+        {% if horn.over is not none %}<li>{{ icon('reports') }}<span>Average Over Threshold</span><strong class="num">{{ '+%.0f' | format(horn.over) if horn.over > 0 else '%.0f' | format(horn.over) }} dB</strong></li>{% endif %}
       </ul>
     {% else %}
-      <p class="empty">No honking in the last 7 days.</p>
+      <p class="empty">No honking.</p>
     {% endif %}
   </section>
 
   <section class="panel">
-    <h2>Repeat offenders this week</h2>
+    <h2>Repeat Offenders This Week</h2>
     {% if repeaters %}
       <div class="table-wrap"><table>
         <tbody>
@@ -149,23 +149,23 @@
         </tbody>
       </table></div>
     {% else %}
-      <p class="empty">No vehicle has more than one violation in the last 7 days.</p>
+      <p class="empty">No repeat offenders.</p>
     {% endif %}
   </section>
 
   <section class="panel">
-    <h2>Alerts sent today</h2>
+    <h2>Alerts Today</h2>
     {% if alerts.any %}
       <ul class="health sends">
         {% for kind, name, ic in (('sms', 'Text messages', 'message'), ('email', 'Emails', 'doc')) %}
           {% set a = alerts[kind] %}
           <li>{{ icon(ic) }}<span>{{ name }}</span><span class="num"><strong>{{ a.sent }}</strong> sent</span>
-            <span class="sends-more">{% if a.waiting %}<span class="chip chip-under_review">{{ a.waiting }} waiting</span>{% endif %}{% if a.failed %}<span class="chip chip-flagged">{{ a.failed }} failed</span>{% endif %}{% if a.test %}<span class="chip chip-resolved">{{ a.test }} test mode</span>{% endif %}{% if a.off %}<span class="chip chip-resolved">{{ a.off }} not sent</span>{% endif %}</span></li>
+            <span class="sends-more">{% if a.waiting %}<span class="chip chip-under_review">{{ a.waiting }} waiting</span>{% endif %}{% if a.failed %}<span class="chip chip-flagged">{{ a.failed }} failed</span>{% endif %}{% if a.test %}<span class="chip chip-resolved">{{ a.test }} test</span>{% endif %}{% if a.off %}<span class="chip chip-resolved">{{ a.off }} not sent</span>{% endif %}</span></li>
         {% endfor %}
       </ul>
       {% if alerts.failed_href %}<a class="btn btn-ghost btn-sm" href="{{ alerts.failed_href }}">Resend</a>{% endif %}
     {% else %}
-      <p class="empty">No texts or emails to drivers yet today.</p>
+      <p class="empty">No alerts sent today.</p>
     {% endif %}
   </section>
 </div>

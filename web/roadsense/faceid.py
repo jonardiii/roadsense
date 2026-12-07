@@ -66,11 +66,11 @@ def mine(user_id):
 def enrol(user_id, prints):
     """Keep this person's face prints (replacing any older ones). Returns (ok, message)."""
     if len(prints) < SAMPLES[0]:
-        return False, "We couldn't see your face clearly. Try again in good light."
+        return False, "Face not clear. Try again in better light."
     for i, a in enumerate(prints):
         for b in prints[i + 1:]:
             if _distance(a, b) > SAME_PERSON:
-                return False, "Only one person should be in front of the camera. Try again."
+                return False, "Only one face, please. Try again."
     conn = db.get_db()
     conn.execute("DELETE FROM face_ids WHERE user_id = ?", (user_id,))
     conn.execute("INSERT INTO face_ids(user_id, prints, created_at) VALUES (?, ?, ?)",

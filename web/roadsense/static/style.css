@@ -979,6 +979,11 @@ code, .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 #zv.shown .zbar, #zv.shown .hint, #zv.shown .gbar { opacity: 1; transition-delay: .12s; }
 #zv.closing .zbar, #zv.closing .hint, #zv.closing .gbar { transition-duration: .16s; transition-delay: 0s; }
 #zv.closing { pointer-events: none; }
+/* The page's top bar (its title and blur) steps aside while a photo is enlarged, and comes back as it closes. The
+   closing photo goes back under the bar, where it sits on the page: drawn over the bar, the bar seemed to arrive
+   late, as the photo landed. */
+html.zoomed .navbar::before, html.zoomed .nav-title { opacity: 0 !important; }
+#zv.landing { z-index: 20 !important; }
 #zv .zgroup, #zv .zclose {
   display: flex; align-items: center; height: 46px; color: #fff; border: 1px solid rgba(255, 255, 255, .42);
   background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .07)), rgba(20, 24, 30, .12);
@@ -1113,10 +1118,11 @@ code, .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 .gplayer audio { display: none; }
 .gplayer.video:fullscreen { border-radius: 0; display: grid; place-items: center; }
 .gplayer.video:fullscreen video { max-height: 100vh; height: 100%; object-fit: contain; }
-/* while it grows to full screen or shrinks back (player.js), the controls step aside and the black fades in */
+/* while it grows to full screen or shrinks back (player.js), the controls step aside. The black behind it is there at
+   once: the window has already become the whole screen, so a backdrop that faded in showed the website, laid out
+   again at full-screen size, behind the growing video. */
 .gplayer.morphing .gbar > *, .gplayer.morphing .gbig { opacity: 0 !important; transition: none !important; }
-.gplayer.video:fullscreen::backdrop { background: #000; animation: fs-backdrop .4s ease both; }
-@keyframes fs-backdrop { from { opacity: 0; } }
+.gplayer.video:fullscreen::backdrop { background: #000; }
 
 /* The controls are separate pieces of glass (Apple's Liquid Glass player): a round play button, a capsule
    with the times and the scrubber, a capsule for the volume, a round full-screen button. The bar that holds

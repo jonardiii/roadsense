@@ -23,15 +23,15 @@
   }
 
   if (box.getAttribute("data-ready") !== "1") {
-    say("Notifications are not set up on the website's computer yet: install the pywebpush package there (pip install pywebpush) and restart the website.", "warn");
+    say("Notifications aren't set up on the server. Install pywebpush and restart the website.", "warn");
     on.hidden = true; return;
   }
   if (!window.isSecureContext || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    say("This browser cannot get notifications from this address. Browsers only allow them on a secure address: on the website's own computer open it as http://127.0.0.1:5000; a phone needs the website on https://.", "warn");
+    say("Notifications need a secure address (https, or localhost on this computer).", "warn");
     on.hidden = true; return;
   }
   if (Notification.permission === "denied") {
-    say("Notifications are blocked for this site in this browser. Allow them in the site settings (the icon left of the address), then reload.", "warn");
+    say("Notifications are blocked. Allow them in site settings, then reload.", "warn");
     on.hidden = true; return;
   }
 
@@ -43,12 +43,12 @@
     show(!!sub);
     say(sub ? ON : "Off on this device.", sub ? "ok" : "");
     if (sub) post(box.getAttribute("data-subscribe"), { subscription: JSON.stringify(sub) });   // (kept up to date)
-  }).catch(function () { say("Notifications could not be started in this browser.", "warn"); on.hidden = true; });
+  }).catch(function () { say("Notifications couldn't start in this browser.", "warn"); on.hidden = true; });
 
   on.addEventListener("click", function () {
     on.disabled = true;
     Notification.requestPermission().then(function (p) {
-      if (p !== "granted") throw new Error("Notifications were not allowed.");
+      if (p !== "granted") throw new Error("Notifications not allowed.");
       return fetch(box.getAttribute("data-key"), { credentials: "same-origin" }).then(function (r) { return r.json(); });
     }).then(function (j) {
       if (!j.ok) throw new Error(j.error);
@@ -61,9 +61,9 @@
     }).catch(function (err) {
       var m = err && err.message ? err.message : "";
       if (/registration failed|push service|AbortError/i.test(m + (err && err.name || ""))) {
-        m = "This browser could not reach its notification service. It needs the internet, and Chrome, Edge or Firefox (Safari on an iPhone only for a site added to the Home Screen).";
+        m = "Couldn't reach the notification service. Check the internet and use Chrome, Edge or Firefox.";
       }
-      say(m || "Notifications could not be turned on.", "warn");
+      say(m || "Couldn't turn on notifications.", "warn");
     }).then(function () { on.disabled = false; });
   });
 
@@ -82,8 +82,7 @@
   navigator.serviceWorker.addEventListener("message", function (e) {
     if (!e.data || e.data.type !== "rs-push-arrived" || e.data.tag !== "rs-test" || !waitingFor) return;
     clearTimeout(waitingFor); waitingFor = null;
-    say("The test reached this browser and was shown. If you did not see it, Windows is hiding it: open Windows Settings, " +
-        "System, Notifications, turn notifications on for this browser (Chrome or Edge), and turn Do not disturb off.", "ok");
+    say("Test delivered. Don't see it? Turn on notifications for this browser in Windows Settings and turn off Do Not Disturb.", "ok");
     test.disabled = false;
   });
   test.addEventListener("click", function () {
@@ -91,13 +90,11 @@
     say("Sending a test…", "");
     post(box.getAttribute("data-test")).then(function (j) {
       if (!j.ok) { say(j.error || "Not delivered.", "warn"); test.disabled = false; return; }
-      say("The notification service took it. Waiting for it to reach this browser…", "");
+      say("Sent. Waiting for it to arrive…", "");
       waitingFor = setTimeout(function () {
         waitingFor = null; test.disabled = false;
-        say("The notification service took the test, but it has not reached this browser in 20 seconds. Check that this " +
-            "browser may run in the background (Chrome: Settings, System, \"Continue running background apps\"), that a VPN " +
-            "or firewall is not blocking it, then turn notifications off and on again here.", "warn");
+        say("The test didn't arrive. Allow this browser to run in the background, check your VPN or firewall, then turn notifications off and on.", "warn");
       }, 20000);
-    }).catch(function () { say("Could not reach the website.", "warn"); test.disabled = false; });
+    }).catch(function () { say("Couldn't reach the website.", "warn"); test.disabled = false; });
   });
 })();

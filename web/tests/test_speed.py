@@ -56,7 +56,7 @@ class SpeedTest(base.AppTest):
         self.assertEqual(found.count('data-row="user-'), 10)
         self.assertEqual(sorted(set(re.findall(r"Driver 07\d", found))), [f"Driver 07{i}" for i in range(10)])
         self.assertIn("Driver 042", a.get("/admin/users?q=abc 1042").get_data(as_text=True))   # by plate, as written
-        self.assertIn('No driver matches', a.get("/admin/users?q=nobody-like-this").get_data(as_text=True))
+        self.assertIn('No Results for', a.get("/admin/users?q=nobody-like-this").get_data(as_text=True))
         veh = a.get("/admin/vehicles").get_data(as_text=True)
         self.assertEqual(veh.count('data-row="vehicle-'), 50)
         self.assertIn("Page 1 of 3", veh)

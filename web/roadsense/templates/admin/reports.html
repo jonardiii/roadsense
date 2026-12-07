@@ -3,7 +3,7 @@
 {% block title %}Reports | RoadSense{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Reports</h1><p>Dismissed violations are left out of the totals.</p></div>
+  <div><h1>Reports</h1><p>Dismissed violations aren't counted.</p></div>
   <a class="btn btn-ghost btn-sm btn-export" href="{{ url_for('admin.reports_csv', date_from=date_from, date_to=date_to) }}">{{ export_icon() }}Export CSV</a>
 </div>
 
@@ -21,22 +21,22 @@
 
 <div class="cols">
   <section class="panel">
-    <h2>By day</h2>
+    <h2>By Day</h2>
     {% if by_day %}
     <div class="table-wrap"><table>
       <thead><tr><th>Date</th><th class="r">Speeding</th><th class="r">Honking</th></tr></thead>
       <tbody>{% for d in by_day %}<tr><td>{{ d.day | day }}</td><td class="r num">{{ d.s }}</td><td class="r num">{{ d.h }}</td></tr>{% endfor %}</tbody>
     </table></div>
-    {% else %}<p class="empty">No violations in this date range.</p>{% endif %}
+    {% else %}<p class="empty">No violations in this range.</p>{% endif %}
   </section>
   <section class="panel">
-    <h2>Plates with the most violations</h2>
+    <h2>Top Plates</h2>
     {% if top %}
     <div class="table-wrap"><table>
       <thead><tr><th>Plate</th><th>Driver</th><th class="r">Count</th></tr></thead>
       <tbody>{% for t in top %}<tr><td><span class="plate">{{ t.plate | plate }}</span></td><td>{{ t.full_name or 'Not registered' }}</td><td class="r num">{{ t.c }}</td></tr>{% endfor %}</tbody>
     </table></div>
-    {% else %}<p class="empty">No plates were read in this date range.</p>{% endif %}
+    {% else %}<p class="empty">No plates in this range.</p>{% endif %}
   </section>
 </div>
 {% endblock %}

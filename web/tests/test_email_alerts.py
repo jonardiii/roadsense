@@ -104,7 +104,7 @@ class EmailAlertTest(base.AppTest):
         self.assertIn("Hello Dana Cruz", text)
         self.assertIn(body["record_id"], text)
         self.assertIn("22.4 km/h (limit 10 km/h)", text)
-        self.assertIn("Send an appeal or a letter of apology.", text)
+        self.assertIn("Send an appeal or apology.", text)
         with self.app.app_context():
             self.assertEqual(db.get_db().execute("SELECT COUNT(*) FROM sms_log").fetchone()[0], 1)
 
@@ -176,8 +176,8 @@ class EmailAlertTest(base.AppTest):
         self.assertEqual(FakeSMTP.calls, 0)
         admin = self.admin()
         page = admin.get(f"/admin/violations/{r['id']}").data
-        self.assertIn(b"Waiting for the horn review", page)
-        self.assertIn(b"Confirm horn and notify the driver", page)
+        self.assertIn(b"Needs Review", page)
+        self.assertIn(b"Confirm Horn and Notify Driver", page)
         self.post(admin, f"/admin/violations/{r['id']}/confirm-horn")
         self.assertEqual(len(FakeSMTP.sent), 1)
         self.assertIn("Horn violation", FakeSMTP.sent[0]["Subject"])
@@ -214,7 +214,7 @@ class EmailAlertTest(base.AppTest):
         vid = self.speeding().get_json()["id"]
         admin = self.admin()
         page = admin.get(f"/admin/violations/{vid}").data
-        self.assertIn(b"Email log", page)
+        self.assertIn(b"<h2>Emails</h2>", page)
         self.assertIn(b"Resend Email", page)
         FakeSMTP.outcome = "ok"
         self.post(admin, f"/admin/violations/{vid}/resend-email")
@@ -242,8 +242,8 @@ class EmailAlertTest(base.AppTest):
         with self.app.app_context():
             self.assertEqual(db.get_setting("public_url"), "http://192.168.1.5:5000")   # refused, unchanged
         page = admin.get("/admin/settings").data
-        self.assertIn(b"Violation emails", page)
-        self.assertIn(b"Live: send through Gmail", page)
+        self.assertIn(b"Email Alerts", page)
+        self.assertIn(b"Live (Gmail)", page)
 
     def test_an_older_database_gets_the_email_column(self):
         import sqlite3
@@ -279,13 +279,13 @@ class EmailAlertTest(base.AppTest):
         vid = self.speeding().get_json()["id"]
         page = self.driver_client().get(f"/me/violations/{vid}").get_data(as_text=True)
         self.assertIn("Pending", page)                                  # the email waits for the network
-        self.assertIn("It goes out as soon as the network is back.", page)
+        self.assertIn("Sends when the network is back.", page)
         FakeSMTP.outcome = "ok"
         with self.app.app_context():
             mailer.retry_pending()
         page = self.driver_client().get(f"/me/violations/{vid}").get_data(as_text=True)
         self.assertIn("to dana@example.com", page)
-        self.assertIn("Not sent", page)                                 # SMS is off
+        self.assertIn("Not Sent", page)                                 # SMS is off
 
     def test_the_driver_filters_like_the_office(self):
         self.driver()

@@ -21,9 +21,9 @@
         {{ item('admin.dashboard', 'Dashboard', 'dashboard') }}
         <p class="nav-sec" aria-hidden="true">Records</p>
         {{ item('admin.violations', 'Violations', 'violations', ('admin.violation_detail',)) }}
-        {{ item('admin.repeat', 'Repeat plates', 'repeat') }}
+        {{ item('admin.repeat', 'Repeat Plates', 'repeat') }}
         <p class="nav-sec" aria-hidden="true">Monitoring</p>
-        {{ item('admin.live', 'Live feed', 'camera') }}
+        {{ item('admin.live', 'Live Feed', 'camera') }}
         {{ item('admin.reports', 'Reports', 'reports') }}
         <p class="nav-sec" aria-hidden="true">Manage</p>
         {{ item('admin.users', 'Drivers', 'person') }}
@@ -31,14 +31,14 @@
         {{ item('admin.settings', 'Settings', 'settings') }}
       {% else %}
         {{ item('user.dashboard', 'Dashboard', 'dashboard') }}
-        {{ item('user.violations', 'My violations', 'violations', ('user.violation_detail',)) }}
-        {{ item('user.vehicles', 'My vehicles', 'car') }}
+        {{ item('user.violations', 'My Violations', 'violations', ('user.violation_detail',)) }}
+        {{ item('user.vehicles', 'My Vehicles', 'car') }}
       {% endif %}
     </nav>
     <div class="side-foot">
       <div class="who-wrap">
         {# you: a glass pill with your name, that opens your account (or profile); its person icon nods when pressed #}
-        <a class="btn who-pill" href="{{ url_for('admin.account' if g.user.role == 'admin' else 'user.profile') }}" title="{{ g.user.full_name }}: {{ 'my account' if g.user.role == 'admin' else 'my profile' }}"{% if request.endpoint in ('admin.account', 'user.profile') %} aria-current="page"{% endif %}>
+        <a class="btn who-pill" href="{{ url_for('admin.account' if g.user.role == 'admin' else 'user.profile') }}" title="{{ g.user.full_name }}: {{ 'My Account' if g.user.role == 'admin' else 'Profile' }}"{% if request.endpoint in ('admin.account', 'user.profile') %} aria-current="page"{% endif %}>
           <span class="who-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9.6"/><g class="who-in"><circle class="i-head" cx="12" cy="9.6" r="3.1"/><path class="i-body" d="M6.4 18.6a6.6 6.6 0 0 1 11.2 0"/></g></svg></span>
           <span class="who-text"><span class="who">{{ g.user.full_name }}</span><span class="role">{{ 'Administrator' if g.user.role == 'admin' else 'Driver' }}</span></span>
         </a>

@@ -59,7 +59,7 @@ class ReviewTest(base.AppTest):
         self.assertEqual(v["auto_sent"], 1)
         self.assertEqual((v["speed_low_kmh"], v["track_frames"], v["plate_reads"]), (21.5, 14, 5))
         page = self.admin().get(f"/admin/violations/{r['id']}").get_data(as_text=True)
-        self.assertIn("The detector: it was sure (plate 0.97)", page)
+        self.assertIn("plate 97% sure", page)
 
     def test_a_clear_horn_goes_straight_to_the_driver(self):
         self.fresh(); self.driver_with_plate()
@@ -74,41 +74,41 @@ class ReviewTest(base.AppTest):
         self.assertTrue(self.held(r))
         self.assertIn("as low as 9.5 km/h", " ".join(r["review"]))
         page = self.admin().get(f"/admin/violations/{r['id']}").get_data(as_text=True)
-        self.assertIn("Why it is waiting for you", page)
+        self.assertIn("Why it needs review", page)
 
     def test_without_a_range_the_margin_decides(self):
         self.fresh(); self.driver_with_plate()
         near = self.send(type="speeding", speed_kmh="13", plate="ABC1234")
         far = self.send(type="speeding", speed_kmh="16", plate="ABC1234")
         self.assertTrue(self.held(near))
-        self.assertIn("Only 3.0 km/h over the limit", " ".join(near["review"]))
+        self.assertIn("Only 3.0 km/h over", " ".join(near["review"]))
         self.assertFalse(self.held(far))
 
     def test_two_vehicles_crossing_waits(self):
         self.fresh(); self.driver_with_plate()
         r = self.send(**dict(CLEAR_SPEED, overlapped="1"))
         self.assertTrue(self.held(r))
-        self.assertIn("crossed paths with another vehicle", " ".join(r["review"]))
+        self.assertIn("Crossed another vehicle", " ".join(r["review"]))
 
     def test_an_unbelievable_speed_waits(self):
         self.fresh(); self.driver_with_plate()
         r = self.send(**dict(CLEAR_SPEED, speed_kmh="95", speed_low_kmh="80"))
         self.assertTrue(self.held(r))
-        self.assertIn("not believable at the gate", " ".join(r["review"]))
+        self.assertIn("is unlikely", " ".join(r["review"]))
 
     # ---------- the plate must be right before anyone is texted ----------
     def test_a_doubtful_plate_waits(self):
         self.fresh(); self.driver_with_plate()
         low = self.send(**dict(CLEAR_SPEED, plate_confidence="0.82"))
         once = self.send(**dict(CLEAR_SPEED, plate_reads="1"))
-        self.assertIn("read with 0.82 confidence (0.90 needed)", " ".join(low["review"]))
+        self.assertIn("Plate 82% sure (90% needed)", " ".join(low["review"]))
         self.assertIn("read on one frame only", " ".join(once["review"]))
 
     def test_a_plate_on_the_wrong_kind_of_vehicle_waits(self):
         self.fresh(); self.driver_with_plate()
         r = self.send(**dict(CLEAR_SPEED, vehicle_class="motorcycle"))
         self.assertTrue(self.held(r))
-        self.assertIn("saw a motorcycle, but ABC1234 is registered as a car", " ".join(r["review"]))
+        self.assertIn("Looks like a motorcycle, but ABC1234 is registered as a car", " ".join(r["review"]))
         tricycle = self.send(**dict(CLEAR_SPEED, vehicle_class="other"))     # a tricycle: not compared
         self.assertEqual(tricycle["review"], [])
 
@@ -125,25 +125,25 @@ class ReviewTest(base.AppTest):
         siren = self.send(**dict(CLEAR_HORN, sound_note="Siren 0.61; Vehicle horn 0.55"))
         unseen = self.send(type="honking", db_level="90", horn_score="0.95", horn_source="none")
         entering = self.send(**dict(CLEAR_HORN, horn_source="entering"))
-        for r, words in ((unscored, "did not score"), (siren, "emergency vehicle"), (unseen, "no vehicle was in view"),
-                         (entering, "before it came into view")):
+        for r, words in ((unscored, "No horn score"), (siren, "emergency vehicle"), (unseen, "No vehicle in view"),
+                         (entering, "before coming into view")):
             self.assertTrue(self.held(r), words)
             self.assertIn(words, " ".join(r["review"]))
         with self.app.app_context():
             db.set_setting("horn_min_score", "0.95")
         low = self.send(**CLEAR_HORN)
-        self.assertIn("horn score 0.93 is below the 0.95 set", " ".join(low["review"]))
+        self.assertIn("Horn score 93%, below 95%", " ".join(low["review"]))
 
     def test_several_vehicles_wait_with_the_nearest_shown(self):
         self.fresh(); self.driver_with_plate()
         r = self.send(type="honking", db_level="93", horn_score="0.94", horn_source="several",
                       nearest_plate="ABC1234", nearest_confidence="0.95", nearest_class="car")
         self.assertTrue(self.held(r))
-        self.assertIn("car behind often honks", " ".join(r["review"]))
+        self.assertIn("Unclear which one honked", " ".join(r["review"]))
         v = self.record(r["id"])
         self.assertEqual((v["plate"], v["nearest_plate"]), (None, "ABC1234"))
         page = self.admin().get(f"/admin/violations/{r['id']}").get_data(as_text=True)
-        self.assertIn("The nearest one was ABC 1234", page)
+        self.assertIn("nearest was ABC 1234", page)
         self.assertIn('value="ABC 1234"', page)                 # ready in the plate box, one click to use it
 
     def test_the_nearest_can_be_taken_as_the_honker(self):
@@ -163,7 +163,7 @@ class ReviewTest(base.AppTest):
             db.set_setting("review_mode", "all")
         r = self.send(**CLEAR_SPEED)
         self.assertTrue(self.held(r))
-        self.assertIn("Every record is checked", " ".join(r["review"]))
+        self.assertIn("review of every record", " ".join(r["review"]))
 
     def test_a_new_installation(self):
         d = db.DEFAULT_SETTINGS
@@ -174,7 +174,7 @@ class ReviewTest(base.AppTest):
     def test_the_settings_page(self):
         a = self.admin()
         page = a.get("/admin/settings").get_data(as_text=True)
-        self.assertIn("Only when the detector is unsure (recommended)", page)
+        self.assertIn("Only Unsure Records (recommended)", page)
         with self.app.app_context():
             keep = {k: db.get_setting(k) for k in ("speed_limit", "honk_db", "honk_min_seconds", "sms_mode",
                                                      "email_mode", "public_url", "semaphore_sender", "stream_url")}
@@ -232,7 +232,7 @@ class ReviewTest(base.AppTest):
         kinds = sorted(k for k, _, _ in sent)
         self.assertEqual(kinds, ["email", "sms"])
         text = sent[0][2]
-        self.assertIn("needs your review: It crossed paths with another vehicle", text)
+        self.assertIn("needs review: Crossed another vehicle", text)
         self.assertIn(f"http://192.168.1.5:5000/admin/violations/{r['id']}", text)
         sent.clear()
         self.send(**dict(CLEAR_SPEED, overlapped="1", plate="ABC1234"))

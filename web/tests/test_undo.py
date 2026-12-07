@@ -168,7 +168,7 @@ class UndoTest(base.AppTest):
         self.assertIn("ABC 1234 removed.", page)
         token = self.token_on(page)
         self.post(a, "/admin/vehicles/add", {"user_id": uid, "plate": "ABC1234", "vehicle_type": "car"})
-        self.assertIn("couldn&#39;t be undone", self.undo(d, token, "/me/vehicles").get_data(as_text=True))
+        self.assertIn("Couldn’t undo", self.undo(d, token, "/me/vehicles").get_data(as_text=True))
         self.assertEqual(self.q("SELECT COUNT(*) FROM vehicles")[0][0], 1)
 
     def test_a_driver_can_undo_removing_their_own_plate(self):
@@ -194,7 +194,7 @@ class UndoTest(base.AppTest):
 
     def test_a_new_detector_key_is_asked_about_first(self):
         page = self.admin().get("/admin/settings").get_data(as_text=True)
-        self.assertIn('data-confirm-title="Create a new key?"', page)
+        self.assertIn('data-confirm-title="Create New Key?"', page)
 
     def test_detail_pages_have_a_back_button(self):
         a = self.admin()
@@ -218,7 +218,7 @@ class UndoTest(base.AppTest):
         a = self.admin()
         page = a.get("/admin/users").get_data(as_text=True)
         self.assertNotIn("Office Admin", page.split("<main")[1].split("side-foot")[0] if "side-foot" in page.split("<main")[1] else page.split("<main")[1])
-        self.assertIn("No drivers have signed up yet.", page)
+        self.assertIn("No Drivers Yet", page)
         self.driver()
         page = a.get("/admin/users").get_data(as_text=True).split("<main")[1]
         self.assertIn("Juan Dela Cruz", page)

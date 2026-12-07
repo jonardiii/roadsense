@@ -60,7 +60,7 @@
   function what(m) {
     var page = (document.title || "").replace(/\s*\|\s*RoadSense\s*$/, "");
     if (m.closest && m.closest("#zv")) return ["Video", "video", page];
-    if (m.hasAttribute("data-live") || m.closest(".live-stage")) return ["Live feed", "live", "Gate camera"];
+    if (m.hasAttribute("data-live") || m.closest(".live-stage")) return ["Live Feed", "live", "Gate Camera"];
     // the page says what the sound is: "Horn recording" for a honking violation, "Audio recording" otherwise
     if (m.tagName === "AUDIO") return [m.getAttribute("data-isl-title") || "Audio recording", "sound", page];
     return ["Video clip", "video", page];

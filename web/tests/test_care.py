@@ -96,7 +96,7 @@ class CareTest(base.AppTest):
         self.assertEqual(rows[old]["plate"], "AAA1111")                     # the record itself stays
         self.assertIsNotNone(rows[new]["image_path"])
         page = self.admin().get(f"/admin/violations/{old}").get_data(as_text=True)
-        self.assertIn("The photo and clips were deleted on", page)
+        self.assertIn("Photo and clips deleted on", page)
 
     def test_an_open_appeal_keeps_its_evidence(self):
         d = self.app.test_client()

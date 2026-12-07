@@ -3,16 +3,16 @@
 <section class="panel faceid-panel" id="face-id" data-faceid-setup data-csrf="{{ csrf_token() }}" data-add="{{ url_for(ep + '.face_add') }}"
          data-lib="{{ url_for('static', filename='faceid/face-api.js') }}" data-models="{{ url_for('static', filename='faceid/') }}">
   <h2>Face ID</h2>
-  <p class="muted">Sign in by looking at your laptop's camera. RoadSense keeps a face print (numbers that describe your face), never a photo. If it doesn't recognize you, sign in with your email and password{{ '' if g.user.role == 'admin' else ', or with Google' }}.{% if g.user.totp_secret %} Two-step sign-in still asks for its code.{% endif %}</p>
+  <p class="muted">Sign in with your face. Only a face print is stored, never a photo.</p>
   {% if face %}
   <div class="pk-row">
     <span class="pk-ico" aria-hidden="true"><svg viewBox="0 0 80 80" width="26" height="26" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24V16a8 8 0 0 1 8-8h8M56 8h8a8 8 0 0 1 8 8v8M72 56v8a8 8 0 0 1-8 8h-8M24 72h-8a8 8 0 0 1-8-8v-8M28 30v5M52 30v5M40 30v13a3 3 0 0 1-3 3h-2M29 54c6 5 16 5 22 0"/></svg></span>
-    <span class="pk-meta"><b>Face ID is on</b><span class="muted">Set up {{ face.created_at | dt }}{% if face.last_used_at %} · last used {{ face.last_used_at | dt }}{% endif %}</span></span>
+    <span class="pk-meta"><b>Face ID Is On</b><span class="muted">Added {{ face.created_at | dt }}{% if face.last_used_at %} · last used {{ face.last_used_at | dt }}{% endif %}</span></span>
     <details class="pk-remove">
       <summary class="btn btn-ghost btn-sm">Turn Off</summary>
       <form method="post" action="{{ url_for(ep + '.face_remove') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field"><label for="face-pw">Your password</label><input id="face-pw" name="password" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="face-pw">Password</label><input id="face-pw" name="password" type="password" autocomplete="current-password" required></div>
         <button class="btn btn-danger btn-sm" type="submit">Turn Off Face ID</button>
       </form>
     </details>
@@ -30,9 +30,9 @@
 <section class="panel" id="push-panel" data-ready="{{ '1' if push_ready else '0' }}" data-csrf="{{ csrf_token() }}"
          data-key="{{ url_for(ep + '.push_key') }}" data-subscribe="{{ url_for(ep + '.push_subscribe') }}"
          data-unsubscribe="{{ url_for(ep + '.push_unsubscribe') }}" data-test="{{ url_for(ep + '.push_test') }}" data-on-text="{{ push_on }}">
-  <h2>Notifications on this device</h2>
-  <p class="muted">A notification on this laptop or phone, like an app's, {{ push_when }}: free, unlike a text message. Turn it on in each browser you use.{% if push_count %} It is on in {{ push_count }} browser{{ '' if push_count == 1 else 's' }} of yours.{% endif %}</p>
-  <p class="push-state" role="status">Checking this browser…</p>
+  <h2>Notifications</h2>
+  <p class="muted">Get notified on this device {{ push_when }}.{% if push_count %} On in {{ push_count }} browser{{ '' if push_count == 1 else 's' }}.{% endif %}</p>
+  <p class="push-state" role="status">Checking…</p>
   <div class="push-actions">
     <button class="btn btn-primary" type="button" data-push="on">Turn On Notifications</button>
     <button class="btn btn-ghost" type="button" data-push="test" hidden>Send Test</button>
@@ -42,39 +42,39 @@
 <script src="{{ url_for('static', filename='push.js') }}"></script>
 
 <section class="panel two-step" id="two-step">
-  <h2>Two-step sign-in</h2>
+  <h2>Two-Factor Authentication</h2>
   {% if g.user.totp_secret %}
-    <p class="push-state ok">On since {{ g.user.totp_since | dt }}. Logging in asks for a code from your authenticator app after the password.</p>
+    <p class="push-state ok">On since {{ g.user.totp_since | dt }}.</p>
     {% if totp_codes %}
-      <div class="review-why codes-once"><strong>Your backup codes (shown only now)</strong>
-        <p>Each works once, if your phone is lost. Print them or write them down and keep them somewhere safe.</p>
+      <div class="review-why codes-once"><strong>Backup Codes (shown once)</strong>
+        <p>Use one if you lose your phone. Each works once. Keep them somewhere safe.</p>
         <ul class="backup-codes">{% for c in totp_codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul></div>
     {% else %}
-      <p class="muted">{{ totp_left }} backup code{{ '' if totp_left == 1 else 's' }} left.</p>
+      <p class="muted">{{ totp_left }} backup code{{ '' if totp_left == 1 else 's' }} left</p>
     {% endif %}
     <div class="grid-2">
       <form method="post" action="{{ url_for(ep + '.two_step_codes') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field"><label for="codes-pw">Your password</label><input id="codes-pw" name="password" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="codes-pw">Password</label><input id="codes-pw" name="password" type="password" autocomplete="current-password" required></div>
         <button class="btn btn-ghost btn-sm" type="submit">New Backup Codes</button>
       </form>
       <form method="post" action="{{ url_for(ep + '.two_step_off') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field"><label for="off-pw">Your password</label><input id="off-pw" name="password" type="password" autocomplete="current-password" required></div>
-        <div class="field"><label for="off-code">Code from the app</label><input id="off-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
-        <button class="btn btn-ghost btn-sm" type="submit">Turn Off Two-Step Sign-In</button>
+        <div class="field"><label for="off-pw">Password</label><input id="off-pw" name="password" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="off-code">Verification Code</label><input id="off-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
+        <button class="btn btn-ghost btn-sm" type="submit">Turn Off Two-Factor Authentication</button>
       </form>
     </div>
   {% elif totp_setup %}
     <ol class="steps">
-      <li>Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, Apple's Passwords or Authy) and add an account.</li>
-      <li>Scan this QR code{% if not totp_setup.qr %} (or type the key below){% endif %}:</li>
+      <li>Open an authenticator app on your phone.</li>
+      <li>Scan this code{% if not totp_setup.qr %}, or enter the key below{% endif %}.</li>
     </ol>
     {% if totp_setup.qr %}<div class="qr">{{ totp_setup.qr | safe }}</div>{% endif %}
-    <p class="muted">Or type this key in the app: <code class="setup-key">{{ totp_setup.secret }}</code></p>
+    <p class="muted">Setup key: <code class="setup-key">{{ totp_setup.secret }}</code></p>
     <form method="post" action="{{ url_for(ep + '.two_step_confirm') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label for="setup-code">3. Enter the 6-digit code the app shows</label>
+      <div class="field"><label for="setup-code">3. Enter the 6-digit code</label>
         <input id="setup-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
       <div class="push-actions"><button class="btn btn-primary" type="submit">Turn On</button></div>
     </form>
@@ -83,10 +83,10 @@
       <button class="btn btn-ghost btn-sm" type="submit">Cancel</button>
     </form>
   {% else %}
-    <p class="muted">After your password, RoadSense also asks for a 6-digit code from an app on your phone. Someone who learns your password still can't sign in as you. The app works without the internet.{% if g.user.google_sub %} It is asked after Continue with Google too.{% endif %}</p>
+    <p class="muted">Ask for a code from your phone after your password, so no one else can sign in with it.</p>
     <form method="post" action="{{ url_for(ep + '.two_step_start') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn btn-primary" type="submit">Set Up Two-Step Sign-In</button>
+      <button class="btn btn-primary" type="submit">Set Up Two-Factor Authentication</button>
     </form>
   {% endif %}
 </section>

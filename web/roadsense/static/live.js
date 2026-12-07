@@ -36,7 +36,7 @@
     else mode = "playing";
     if (stage.getAttribute("data-mode") !== mode) stage.setAttribute("data-mode", mode);
     if (loadText) loadText.textContent = mode === "reconnecting" ? "Camera reconnecting…" : "Connecting…";
-    if (offSub) offSub.textContent = dev.running ? "The camera and microphone are reconnecting." : "It starts when the detector is running.";
+    if (offSub) offSub.textContent = dev.running ? "Reconnecting camera and microphone…" : "Starts when the detector is running.";
   }
 
   /* ---- camera and microphone status, every 5 s ---- */
@@ -78,7 +78,7 @@
     if (img || !mjpegUrl) return;
     img = new Image();
     img.className = "live-img";
-    img.alt = "Live view of the monitored road (picture only)";
+    img.alt = "Live feed (no sound)";
     img.onload = function () { streamOk = true; stage.classList.add("picture-only"); render(); };
     img.onerror = function () { if (img) img.remove(); img = null; };
     img.src = mjpegUrl;

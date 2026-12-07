@@ -41,7 +41,7 @@
         <td class="num">{% if v.type == 'speeding' %}{{ '%.1f' | format(v.speed_kmh) }} km/h{% elif v.db_level %}{{ '%.1f' | format(v.db_level) }} dB{% else %}-{% endif %}</td>
         <td><span class="chip chip-{{ v.status }}">{{ v.status | label }}</span></td>
         <td class="actions">
-          <form class="inline" method="post" action="{{ url_for('admin.delete_violation', vid=v.id) }}" data-confirm="This removes the {{ v.type }} violation {{ v.record_id or v.id }}. You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="Delete this {{ v.type }} violation?" data-confirm-ok="Delete" data-confirm-tone="danger">
+          <form class="inline" method="post" action="{{ url_for('admin.delete_violation', vid=v.id) }}" data-confirm="You can undo for {{ undo_seconds }} seconds." data-confirm-title="Delete {{ v.record_id or v.id }}?" data-confirm-ok="Delete" data-confirm-tone="danger">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
             <button class="btn btn-ghost btn-sm btn-danger btn-icon" type="submit" title="Delete" aria-label="Delete violation {{ v.record_id or v.id }}">{{ trash() }}</button>
@@ -57,23 +57,23 @@
     {% if page < pages %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.violations', page=page + 1, **args) }}">Next</a>{% endif %}
   </div>
   {% else %}
-    <p class="empty">No violations match these filters.</p>
+    <p class="empty">No Results</p>
   {% endif %}
 </section>
 {% if total %}
 <section class="panel">
-  <h2>Delete records</h2>
-  <p class="muted">Deletes all {{ total }} record{{ '' if total == 1 else 's' }} that match the filters above, together with their photos, appeals and text message logs. Clear the filters first to delete everything. You can undo it for {{ undo_seconds }} seconds afterwards. Use it to remove test data.</p>
+  <h2>Delete Records</h2>
+  <p class="muted">Deletes the {{ total }} record{{ '' if total == 1 else 's' }} shown, with photos, appeals and message logs. You can undo for {{ undo_seconds }} seconds.</p>
   {#- the bold title names what is deleted: "Delete this speeding violation?", "Delete this honking violation?",
       or, when both kinds are there, "Delete this speeding and honking violation?" (plural when there are more) #}
   {%- set kinds = 'speeding and honking' if n_speeding and n_honking else ('speeding' if n_speeding else 'honking') %}
   {%- set one_each = total == 1 or (n_speeding == 1 and n_honking == 1) %}
   {%- set delete_title = ('Delete this ' ~ kinds ~ ' violation?') if one_each else ('Delete these ' ~ kinds ~ ' violations?') %}
-  <form method="post" action="{{ url_for('admin.delete_matching_violations') }}" data-confirm="This removes {{ violation_count(n_speeding, n_honking) }}. You can undo it for {{ undo_seconds }} seconds afterwards." data-confirm-title="{{ delete_title }}" data-confirm-ok="Delete all" data-confirm-tone="danger">
+  <form method="post" action="{{ url_for('admin.delete_matching_violations') }}" data-confirm="{{ violation_count(n_speeding, n_honking) | capitalize }}. You can undo for {{ undo_seconds }} seconds." data-confirm-title="{{ delete_title }}" data-confirm-ok="Delete All" data-confirm-tone="danger">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% for k, val in args.items() %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endfor %}
-    <div class="field"><label for="confirm">Type DELETE to confirm</label><input id="confirm" name="confirm" type="text" autocomplete="off" placeholder="DELETE"></div>
-    <button class="btn btn-danger" type="submit">{{ trash() }}Delete {{ total }} record{{ '' if total == 1 else 's' }}</button>
+    <div class="field"><label for="confirm">Type DELETE to Confirm</label><input id="confirm" name="confirm" type="text" autocomplete="off" placeholder="DELETE"></div>
+    <button class="btn btn-danger" type="submit">{{ trash() }}Delete {{ total }} Record{{ '' if total == 1 else 's' }}</button>
   </form>
 </section>
 {% endif %}

@@ -48,52 +48,51 @@ def review_reasons(r, registered_type=None):
     the camera moved, a plate read on one frame or not in a Philippine format). What it still sends and can be wrong
     about at a school gate is caught here."""
     if db.get_setting("review_mode", "auto") == "all":
-        return ["Every record is checked by an administrator (Settings)."]
+        return ["Settings require review of every record."]
     why = []
     vtype = r.get("type")
     if vtype == "honking":
         source = r.get("horn_source")
         if source == "none":
-            why.append("A horn was heard but no vehicle was in view.")
+            why.append("No vehicle in view.")
         elif source == "several":
-            why.append("Several vehicles were in view: one microphone cannot tell which one honked "
-                       "(the car behind often honks at the one in front).")
+            why.append("Several vehicles in view. Unclear which one honked.")
         elif source == "entering":
-            why.append("It honked before it came into view.")
+            why.append("Honked before coming into view.")
         score, need = r.get("horn_score"), _setting_number("horn_min_score", None)
         if score is None:
-            why.append("The sound model did not score this horn.")
+            why.append("No horn score.")
         elif need is not None and score < need:
-            why.append(f"The horn score {score:.2f} is below the {need:.2f} set.")
+            why.append(f"Horn score {score:.0%}, below {need:.0%}.")
         note = (r.get("sound_note") or "").lower()
         if any(s in note for s in SIRENS):
-            why.append("The sound model also heard a siren: it may be an emergency vehicle.")
+            why.append("Siren heard. May be an emergency vehicle.")
     elif vtype == "speeding":
         speed, limit = r.get("speed_kmh"), r.get("speed_limit")
         if speed is not None and speed > _setting_number("speed_max_plausible", 60):
-            why.append(f"{speed:.0f} km/h is not believable at the gate: the tracking may have slipped.")
+            why.append(f"{speed:.0f} km/h is unlikely. Tracking may have slipped.")
         if r.get("overlapped"):
-            why.append("It crossed paths with another vehicle while it was measured: the two could have been mixed up.")
+            why.append("Crossed another vehicle while measured. They may be mixed up.")
         low = r.get("speed_low_kmh")
         if speed is not None and limit is not None:
             if low is not None and low > 0:
                 if low <= limit:
-                    why.append(f"It may have been within the limit: the speed could be as low as {low:.1f} km/h.")
+                    why.append(f"May be within the limit (as low as {low:.1f} km/h).")
             elif speed < limit + _setting_number("speed_auto_margin", 5):
-                why.append(f"Only {speed - limit:.1f} km/h over the limit: within what the camera can misjudge.")
+                why.append(f"Only {speed - limit:.1f} km/h over. Within the camera’s margin of error.")
     plate = r.get("plate")
     if plate and registered_type is not None:      # someone would be texted: the plate must be right
         conf, need = r.get("plate_confidence"), _setting_number("plate_min_conf", 0.90)
         if conf is not None and conf < need:
-            why.append(f"The plate was read with {conf:.2f} confidence ({need:.2f} needed).")
+            why.append(f"Plate {conf:.0%} sure ({need:.0%} needed).")
         reads = r.get("plate_reads")
         if reads is not None and reads < 2:
-            why.append("The plate was read on one frame only.")
+            why.append("Plate read on one frame only.")
         # (only a plain car or motorcycle is compared: "other" covers tricycles, which carry motorcycle plates,
         # as well as trucks and jeepneys)
         seen = r.get("vehicle_class")
         if seen in ("car", "motorcycle") and registered_type in ("car", "motorcycle") and seen != registered_type:
-            why.append(f"The camera saw a {seen}, but {plate} is registered as a {registered_type}.")
+            why.append(f"Looks like a {seen}, but {plate} is registered as a {registered_type}.")
     return why
 
 
@@ -125,11 +124,11 @@ def review_digest():
     if len(rows) == 1:
         what = "Horn" if first["type"] == "honking" else "Speeding"
         text = (f"RoadSense: {what} record {first['record_id']}"
-                f"{' (' + utils.format_plate(first['plate']) + ')' if first['plate'] else ''} needs your review: "
+                f"{' (' + utils.format_plate(first['plate']) + ')' if first['plate'] else ''} needs review: "
                 f"{(first['review_reason'] or '').split('. ')[0].rstrip('.')}.")
         link = f"{base}/admin/violations/{first['id']}" if base else ""
     else:
-        text = f"RoadSense: {len(rows)} new records need your review ({waiting} waiting)."
+        text = f"RoadSense: {len(rows)} new records need review ({waiting} waiting)."
         link = f"{base}/admin/" if base else ""
     if link:
         text += f" {link}"
@@ -177,8 +176,8 @@ def summary(sms_status, email_status):
     """One plain sentence for the administrator about what really went out."""
     def say(kind, st):
         return {"sent": f"{kind} sent", "queued": f"{kind} waiting for the internet",
-                "failed": f"{kind} not delivered", "logged": f"{kind} in test mode (logged, not sent)",
-                "skipped": f"{kind} turned off", "no_phone": "no mobile number", "no_email": "no email address"
+                "failed": f"{kind} not delivered", "logged": f"{kind} in test mode",
+                "skipped": f"{kind} off", "no_phone": "no mobile number", "no_email": "no email address"
                 }.get(st, f"{kind} not sent")
     return f"{say('Text', sms_status)}; {say('email', email_status)}."
 
