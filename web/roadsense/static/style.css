@@ -2770,7 +2770,10 @@ html[data-theme=dark] .faceid-msg.bad { color: #ff8a96; }
 }
 /* the large title and the small one move as one (app.html): no slide or blur of their own then */
 html.title-morph .nav-title { translate: none; filter: none; transition: margin-top .5s var(--spring-bouncy);
-  opacity: 0; transform-origin: 0 0; will-change: transform, opacity; }     /* (app.html moves it, with the scroll) */
+  opacity: 0; transform-origin: 0 0; }     /* (app.html moves it, with the scroll; no will-change: as its own layer
+                                              the browser enlarged a picture of the small title, which looked soft) */
+/* the bar's frosted edge follows the scroll (app.html sets --edge), coming in as the title goes up into the bar */
+html .navbar.edge-live::before { opacity: var(--edge, 0); transition: none; }
 html.title-morph .main .page-head h1 { will-change: opacity; }
 @media (max-width: 900px) { html.title-morph.island-on .nav-title { opacity: 0 !important; } }
 
@@ -2894,3 +2897,61 @@ html[data-theme=dark] .faceid-note { color: #f6deb0;
 /* a page's title, large or in the bar, in Apple's own label colour: black, or white in Dark Mode */
 .page-head h1, .nav-title { color: #000; }
 html[data-theme=dark] .page-head h1, html[data-theme=dark] .nav-title { color: #fff; }
+
+/* ---------- the ambient background (ambient.js), as Apple Music does it ----------
+   Four soft pools of colour drift slowly behind every page, each on its own long loop, so the glass and the gaps
+   between the panels catch a little light that never quite repeats. On a violation the colours come from its
+   evidence photo, the way Apple Music takes them from the album cover, and change over smoothly from the last page.
+   Only transforms move (the browser's compositor does that without redrawing), they stop while the tab is hidden,
+   and with Reduce Motion on the colour stays and nothing moves. */
+@property --amb1 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --amb2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --amb3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --amb4 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hov { syntax: "<number>"; inherits: false; initial-value: 0; }
+:root {
+  --amb1: rgba(110, 160, 255, .30); --amb2: rgba(255, 168, 205, .24); --amb3: rgba(255, 196, 140, .24); --amb4: rgba(160, 135, 255, .27);
+  --amb-glow: 0 122 255;
+  transition: --amb1 1.8s ease, --amb2 1.8s ease, --amb3 1.8s ease, --amb4 1.8s ease;
+}
+html[data-theme=dark] {
+  --amb1: rgba(40, 95, 225, .36); --amb2: rgba(175, 50, 130, .28); --amb3: rgba(205, 115, 40, .22); --amb4: rgba(110, 70, 225, .34);
+  --amb-glow: 255 255 255;
+}
+#rs-amb { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; contain: strict; }
+#rs-amb i {
+  position: absolute; display: block; width: 72vmax; height: 72vmax; border-radius: 50%; will-change: transform;
+  animation: amb-1 var(--d, 50s) ease-in-out calc(var(--amb-t, 0s) - var(--o, 0s)) infinite alternate;
+}
+#rs-amb i:nth-child(1) { left: -26vmax; top: -30vmax; background: radial-gradient(closest-side, var(--amb1), transparent); --d: 46s; }
+#rs-amb i:nth-child(2) { right: -26vmax; top: -32vmax; background: radial-gradient(closest-side, var(--amb2), transparent); --d: 58s; --o: 11s; animation-name: amb-2; }
+#rs-amb i:nth-child(3) { right: -28vmax; bottom: -32vmax; background: radial-gradient(closest-side, var(--amb3), transparent); --d: 52s; --o: 23s; animation-name: amb-3; }
+#rs-amb i:nth-child(4) { left: -28vmax; bottom: -30vmax; background: radial-gradient(closest-side, var(--amb4), transparent); --d: 64s; --o: 37s; animation-name: amb-4; }
+@keyframes amb-1 { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(20vmax, 12vmax) scale(1.16); } 100% { transform: translate(6vmax, 26vmax) scale(.92); } }
+@keyframes amb-2 { 0% { transform: translate(0, 0) scale(1.06); } 50% { transform: translate(-18vmax, 16vmax) scale(.9); } 100% { transform: translate(-28vmax, 4vmax) scale(1.14); } }
+@keyframes amb-3 { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-16vmax, -18vmax) scale(1.18); } 100% { transform: translate(-4vmax, -28vmax) scale(.94); } }
+@keyframes amb-4 { 0% { transform: translate(0, 0) scale(.96); } 50% { transform: translate(22vmax, -10vmax) scale(1.12); } 100% { transform: translate(28vmax, -24vmax) scale(1); } }
+html.amb-still #rs-amb i { animation-play-state: paused; }
+body:has(.hero) #rs-amb, html.app-close #rs-amb { display: none; }      /* the landing page has its own brighter colour */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { #rs-amb { opacity: .45; } }
+@media print { #rs-amb { display: none; } }
+
+/* The light under the pointer, as on Apple Vision Pro: a faint glow on the panel you point at, following the pointer
+   and fading in and out. It takes the page's colour (the photo's, on a violation); in dark mode it is white. */
+.panel, .stat {
+  background-image: radial-gradient(560px circle at var(--hx, 50%) var(--hy, 50%), rgb(var(--amb-glow) / calc(var(--hov) * .065)), transparent 70%);
+  transition: --hov .45s ease;
+}
+html[data-theme=dark] .panel, html[data-theme=dark] .stat {
+  background-image: radial-gradient(560px circle at var(--hx, 50%) var(--hy, 50%), rgb(var(--amb-glow) / calc(var(--hov) * .055)), transparent 70%);
+}
+.panel.lit, .stat.lit { --hov: 1; }
+
+/* The photo viewer keeps the room of the page's scroll bar (_zoom.html), so nothing moves sideways; that strip
+   darkens and clears along with the frosted backdrop. */
+body { transition: background-color .38s var(--spring-smooth); }
+html.zoomed body { background-color: color-mix(in srgb, var(--paper) 26%, rgb(12, 14, 17)); }
+
+/* The black sheet over the window while a video goes into or out of full screen (player.js) */
+.fs-shade { position: fixed; inset: 0; z-index: 2147483646; display: none; background: #000; pointer-events: none; }
+.fs-shade.on { display: block; }

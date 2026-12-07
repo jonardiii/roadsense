@@ -65,9 +65,17 @@
       return c.toDataURL("image/jpeg", 0.85);
     } catch (e) { return ""; }
   }
+  // The page under the picture must not scroll, but taking its scroll bar away made the page (and the Dynamic Island,
+  // centred on the window) jump sideways by half the bar's width, and back on close. The bar's room is kept instead;
+  // style.css darkens that strip along with the backdrop.
+  function lock(on) {
+    var d = document.documentElement;
+    if (on) { if (innerWidth - d.clientWidth > 0) d.style.scrollbarGutter = "stable"; document.body.style.overflow = "hidden"; }
+    else { document.body.style.overflow = ""; d.style.scrollbarGutter = ""; }
+  }
   var landing = 0;
   function open(src, isVideo, time, source) {
-    if (closing) finish();
+    if (closing) { var sv = sourceVideo; finish(); sourceVideo = sv; }   // (finish forgets the video just chosen)
     stage.innerHTML = "";
     item = document.createElement(isVideo ? "video" : "img");
     item.className = "item"; item.draggable = false;
@@ -75,6 +83,7 @@
     ratio = r && r.width && r.height ? r.width / r.height : ratio;
     if (isVideo) {
       if (sourceVideo && sourceVideo.videoWidth) { ratio = sourceVideo.videoWidth / sourceVideo.videoHeight; item.poster = frameOf(sourceVideo); }
+      item.rsSource = sourceVideo;              // (the island names it after the page's video: island.js)
       item.src = src; item.autoplay = true; item.loop = true; item.muted = false; item.playsInline = true;
       item.addEventListener("loadedmetadata", function () { if (time) item.currentTime = time; });
       // glass controls that stay put while the picture is zoomed (the browser's own controls if the script is missing)
@@ -84,7 +93,7 @@
       if (source && source.naturalWidth) ratio = source.naturalWidth / source.naturalHeight;
     }
     stage.appendChild(item); s = 1; x = 0; y = 0; fit(); apply();
-    box.classList.add("on"); document.body.style.overflow = "hidden"; document.documentElement.classList.add("zoomed");
+    box.classList.add("on"); lock(true); document.documentElement.classList.add("zoomed");
     from = visible(r) ? source : null;
     void box.offsetWidth;                        // (so the backdrop and the controls fade in, not just appear)
     box.classList.add("shown");
@@ -99,7 +108,7 @@
   }
   function finish() {
     closing = false;
-    box.classList.remove("on", "shown", "closing", "landing"); stage.innerHTML = ""; item = null; document.body.style.overflow = "";
+    box.classList.remove("on", "shown", "closing", "landing"); stage.innerHTML = ""; item = null; lock(false);
     document.documentElement.classList.remove("zoomed"); clearTimeout(landing);
     var b = box.querySelector(".gbar"); if (b) b.remove();
     if (from) from.style.visibility = "";
@@ -111,7 +120,10 @@
     if (sourceVideo && item.tagName === "VIDEO" && isFinite(item.currentTime)) {
       try { sourceVideo.currentTime = item.currentTime; } catch (e) {}   // the page's video lands on the same moment
     }
+    // a video that was playing carries on in the page as it closes, as on an iPhone (and the island stays with it)
+    var resume = item.tagName === "VIDEO" && !item.paused && !item.ended && sourceVideo;
     if (item.tagName === "VIDEO") item.pause();
+    if (resume) { var pv = sourceVideo.play(); if (pv && pv.catch) pv.catch(function () {}); }
     box.classList.add("closing"); box.classList.remove("shown");
     // the page's top bar (its title and blur) comes back with the rest of the page, under the fading backdrop; once
     // the backdrop has mostly faded, the photo goes under that bar for the rest of its way back, where it sits on the page

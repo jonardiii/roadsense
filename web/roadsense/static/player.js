@@ -135,6 +135,47 @@
   }
 
   // The glass bar for one <video> or <audio>. `host` is the element that goes full screen (video only).
+  /* A black sheet over the window while the browser goes into or out of full screen. The browser first resizes the
+     whole page to the screen and only then hands the screen to the video (and on the way out the other way round),
+     so for a moment the website itself showed at full-screen size behind it. The sheet hides that moment. Where
+     the video is in view, the sheet has a hole for it, so only the page goes dark around it, as in QuickTime. */
+  var fsShade = (function () {
+    var s = null, raf = 0;
+    function make() {
+      if (!s) { s = document.createElement("div"); s.className = "fs-shade"; s.setAttribute("aria-hidden", "true"); document.body.appendChild(s); }
+      return s;
+    }
+    function cut(r) {                     // the hole, in window pixels (none: all black)
+      if (!r || !r.width) { s.style.clipPath = ""; return; }
+      s.style.clipPath = "path(evenodd, 'M-10 -10H99999V99999H-10Z M" + r.left.toFixed(1) + " " + r.top.toFixed(1) + "h" + r.width.toFixed(1) +
+                         "v" + r.height.toFixed(1) + "h" + (-r.width).toFixed(1) + "Z')";
+    }
+    function closeHole() { if (s) cut(null); }   // the page changes size: the hole would show it
+    return {
+      on: function (around) {
+        make(); cancelAnimationFrame(raf);
+        s.style.opacity = "1"; s.classList.add("on");
+        cut(around ? around.getBoundingClientRect() : null);
+        if (around) window.addEventListener("resize", closeHole, { once: true });
+      },
+      off: function (follow, ms) {        // fades away over ms, keeping a hole where `follow` is as it moves
+        if (!s || !s.classList.contains("on")) return;
+        window.removeEventListener("resize", closeHole);
+        cancelAnimationFrame(raf);
+        var t0 = 0;
+        var step = function (now) {
+          if (!t0) t0 = now;
+          var k = ms ? Math.min(1, (now - t0) / ms) : 1;
+          s.style.opacity = String(1 - k * k * (3 - 2 * k));
+          cut(follow ? follow.getBoundingClientRect() : null);
+          if (k < 1) raf = requestAnimationFrame(step);
+          else { raf = 0; s.classList.remove("on"); s.style.clipPath = ""; }
+        };
+        if (ms) raf = requestAnimationFrame(step); else step(1);
+      }
+    };
+  })();
+
   function makeBar(media, host) {
     var isVideo = media.tagName === "VIDEO";
     var live = media.hasAttribute("data-live");
@@ -290,26 +331,42 @@
         was = onScreen({ left: r.left, top: r.top, width: r.width, height: r.height });
         was.radius = parseFloat(getComputedStyle(host).borderTopLeftRadius) || 0;
         host.classList.add("morphing");
+        if (!fs) fsShade.on(host);                  // the page goes dark around the video before the browser resizes it
         var p = fs ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
                    : (host.requestFullscreen || host.webkitRequestFullscreen).call(host);
-        if (p && p.catch) p.catch(function () { was = null; host.classList.remove("morphing"); });
+        if (p && p.catch) p.catch(function () { was = null; host.classList.remove("morphing"); fsShade.off(); });
       });
+      var inFs = false;
       document.addEventListener("fullscreenchange", function () {
         var on = document.fullscreenElement === host;
+        if (!on && !inFs) { if (!was) host.classList.remove("morphing"); return; }   // another video's change
+        inFs = on;
         setIcon(full, on ? "exit" : "full"); full.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+        if (!on) fsShade.on(null);                  // until the window has shrunk back, the page would show at full size
         if (!was && !on && fullAt) {                // left with Esc or the browser's own way: shrink back all the same
           was = fullAt; was.radius = 0; host.classList.add("morphing");
         }
         if (on) { fullAt = null; setTimeout(function () {
           var q = host.getBoundingClientRect(); fullAt = onScreen({ left: q.left, top: q.top, width: q.width, height: q.height }); }, 300); }
         else fullAt = null;
-        if (!was) { host.classList.remove("morphing"); return; }
-        // the window takes a moment to change size: hold the picture back until it has, then move it
-        host.style.opacity = "0";
-        var t = 0, go = function () { window.removeEventListener("resize", go); clearTimeout(t); requestAnimationFrame(function () { host.style.opacity = ""; morph(); }); };
+        var moving = !!was;
+        if (!moving) host.classList.remove("morphing");
+        else host.style.opacity = "0";              // hold the picture back until the window has its new size
+        // the window takes a moment to change size: wait for it, then move the picture and lift the black sheet
+        // (going in, the video and its black backdrop already cover everything; coming out, the page fades in
+        // around the video while it shrinks back into its place)
+        var t = 0, go = function () {
+          window.removeEventListener("resize", go); clearTimeout(t);
+          requestAnimationFrame(function () {
+            host.style.opacity = "";
+            var anim = moving && !calmMotion();
+            morph();
+            if (on) fsShade.off(); else fsShade.off(host, anim ? 520 : 160);
+          });
+        };
         var full2 = window.innerWidth >= screen.width - 1 && window.innerHeight >= screen.height - 1;
         if (on ? full2 : !full2) { go(); return; }   // the window already has its new size
-        t = setTimeout(go, 140);
+        t = setTimeout(go, 160);
         window.addEventListener("resize", go);
       });
     }

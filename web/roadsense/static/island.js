@@ -18,6 +18,9 @@
   var calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var ctx = null, graphs = typeof WeakMap === "function" ? new WeakMap() : null;
   var current = null, island = null, raf = 0, last = 0, quietSince = 0, shown = false, big = false, hideTimer = 0;
+  // after a pause the island stays a moment, as on an iPhone, so a recording handed from the page to the enlarged
+  // view (or back) carries on in it instead of the island folding up and opening again
+  var GRACE = 1100, graceUntil = 0;
   var mode = "media", labelled = null;                                             // "media", or "face" while Face ID runs
   var small = { bars: [], level: [] }, large = { bars: [], level: [] };
   for (var z = 0; z < SMALL; z++) small.level.push(0);
@@ -59,7 +62,8 @@
   // ---------- what is playing ----------
   function what(m) {
     var page = (document.title || "").replace(/\s*\|\s*RoadSense\s*$/, "");
-    if (m.closest && m.closest("#zv")) return ["Video", "video", page];
+    // the enlarged view plays the page's own video: it keeps that video's name, so the island does not change size
+    if (m.closest && m.closest("#zv")) return m.rsSource && m.rsSource !== m ? what(m.rsSource) : ["Video clip", "video", page];
     if (m.hasAttribute("data-live") || m.closest(".live-stage")) return ["Live Feed", "live", "Gate Camera"];
     // the page says what the sound is: "Horn recording" for a honking violation, "Audio recording" otherwise
     if (m.tagName === "AUDIO") return [m.getAttribute("data-isl-title") || "Audio recording", "sound", page];
@@ -253,7 +257,10 @@
   function frame(now) {
     raf = 0;
     var dt = last ? Math.min(100, now - last) : 16; last = now;
-    if (!current || !current.isConnected) { current = null; settle(); return; }
+    if (!current || !current.isConnected) {
+      if (current && now < graceUntil && shown) { flat(small); raf = requestAnimationFrame(frame); return; }
+      current = null; settle(); return;
+    }
     var g = graphs && graphs.get(current), loud = 0;
     if (audible(current)) {
       if (g) {
@@ -264,7 +271,10 @@
       if (loud > 0.012) { quietSince = 0; if (mode === "media") { build(); if (labelled !== current) { label(current); labelled = current; } show(); } }
       else if (!quietSince) quietSince = now;
       else if (now - quietSince > 1400 && !big) hide();             // silent a moment: fold up (not while opened)
-    } else if (!big) { settle(); return; }
+    } else if (!big) {
+      if (now < graceUntil && shown) { flat(small); raf = requestAnimationFrame(frame); return; }   // (paused a moment)
+      settle(); return;
+    }
     if (shown && mode === "media") {
       if (big) { if (audible(current)) feed(large, g && g.large, g, dt, now, BIG); else flat(large); }
       else feed(small, g && g.small, g, dt, now, SMALL);
@@ -280,7 +290,7 @@
     if (!audible(m)) { if (m === current && !big) { settle(); } else if (m === current) paint(); return; }
     graph(m);
     if (ctx && ctx.state === "suspended") ctx.resume().catch(function () {});
-    current = m; quietSince = 0;
+    current = m; quietSince = 0; graceUntil = 0;
     if (!raf) raf = requestAnimationFrame(frame);
   }
   ["play", "playing", "pause", "ended", "volumechange", "emptied", "timeupdate"].forEach(function (type) {
@@ -289,7 +299,10 @@
       if (!m || (m.tagName !== "VIDEO" && m.tagName !== "AUDIO")) return;
       if (type === "timeupdate") { if (m === current) paint(); return; }
       if (type === "ended" || type === "emptied") { if (m === current) { big = false; if (island) island.classList.remove("isl-big"); current = null; settle(); } return; }
-      if (type === "pause") { if (m === current) { if (big) paint(); else settle(); } return; }
+      if (type === "pause") {
+        if (m === current) { if (big) paint(); else { graceUntil = performance.now() + GRACE; if (!raf) raf = requestAnimationFrame(frame); } }
+        return;
+      }
       watch(m);
       if (big) paint();
     }, true);                                                        // (media events do not bubble)

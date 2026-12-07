@@ -141,6 +141,7 @@
         var queued = false, docked = false, k = 0, room = 0, at = { p: 0, start: 0, span: 0 };
         var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (t && h && !calm) d.classList.add("title-morph");
+        bar.classList.add("edge-live");                              // (the bar's blur follows the scroll: style.css)
         /* The page's name moves into the bar, as on iOS, following the scroll itself (so it is as smooth as the finger
            and goes back the same way): as the large title reaches the bar, it becomes the bar's title, which travels
            up from the large title's place and shrinks into the middle of the bar; scrolling back, it travels down and
@@ -164,21 +165,52 @@
           if (need !== room) { room = need; document.body.style.minHeight = "calc(100vh + " + need + "px)"; }
           var now = p > 0.5;
           if (now !== docked) { docked = now; d.classList.toggle("title-docked", now); }
+          // the bar's frosted edge comes in as the title goes into the bar, in step with the scroll, as on iOS (it
+          // used to switch on after two pixels and fade on a timer of its own, over the large title still in place)
+          var edge = h.getBoundingClientRect().height ? ease(clamp(p * 1.2)) : clamp(window.scrollY / 24);
+          bar.style.setProperty("--edge", edge.toFixed(3));
           if (!d.classList.contains("title-morph")) return;
           // where the bar's title sits by itself, and how much bigger the large one is (measured once, and again
           // when the window changes: reading styles on every frame made the scroll stutter)
           if (!k) k = (parseFloat(getComputedStyle(h).fontSize) || 34) / (parseFloat(getComputedStyle(t).fontSize) || 17);
+          // first the hand-over, with the bar's title lying exactly on the large one (same letters, same place), and
+          // only then the move: moving while both showed drew the name twice, a little apart, for a moment
+          var e = ease(clamp((p - 0.1) / 0.9)), s = k + (1 - k) * e;
+          // the bar's title takes on the large title's weight and spacing as it grows into it (the font has every
+          // weight in between), so where one hands over to the other they are the same letters and nothing changes
+          var wt = Math.round(700 - 50 * e), ls = (-0.03 + 0.015 * e).toFixed(4) + "em";
+          if (t.rsWt !== wt) { t.rsWt = wt; t.style.fontWeight = wt; }
+          if (t.rsLs !== ls) { t.rsLs = ls; t.style.letterSpacing = ls; }
           var bx = br.left + t.offsetLeft, by = br.top + t.offsetTop;
-          var e = ease(p), s = k + (1 - k) * e;
           var dx = (r.left - bx) * (1 - e), dy = (r.top + (r.height - t.offsetHeight * k) / 2 - by) * (1 - e);
-          var shown = clamp(p / 0.08);                               // the hand-over: only at the very start
-          // straight onto the two titles, as a transform and an opacity: the graphics card moves them, nothing
-          // else on the page is touched
-          t.style.opacity = shown.toFixed(3);
-          t.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0) scale(" + s.toFixed(4) + ")";
+          var shown = clamp(p / 0.1);                                // the hand-over: only at the very start
+          // a flat (2D) transform, so the browser draws the letters at the size they are shown: as a 3D layer it
+          // enlarged a picture of the small title, which looked soft and grey until the real large title came back
+          t.style.opacity = p > 0.002 ? "1" : "0";                   // (on top, whole: the large one fades out under it)
+          t.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
           h.style.opacity = (1 - shown).toFixed(3);
         }
         window.addEventListener("scroll", function () { if (!queued) { queued = true; requestAnimationFrame(look); } }, { passive: true });
+        /* Letting go halfway, the page glides the rest of the way as an iPhone's does: quick at first, then easing
+           softly into place (a damped spring), instead of the browser's own stiff smooth scroll. Any wheel, touch or
+           key stops it at once, so it never fights you. */
+        var gliding = 0;
+        function stopGlide() { if (gliding) { cancelAnimationFrame(gliding); gliding = 0; } }
+        function glide(to) {
+          stopGlide();
+          var from = window.scrollY, dist = to - from, t0 = 0, W = 15;          // (W: how quickly it settles)
+          if (Math.abs(dist) < 1) return;
+          gliding = requestAnimationFrame(function step(now) {
+            if (!t0) t0 = now;
+            var x = (now - t0) / 1000, k2 = 1 - (1 + W * x) * Math.exp(-W * x);   // a critically damped spring
+            if (x > 0.7) k2 = 1;
+            window.scrollTo({ top: from + dist * k2, behavior: "instant" });
+            gliding = k2 < 1 ? requestAnimationFrame(step) : 0;
+          });
+        }
+        ["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (ev) {
+          window.addEventListener(ev, stopGlide, { passive: true, capture: true });
+        });
         window.addEventListener("resize", function () { k = 0; look(); });
         // The bar itself can move without a scroll: when the Dynamic Island shows or folds up, the bar grows or shrinks
         // on a spring to keep the title clear of it. The title is placed from the bar, so it follows the bar every
@@ -205,8 +237,8 @@
         // to whichever side is nearer, the title all the way into the bar or all the way back
         window.addEventListener("scrollend", function () {
           look();
-          if (calm || !d.classList.contains("title-morph") || at.p <= 0.001 || at.p >= 0.999) return;
-          window.scrollTo({ top: at.p >= 0.5 ? at.start + at.span : at.start, behavior: "smooth" });
+          if (gliding || calm || !d.classList.contains("title-morph") || at.p <= 0.001 || at.p >= 0.999) return;
+          glide(at.p >= 0.5 ? at.start + at.span : at.start);
         });
         look();
       })();

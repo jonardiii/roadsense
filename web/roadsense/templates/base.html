@@ -133,10 +133,10 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg', v='1') }}">
   <script>if (/Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent)) document.documentElement.classList.add("apple");</script>
   <link rel="preload" href="/static/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='glass124') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='glass126') }}">
   <script src="{{ url_for('static', filename='glass.js', v='40') }}" defer></script>
-  <script src="{{ url_for('static', filename='player.js', v='10') }}" defer></script>
-  <script src="{{ url_for('static', filename='island.js', v='6') }}" defer></script>
+  <script src="{{ url_for('static', filename='player.js', v='11') }}" defer></script>
+  <script src="{{ url_for('static', filename='island.js', v='7') }}" defer></script>
   <script src="{{ url_for('static', filename='face.js', v='23') }}" defer></script>
   <script src="{{ url_for('static', filename='confirm.js', v='7') }}" defer></script>
   <script src="{{ url_for('static', filename='select.js', v='11') }}" defer></script>
@@ -145,10 +145,15 @@
   <script src="{{ url_for('static', filename='theme.js', v='2') }}" defer></script>
   <script src="{{ url_for('static', filename='undo.js', v='3') }}" defer></script>
   <script src="{{ url_for('static', filename='banners.js', v='11') }}" defer></script>
+  <script src="{{ url_for('static', filename='ambient.js', v='1') }}" defer></script>
   {% block head_extra %}{% endblock %}
 </head>
 <body>
 {% include "_flash.html" %}
+{# The moving colour behind every page, as Apple Music does it (style.css, ambient.js). Its drift is timed by the
+   clock, so going from page to page it carries on where it was rather than starting over. #}
+<div id="rs-amb" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<script>document.getElementById("rs-amb").style.setProperty("--amb-t", -(Date.now() / 1000 % 3600).toFixed(2) + "s");</script>
 {% block body %}{% endblock %}
 <div id="rs-end" aria-hidden="true"></div>
 </body>
