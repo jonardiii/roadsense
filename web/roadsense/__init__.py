@@ -78,6 +78,7 @@ def create_app(test_config=None):
     app.add_template_filter(utils.fmt_day, "day")
     app.add_template_filter(utils.fmt_when, "when")
     app.add_template_filter(utils.label, "label")
+    app.add_template_filter(utils.sounds, "sounds")
     app.add_template_filter(utils.format_plate, "plate")
     app.add_template_filter(utils.next_step, "next_step")
 

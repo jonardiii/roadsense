@@ -171,7 +171,8 @@ def main():
                                    YoloTracker(cfg.model, cfg.device, cfg.plate_cam_imgsz, cfg.plate_cam_conf, cfg.iou,
                                                cfg.vehicle_classes, cfg.tracker, low_light_luma=cfg.low_light_luma),
                                    plate_reader, area=cfg.plate_cam_area or None, lag_s=cfg.plate_cam_lag_s,
-                                   camera_audio_off=cfg.camera_audio_off).start()
+                                   camera_audio_off=cfg.camera_audio_off, every_n=cfg.plate_cam_every_n,
+                                   only_when_needed=cfg.plate_cam_only_when_needed).start()
             log.info("Plate camera on: plates are also read on its closer view (%s).",
                      "a video file" if platecam.is_file else "second stream")
     clips = None
@@ -210,6 +211,8 @@ def main():
                         if cfg.horn_zone_only else None,
                         horn_lookahead_s=cfg.horn_lookahead_s, report_unseen_horns=cfg.horn_report_unseen)
     pipeline.flag_on_lower_bound = cfg.flag_on_lower_bound
+    if platecam:
+        pipeline.plate_view = platecam.picture_near     # the plate camera's picture on every evidence photo
     pipeline.speed_tolerance_pct = cfg.speed_tolerance_pct
     pipeline.photo_drawer = lambda image, tracks, focus: draw_preview(image, pipeline, calibration, tracks, focus, cfg.show_zone)
     listener = None
@@ -367,7 +370,7 @@ def main():
                                                   if monitor.moved and cfg.hold_speed_if_camera_moved else None)
                 pipeline.process(frame.image, frame.t, frame.wall)
                 if platecam:
-                    platecam.step(pipeline.track_log, frame.t, frame.image)
+                    platecam.step(pipeline.track_log, frame.t, frame.image, frame.wall)
                 frames += 1
                 now = time.monotonic()
                 if now - fps_since >= 5:
@@ -445,8 +448,9 @@ def main():
         source.close()
         if platecam:
             platecam.close()
-            log.info("Plate camera: %d pictures read, %d sightings of vehicles linked to the main camera's (%s).",
-                     platecam.stats["frames"], platecam.stats["linked"],
+            log.info("Plate camera: %d pictures searched (%d skipped), %d sightings of vehicles "
+                     "linked to the main camera's (%s).",
+                     platecam.stats["frames"], platecam.stats.get("skipped", 0), platecam.stats["linked"],
                      f"view {platecam.how}" if platecam.H is not None else "its view was never found")
         if live:
             live.close()

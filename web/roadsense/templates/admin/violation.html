@@ -36,7 +36,7 @@
     {% endif %}
     {% if v.audio_path %}
       <h2 style="margin-top:1rem">Sound from the microphone</h2>
-      <audio controls preload="metadata" style="width:100%" src="{{ url_for('admin.sound', vid=v.id) }}"></audio>
+      <audio controls preload="metadata" data-isl-title="{{ 'Horn recording' if v.type == 'honking' else 'Audio recording' }}" style="width:100%" src="{{ url_for('admin.sound', vid=v.id) }}"></audio>
       <p class="muted">The same 10 seconds, recorded by the external microphone only{% if v.type == 'honking' %}. Listen for the horn{% endif %}.</p>
     {% endif %}
   </section>
@@ -53,7 +53,7 @@
       {% elif v.db_level %}
         <dt>Horn level</dt><dd class="num">{{ '%.1f' | format(v.db_level) }} dB</dd>
       {% endif %}
-      {% if v.sound_note %}<dt>Sound heard</dt><dd>{{ v.sound_note }} <span class="muted">(sound model, score 0 to 1)</span></dd>{% endif %}
+      {% if v.sound_note %}{% set heard = v.sound_note | sounds %}<dt>Sound heard</dt><dd>{% if heard %}<strong>{{ heard.name }}</strong> <span class="muted">&middot; {{ heard.pct }}% match</span>{% if heard.also %}<br><span class="muted">Also sounded like {{ heard.also }}.</span>{% endif %}{% else %}{{ v.sound_note }}{% endif %}</dd>{% endif %}
       <dt>Offense</dt><dd>{{ ('#' ~ v.offense_no) if v.offense_no else '-' }}{% if v.offense_no and not v.plate %} <span class="muted">(plate not read yet, counted on its own)</span>{% elif v.offense_no and not v.user_id %} <span class="muted">(counted by plate, owner not registered)</span>{% endif %}</dd>
       {% if v.auto_sent %}<dt>Checked by</dt><dd>The detector: it was sure{% if v.plate_confidence is not none %} (plate {{ '%.2f' | format(v.plate_confidence) }}{% if v.horn_score is not none %}, horn {{ '%.2f' | format(v.horn_score) }}{% endif %}){% elif v.horn_score is not none %} (horn {{ '%.2f' | format(v.horn_score) }}){% endif %}, so it went out without waiting for an administrator.</dd>{% endif %}
       <dt>SMS</dt><dd>{{ sent_state(v.sms_status) }}</dd>

@@ -195,6 +195,11 @@ Other settings: `plate_cam_imgsz` (960) is the detection size on the plate camer
 second over 2.4 GHz Wi-Fi only: keep the laptop's hotspot or router close, and keep the laptop plugged in,
 since two streams take more of the graphics card.
 
+**If the live feed lags with two cameras.** The plate camera only looks for vehicles while the main camera has one
+where it looks (`plate_cam_only_when_needed`, true), and then on every 2nd picture (`plate_cam_every_n`, 2). Still
+slow: set `plate_cam_every_n` to 3, `plate_cam_imgsz` to 640 (vehicles are big on the telephoto picture), and
+`imgsz` to 960 for the main camera. The fps in the website's status line shows the effect.
+
 ## 6. Horn detection
 
 Plug in the microphone first, then test it on its own (no camera needed):

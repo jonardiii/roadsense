@@ -70,6 +70,8 @@ class Config:
     plate_cam_conf: float = 0.35
     plate_cam_area: list = field(default_factory=list)   # [x1, y1, x2, y2], shares 0-1 of the main picture: where the
                                            # plate camera looks, used only when the two pictures cannot be matched
+    plate_cam_every_n: int = 2             # look for vehicles on every Nth plate-camera picture (1 = all: slower)
+    plate_cam_only_when_needed: bool = True   # only while the main camera has a vehicle where the plate camera looks
     plate_cam_lag_s: float = 0.0           # if the plate camera's picture runs behind the main one, by this much
     live_layout: str = "pip"               # live feed and clips: "pip" main camera with the plate camera in a corner,
                                            # "plate" the plate camera large (handy while aiming it), "main" main only

@@ -259,6 +259,44 @@ def label(value):
     return LABELS.get(value, value)
 
 
+# The sound model's names (AudioSet's) in everyday words.
+SOUND_NAMES = {
+    "vehicle horn, car horn, honking": "Car horn", "air horn, truck horn": "Truck horn", "toot": "Short horn beep",
+    "car alarm": "Car alarm", "train horn": "Train horn", "foghorn": "Foghorn", "bicycle bell": "Bicycle bell",
+    "siren": "Siren", "police car (siren)": "Police siren", "ambulance (siren)": "Ambulance siren",
+    "fire engine, fire truck (siren)": "Fire truck siren", "civil defense siren": "Siren",
+    "emergency vehicle": "Emergency vehicle", "beep, bleep": "Beep", "buzzer": "Buzzer", "alarm": "Alarm",
+    "whistle": "Whistle", "speech": "Someone talking", "music": "Music", "vehicle": "Vehicle", "car": "Car",
+    "engine": "Engine", "motorcycle": "Motorcycle", "truck": "Truck", "bus": "Bus",
+    "traffic noise, roadway noise": "Traffic", "idling": "Engine idling", "accelerating, revving, vroom": "Revving engine",
+}
+
+
+def _sound_name(raw):
+    name = SOUND_NAMES.get(raw.strip().lower())
+    if name:
+        return name
+    plain = re.sub(r"\s*\(.*?\)", "", raw).split(",")[0].strip()
+    return plain[:1].upper() + plain[1:] if plain else raw.strip()
+
+
+def sounds(note):
+    """What the sound model heard, in plain words: {"name": "Car horn", "pct": 75, "also": "truck horn (42%) and
+    short horn beep (18%)"}. None when the note cannot be read (the page then shows it as it is)."""
+    heard = []
+    for part in (note or "").split(";"):
+        m = re.match(r"\s*(.+?)\s+([0-9]*\.?[0-9]+)\s*$", part)
+        if not m:
+            continue
+        score = float(m.group(2))
+        heard.append((_sound_name(m.group(1)), round(score * 100) if score <= 1 else round(score)))
+    if not heard:
+        return None
+    rest = [f"{n.lower() if not n.isupper() else n} ({p}%)" for n, p in heard[1:] if p > 0]
+    also = rest[0] if len(rest) == 1 else (", ".join(rest[:-1]) + " and " + rest[-1] if rest else "")
+    return {"name": heard[0][0], "pct": heard[0][1], "also": also}
+
+
 def one_address():
     """The website has one address on this laptop: http://localhost:<port>. Opened as http://127.0.0.1:<port>, a page
     moves to the same page on localhost. Google's sign-in only accepts the exact return address registered in Google

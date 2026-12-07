@@ -26,7 +26,7 @@
     {% endif %}
     {% if v.audio_path %}
       <h2 style="margin-top:1rem">Sound</h2>
-      <audio controls preload="metadata" style="width:100%" src="{{ url_for('user.sound', vid=v.id) }}"></audio>
+      <audio controls preload="metadata" data-isl-title="{{ 'Horn recording' if v.type == 'honking' else 'Audio recording' }}" style="width:100%" src="{{ url_for('user.sound', vid=v.id) }}"></audio>
     {% endif %}
   </section>
   <section class="panel">

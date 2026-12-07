@@ -110,6 +110,7 @@ class Pipeline:
         # where each vehicle was, frame by frame, for the plate camera to tell which vehicle it sees (platecam.py)
         from .platecam import TrackLog
         self.track_log = TrackLog()
+        self.plate_view = None               # with a plate camera: its picture at a given time (platecam.picture_near)
 
     @property
     def flag_above_kmh(self):
@@ -163,12 +164,12 @@ class Pipeline:
             self._kinds.setdefault(d.track_id, collections.Counter())[d.name] += 1
             area = (x2 - x1) * (y2 - y1)
             if d.track_id not in self._best or area > self._best[d.track_id][0]:
-                self._best[d.track_id] = (area, image, d.box, tracks)
+                self._best[d.track_id] = (area, image, d.box, tracks, stamp)
             self.plates.observe(d.track_id, image, d.box)
             lb = getattr(self.plates, "last_box", lambda _t: None)(d.track_id)
             if lb is not None and lb != self._plate_seen.get(d.track_id):
                 self._plate_seen[d.track_id] = lb      # a new plate box: keep this frame, the box fits it
-                self._plate_frame[d.track_id] = (image, d.box, tracks)
+                self._plate_frame[d.track_id] = (image, d.box, tracks, stamp)
             if x1 <= self.edge_px or x2 >= w - self.edge_px or y2 >= h - self.edge_px:
                 continue  # vehicle partly out of view: its box moves slower than the vehicle does
             reading = self.estimator.update(d.track_id, t, (x1 + x2) / 2.0, y2, (w, h))
@@ -355,6 +356,7 @@ class Pipeline:
         if pic is not None and abs(pic[0] - at) <= 1.5:
             img = pic[1].copy()
             self._label(img, 12, 44, f"HORN {horn.duration_s:.1f} s  no vehicle in view", (0, 140, 255))
+            img = self._close_up(img, None, pic[0])
             ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
             jpeg = buf.tobytes() if ok else None
         fields = {"type": "honking", "horn_source": "none",
@@ -459,8 +461,7 @@ class Pipeline:
                 cv2.rectangle(img, (x1, y1), (x2, y2), colour, 3)
             x1, y1 = int(min(d.box[0] for d in near)), int(min(d.box[1] for d in near))
             self._label(img, x1, y1, note, colour)
-            if track_id is not None:
-                img = self._close_up(img, track_id)
+            img = self._close_up(img, track_id, stamp)
             ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
             jpeg = buf.tobytes() if ok else None
         except Exception:  # noqa: BLE001 - the horn is reported even if its photo could not be made
@@ -497,6 +498,7 @@ class Pipeline:
             return None
         _, image, box = best[:3]
         tracks = best[3] if len(best) > 3 else None
+        shot_at = best[4] if len(best) > 4 else None
         label = f"{reading.speed_kmh:.1f} km/h (limit {self.speed_limit_kmh:g})"
         if getattr(reading, "speed_low_kmh", 0.0):
             label = (f"{reading.speed_kmh:.1f} km/h, at least {reading.speed_low_kmh:.1f} "
@@ -509,7 +511,8 @@ class Pipeline:
             # that plate box was found, so the box sits on the plate. Other vehicles are thin boxes only.
             pf = self._plate_frame.get(reading.track_id)
             if pf is not None:
-                image, box, tracks = pf
+                image, box, tracks = pf[:3]
+                shot_at = pf[3] if len(pf) > 3 else shot_at
             try:
                 drawn = self.photo_drawer(image, tracks, reading.track_id)
             except Exception:  # noqa: BLE001 - fall back to the plain photo
@@ -526,18 +529,24 @@ class Pipeline:
             x1, y1, x2, y2 = (int(v) for v in box)
             cv2.rectangle(img, (x1, y1), (x2, y2), (0, 0, 255), 3)
             self._label(img, x1, y1, label, (0, 0, 255))
-        img = self._close_up(img, reading.track_id)
+        img = self._close_up(img, reading.track_id, shot_at)
         ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
         return buf.tobytes() if ok else None
 
-    def _close_up(self, img, track_id):
-        """With a plate camera: its best close-up of the vehicle, in a corner of the photo."""
-        view = getattr(self.plates, "close_view", lambda _t: None)(track_id)
-        if view is None:
-            return img
+    def _close_up(self, img, track_id, at=None):
+        """With a plate camera: its best close-up of the vehicle in a corner of the photo; without one (a horn with
+        no vehicle, or a vehicle it did not see), its whole picture from the same moment `at`."""
+        view = getattr(self.plates, "close_view", lambda _t: None)(track_id) if track_id is not None else None
         try:
-            from .platecam import with_close_up
-            return with_close_up(img, view)
+            if view is not None:
+                from .platecam import with_close_up
+                return with_close_up(img, view)
+            if self.plate_view is not None and at is not None:
+                picture = self.plate_view(at)
+                if picture is not None:
+                    from .platecam import with_plate_view
+                    return with_plate_view(img, picture)
+            return img
         except Exception:  # noqa: BLE001 - the photo without the close-up
             log.exception("Could not add the plate camera's close-up to the photo")
             return img

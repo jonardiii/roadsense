@@ -159,7 +159,7 @@ def link(mapped, main_tracks, min_overlap=0.35, margin=0.15):
 
 class PlateCamera:
     def __init__(self, source, tracker, reader, area=None, lag_s=0.0, max_gap_s=0.35, refind_s=60.0,
-                 camera_audio_off=True, opener=None):
+                 camera_audio_off=True, opener=None, every_n=1, only_when_needed=False):
         self.source = FrameSource(source, camera_audio_off=camera_audio_off, opener=opener)
         self.is_file = self.source.is_file
         self.tracker = tracker               # its own YoloTracker (its own track numbers)
@@ -168,6 +168,13 @@ class PlateCamera:
         self.lag_s = lag_s                   # added to the plate camera's times to put them on the main camera's
         self.max_gap_s = max_gap_s
         self.refind_s = refind_s
+        # Less work, so the main camera keeps its speed: look for vehicles on only every Nth plate-camera picture,
+        # and only while the main camera has a vehicle where the plate camera looks (most of the time the road is
+        # empty and the second detection would only cost time).
+        self.every_n = max(1, int(every_n))
+        self.only_when_needed = only_when_needed
+        self._n = 0
+        self._misses = 0                     # failed matches in a row: wait longer each time (5, 10, 20, 40, 60 s)
         self.H, self.how = None, None        # plate pixels -> main pixels; "matched" or "set by hand"
         self._find_busy, self._next_find, self._found = False, 0.0, None
         self._shape = None
@@ -180,6 +187,8 @@ class PlateCamera:
         self.picture = None                  # its newest picture with boxes, for the live feed
         self.picture_at = None
         self.stats = {"frames": 0, "linked": 0}
+        self._shots = collections.deque()    # (wall-clock time, smaller picture) twice a second, for evidence photos
+        self._shot_at = -1e18
 
     # ---- the stream ----
     def start(self):
@@ -252,28 +261,46 @@ class PlateCamera:
             elif self.how != "matched":
                 log.info("Found where the plate camera looks in the main picture (%d matching points).", inliers)
             self.H, self.how = H, "matched"
+            self._misses = 0
         elif self.H is None and self.area:
             self.H, self.how = view_from_area(self.area, plate_shape, main_shape), "set by hand"
             log.info("Using plate_cam_area for where the plate camera looks (the pictures could not be matched).")
 
     # ---- each frame ----
-    def step(self, track_log, main_t, main_image):
-        """Read plates on the plate camera's picture taken at about the time of the main camera's frame `main_t`."""
+    def step(self, track_log, main_t, main_image, wall=None):
+        """Read plates on the plate camera's picture taken at about the time of the main camera's frame `main_t`
+        (`wall`: that frame's date and time, to keep pictures for the evidence photos)."""
         frame = self._next_frame(main_t)
         if frame is None:
             return False
         image = frame.image
         self._shape = image.shape
+        self._last_index = frame.index
         now = time.monotonic()
         if main_image is not None and now >= self._next_find:
-            # not matched yet: try again soon (a passing truck may have hidden the road); matched: once a minute
-            self._next_find = now + (self.refind_s if self.how == "matched" else 5.0)
+            # not matched yet: try again soon (a passing truck may have hidden the road), then less often, as the
+            # matching takes processor time; matched: once a minute
+            wait = self.refind_s if self.how == "matched" else min(self.refind_s, 5.0 * 2 ** min(self._misses, 4))
+            self._next_find = now + wait
+            if self.how != "matched":
+                self._misses += 1
             self._find(image, main_image)
         if main_image is not None:
             self._use_found(image.shape, main_image.shape)
+        main = track_log.at(frame.t + self.lag_s, self.max_gap_s)
+        self._n += 1
+        worth = self._worth_looking(main, image.shape)
+        if not worth or self._n % self.every_n:
+            # nothing to read now: the picture is kept for the live feed without a second detection (with a vehicle
+            # there, the last picture with its boxes stays up until the next search)
+            if not worth:
+                self.picture = image
+            self.picture_at = now
+            self.stats["skipped"] = self.stats.get("skipped", 0) + 1
+            self._keep_shot(wall)
+            return True
         dets = self.tracker.track(image)
         self.stats["frames"] += 1
-        main = track_log.at(frame.t + self.lag_s, self.max_gap_s)
         seen = set()
         for d in dets:
             seen.add(d.track_id)
@@ -293,7 +320,43 @@ class PlateCamera:
             self._links.pop(k, None)
             self._labels.pop(k, None)
         self.picture, self.picture_at = self._draw(image, [d for d in dets if d.track_id in seen]), now
+        self._keep_shot(wall)
         return True
+
+    def _keep_shot(self, wall, every_s=0.5, keep_s=30.0):
+        if wall is None or self.picture is None:
+            return
+        at = wall.timestamp()
+        if self._shots and self._shots[-1][0] > at + 2.0:       # the computer's clock went back: start over
+            self._shots.clear()
+            self._shot_at = -1e18
+        if at - self._shot_at >= every_s:
+            self._shots.append((at, _fit(self.picture, 960, 960)))
+            self._shot_at = at
+        while self._shots and at - self._shots[0][0] > keep_s:
+            self._shots.popleft()
+
+    def picture_near(self, at, max_gap_s=1.5):
+        """Its picture from about the moment `at` (a wall-clock timestamp), or None when there is none that close."""
+        best = min(self._shots, key=lambda s: abs(s[0] - at), default=None)
+        if best is None or abs(best[0] - at) > max_gap_s:
+            return None
+        return best[1]
+
+    def _worth_looking(self, main, plate_shape):
+        """Whether the main camera has a vehicle where the plate camera looks (always True when that check is off)."""
+        if not self.only_when_needed:
+            return True
+        if not main:
+            return False
+        if self.H is None:
+            return True                       # where it looks is not known yet: any vehicle may be in its view
+        pts = outline(self.H, plate_shape)
+        x1, y1 = pts[:, 0].min(), pts[:, 1].min()
+        x2, y2 = pts[:, 0].max(), pts[:, 1].max()
+        mx, my = 0.1 * (x2 - x1), 0.1 * (y2 - y1)
+        view = (x1 - mx, y1 - my, x2 + mx, y2 + my)
+        return any(b[0] < view[2] and b[2] > view[0] and b[1] < view[3] and b[3] > view[1] for _, b in main)
 
     def _vote(self, plate_id, main_id, now):
         """The main-camera vehicle this plate-camera vehicle is, over its frames so far: a link found on one frame
@@ -378,6 +441,14 @@ def compose(main, plate, layout="pip", note=None, share=0.34):
         cv2.putText(small, note, (12, small.shape[0] // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2,
                     cv2.LINE_AA)
     return _paste(main, small, "PLATE CAMERA" + (f" ({note})" if note else ""))
+
+
+def with_plate_view(photo, picture, share=0.30):
+    """An evidence photo with the plate camera's whole picture from the same moment in its top right (when it has
+    no close-up of the vehicle: a horn with no vehicle, or a vehicle it did not see)."""
+    if picture is None or picture.size == 0:
+        return photo
+    return _paste(photo, _fit(picture, share * photo.shape[1], 0.55 * photo.shape[0]), "PLATE CAMERA")
 
 
 def with_close_up(photo, view, share=0.30):

@@ -2,7 +2,8 @@
 import os
 import sys
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -102,8 +103,21 @@ def tele_frames(cal, samples, area, main_shape, tele_shape, track_id=7):
     return frames, script
 
 
+class ByFrame:
+    """A plate-camera tracker that answers for the frame being searched (by its number), so frames the plate camera
+    skips do not shift the script."""
+
+    def __init__(self, script):
+        self.script, self.cam, self.calls = script, None, 0
+
+    def track(self, image):
+        self.calls += 1
+        i = self.cam._last_index
+        return self.script[i] if i < len(self.script) else []
+
+
 class TwoCamerasTogether(unittest.TestCase):
-    def run_both(self, area=(0.3, 0.2, 0.9, 0.95), main_reads=False):
+    def run_both(self, area=(0.3, 0.2, 0.9, 0.95), main_reads=False, every_n=1, only_when_needed=False):
         cal = make_cal()
         samples = drive(cal, 22, np.random.default_rng(11))
         sender = FakeSender()
@@ -115,14 +129,17 @@ class TwoCamerasTogether(unittest.TestCase):
                         plate_reader=reader)
         main_img = sharp_image()
         frames, script = tele_frames(cal, samples, area, main_img.shape, (720, 1280, 3))
-        cam = PlateCamera("unused", FakeTracker(script), reader, area=list(area))
+        cam = PlateCamera("unused", ByFrame(script), reader, area=list(area), every_n=every_n,
+                          only_when_needed=only_when_needed)
+        cam.tracker.cam = cam
         cam.is_file, cam._gen = True, iter(frames)
         cam._next_find = 1e18                               # (no picture matching: the area set by hand is used)
         wall = datetime(2026, 12, 3, 9, 0, 0, tzinfo=JPEG_TZ)
+        pipe.plate_view = cam.picture_near
         for t, _, _ in samples:
-            pipe.process(main_img, t, wall)
-            cam.step(pipe.track_log, t, main_img)
-        pipe.process(main_img, samples[-1][0] + 5, wall)
+            pipe.process(main_img, t, wall + timedelta(seconds=t))
+            cam.step(pipe.track_log, t, main_img, wall + timedelta(seconds=t))
+        pipe.process(main_img, samples[-1][0] + 5, wall + timedelta(seconds=samples[-1][0] + 5))
         return sender, cam, script
 
     def test_the_plate_read_by_the_plate_camera_goes_with_the_main_cameras_vehicle(self):
@@ -148,7 +165,79 @@ class TwoCamerasTogether(unittest.TestCase):
         self.assertEqual(fields["plate"], "ABC1234")        # read by the main camera, as with one camera
         photo = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
         corner = photo[60:160, -200:-40].astype(float)
-        self.assertLess(abs(corner[..., 1].mean() - corner[..., 0].mean()), 40)   # no close-up added
+        # no close-up of the vehicle, but the plate camera's whole picture from that moment is in the corner
+        self.assertGreater(corner[..., 1].mean(), corner[..., 0].mean() + 40)
+
+    def test_a_photo_without_a_vehicle_still_gets_the_plate_cameras_picture(self):
+        from detector.pipeline import Pipeline as P
+        green = np.zeros((360, 640, 3), np.uint8)
+        green[..., 1] = 255
+        me = SimpleNamespace(plates=SimpleNamespace(close_view=lambda t: None),
+                             plate_view=lambda at: green if abs(at - 100.0) < 1 else None)
+        photo = np.zeros((720, 1280, 3), np.uint8)
+        out = P._close_up(me, photo, None, 100.0)
+        corner = out[60:160, -200:-40].astype(float)
+        self.assertGreater(corner[..., 1].mean(), 200)               # the plate camera's picture is there
+        self.assertIs(P._close_up(me, photo, None, 500.0), photo)     # none from that moment: the photo as it was
+        me.plate_view = None
+        self.assertIs(P._close_up(me, photo, None, 100.0), photo)     # one camera: nothing changes
+
+    def test_the_plate_camera_keeps_pictures_by_time(self):
+        reader = PlateReader(FakeDetector(plate_w=80), FakeOcr([("ABC1234", 0.93)]))
+        img = sharp_image()
+        cam = PlateCamera("unused", ByFrame([[]] * 10), reader)
+        cam.tracker.cam = cam
+        cam._next_find = 1e18
+        wall = datetime(2026, 12, 8, 1, 0, 0, tzinfo=JPEG_TZ)
+        cam.is_file, cam._gen = True, iter([Frame(i, i * 0.25, None, img) for i in range(10)])
+        for i in range(10):
+            cam.step(TrackLog(), i * 0.25, img, wall + timedelta(seconds=i * 0.25))
+        self.assertEqual(len(cam._shots), 5)                          # twice a second
+        self.assertIsNotNone(cam.picture_near(wall.timestamp() + 1.1))
+        self.assertIsNone(cam.picture_near(wall.timestamp() + 60))
+
+    def test_less_work_still_reads_the_plate(self):
+        sender, cam, script = self.run_both(every_n=2, only_when_needed=True)
+        self.assertEqual(sender.sent[0][0]["plate"], "ABC1234")
+        self.assertGreater(cam.stats.get("skipped", 0), 0)           # (frames with no vehicle there were skipped)
+        self.assertLess(cam.tracker.calls, len(script))
+
+    def test_nothing_is_searched_without_a_vehicle_where_it_looks(self):
+        reader = PlateReader(FakeDetector(plate_w=80), FakeOcr([("ABC1234", 0.93)]), every_n_frames=1,
+                             min_vehicle_width=100, min_plate_width=50, min_sharpness=5)
+        img = sharp_image()
+        frames = [Frame(i, float(i), None, img) for i in range(3)]
+        tracker = ByFrame([[], [], []])
+        cam = PlateCamera("unused", tracker, reader, only_when_needed=True)
+        tracker.cam = cam
+        cam.is_file, cam._gen, cam._next_find = True, iter(frames), 1e18
+        cam.H = view_from_area([0.5, 0.5, 0.9, 0.9], img.shape, img.shape)
+        cam.how = "set by hand"
+        h, w = img.shape[:2]
+        log = TrackLog()
+        log.add(0.0, [])                                               # an empty road
+        log.add(1.0, [Detection(1, (0, 0, 0.2 * w, 0.2 * h), 0.9, 2, "car")])        # a car far from its view
+        log.add(2.0, [Detection(2, (0.6 * w, 0.6 * h, 0.8 * w, 0.8 * h), 0.9, 2, "car")])   # a car in its view
+        cam.step(log, 0.0, img)
+        cam.step(log, 1.0, img)
+        self.assertEqual(tracker.calls, 0)
+        self.assertIsNotNone(cam.live_picture()[0])                   # the live feed still has its picture
+        cam.step(log, 2.0, img)
+        self.assertEqual(tracker.calls, 1)
+
+    def test_a_failed_match_is_tried_less_and_less_often(self):
+        reader = PlateReader(FakeDetector(plate_w=80), FakeOcr([("ABC1234", 0.93)]))
+        img = sharp_image()
+        cam = PlateCamera("unused", ByFrame([]), reader)
+        cam.tracker.cam = cam
+        cam._find = lambda a, b: None                                  # (never matches)
+        waits = []
+        for i in range(7):
+            cam.is_file, cam._gen, cam._pending, cam._next_find = True, iter([Frame(i, float(i), None, img)]), None, 0.0
+            before = __import__("time").monotonic()
+            cam.step(TrackLog(), float(i), img)
+            waits.append(round(cam._next_find - before))
+        self.assertEqual(waits, [5, 10, 20, 40, 60, 60, 60])
 
     def test_a_vehicle_is_not_linked_while_two_could_be_it(self):
         reader = PlateReader(FakeDetector(plate_w=80), FakeOcr([("ABC1234", 0.93)]), every_n_frames=1,
