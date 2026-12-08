@@ -374,74 +374,44 @@
     if (calm || !from || !to || !card) { change(); return Promise.resolve(); }
     if (VT && card.classList.contains("auth-card")) return cardZoom(from, to, card, change);
     if (!from.animate) { change(); return Promise.resolve(); }
-    var rootCs = getComputedStyle(document.documentElement);
-    var spring = rootCs.getPropertyValue("--spring-zoom").trim() || "cubic-bezier(.2, .9, .25, 1)";
-    var T = 640;
-    var opening = from.matches("button, .btn");
-    var btn = opening ? from : to, view = opening ? to : from;
+    return slide(from, to, card, change);
+  }
+  /* In a panel (My Account, a driver's Profile), Face ID's set-up opens and closes as an expanding section does in
+     Apple's Settings: the panel's height eases to its new size on Apple's sheet curve, which never goes past it (so
+     nothing below the panel bounces); what is leaving fades out where it was, and what is coming fades in, growing a
+     little out of the place of what it replaces. Closing is the same, backwards: the camera view fades, the panel
+     eases shut, and the button fades back in place, with nothing popping in at the end. */
+  var EASE = "cubic-bezier(.32, .72, 0, 1)";
+  function slide(from, to, card, change) {
+    var T = 460, opening = from.matches("button, .btn");
     var staticCard = getComputedStyle(card).position === "static";
     if (staticCard) card.style.position = "relative";
-    function rel(el) {                                  // where it is on the card
+    function rel(el) {
       var r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
       return { left: r.left - c.left - card.clientLeft, top: r.top - c.top - card.clientTop, width: r.width, height: r.height };
     }
     var h0 = card.getBoundingClientRect().height, fr = rel(from);
-    // what else is on the card now, to fade out what leaves and fade in what comes back
     var kids = Array.prototype.filter.call(card.querySelectorAll(":scope > *, .faceid > *, .faceid-actions"), function (el) {
       return !el.classList.contains("fid-ghost") && el !== from && el !== to && !el.contains(from) && !el.contains(to) && !from.contains(el) && !to.contains(el);
     });
     var shown = kids.map(function (el) { return el.getClientRects().length > 0; });
     var before = kids.map(function (el, i) { return shown[i] ? rel(el) : null; });
     var looks = kids.map(function (el, i) { return shown[i] ? layoutOf(el) : null; });
-    var bcs = getComputedStyle(btn);
-    // what is going away: the button's words (opening), or the camera view with its last frame (closing)
-    var going;
-    if (opening) {
-      going = standIn(btn, fr, null, card);
-      going.style.background = "none"; going.style.boxShadow = "none"; going.style.borderColor = "transparent";
-      going.style.setProperty("backdrop-filter", "none"); going.style.setProperty("-webkit-backdrop-filter", "none");
-      going.classList.add("fid-bare");
-    } else going = standIn(view, fr, null, card);
+    var going = standIn(from, fr, null, card);          // (the camera view keeps its last frame as it goes)
+    going.style.zIndex = "3";
     change();
-    var tr = rel(to), h1 = card.getBoundingClientRect().height;
+    var tr = rel(to), h1 = card.getBoundingClientRect().height, runs = [];
     if (!tr.width || !tr.height) { going.remove(); if (staticCard) card.style.position = ""; return Promise.resolve(); }
-    var B = opening ? fr : tr, V = opening ? tr : fr;   // the button's place, the view's place
-    var pill = Math.min(parseFloat(bcs.borderTopLeftRadius) || B.height / 2, B.height / 2), round = 28;
-    // the glass shape: a copy of the button with nothing in it
-    var shell = btn.cloneNode(false);
-    shell.removeAttribute("id"); shell.removeAttribute("type"); shell.setAttribute("aria-hidden", "true"); shell.tabIndex = -1;
-    Array.prototype.slice.call(shell.classList).forEach(function (c) { if (/^faceid/.test(c)) shell.classList.remove(c); });
-    shell.classList.add("fid-shell");
-    shell.style.display = "block";
-    shell.style.minHeight = "0"; shell.style.minWidth = "0"; shell.style.padding = "0"; shell.style.transition = "none";
-    shell.style.setProperty("backdrop-filter", "blur(14px) saturate(160%)");
-    shell.style.setProperty("-webkit-backdrop-filter", "blur(14px) saturate(160%)");
-    var geo = function (r, rad) { return { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: rad + "px" }; };
-    place(shell, opening ? B : V, card);
-    card.insertBefore(shell, card.firstChild);          // behind everything it opens into
-    shell.style.zIndex = "1"; going.style.zIndex = "3";
-    var runs = [];
-    var shape = opening ? [geo(B, pill), geo(V, round)] : [geo(V, round), geo(B, pill)];
-    runs.push(shell.animate(shape, { duration: T, easing: spring, fill: "forwards" }));
-    // the view grows with the shape, from the button's middle; the button's words go
-    var ox = (B.left + B.width / 2) - V.left, oy = (B.top + B.height / 2) - V.top, k0 = Math.min(1, B.width / V.width).toFixed(4);
-    if (opening) {
-      runs.push(shell.animate([{ opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0, offset: .85 }, { opacity: 0 }], { duration: T, easing: "linear", fill: "forwards" }));
-      runs.push(going.animate([{ opacity: 1 }, { opacity: 0, offset: .22 }, { opacity: 0 }], { duration: T, easing: "linear", fill: "forwards" }));
-      view.style.position = "relative"; view.style.zIndex = "2"; view.style.transformOrigin = ox.toFixed(1) + "px " + oy.toFixed(1) + "px";
-      runs.push(view.animate([{ transform: "scale(" + k0 + ")" }, { transform: "none" }], { duration: T, easing: spring }));
-      runs.push(view.animate([{ opacity: 0 }, { opacity: 0, offset: .16 }, { opacity: 1, offset: .55 }, { opacity: 1 }], { duration: T, easing: "linear" }));
-    } else {
-      // the view fades while it is still big, shrinking toward the button; the glass comes up under it and closes
-      going.style.transformOrigin = ox.toFixed(1) + "px " + oy.toFixed(1) + "px";
-      runs.push(going.animate([{ transform: "none" }, { transform: "scale(" + k0 + ")" }], { duration: T, easing: spring, fill: "forwards" }));
-      runs.push(going.animate([{ opacity: 1 }, { opacity: 0, offset: .28 }, { opacity: 0 }], { duration: T, easing: "linear", fill: "forwards" }));
-      runs.push(shell.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1 }], { duration: T, easing: "linear", fill: "forwards" }));
-      btn.style.position = "relative"; btn.style.zIndex = "2";
-      runs.push(btn.animate([{ opacity: 0 }, { opacity: 0, offset: .62 }, { opacity: 1, offset: .86 }, { opacity: 1 }], { duration: T, easing: "linear" }));
-      setTimeout(function () { bob(btn); }, T * .8);
-    }
-    // the rest of the card: what left fades out where it was; what came back fades in
+    // what leaves: a quick fade where it was (the camera view also eases back a touch as it goes)
+    runs.push(going.animate(opening ? [{ opacity: 1 }, { opacity: 0 }]
+                                    : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.96)" }],
+                            { duration: opening ? 160 : 220, easing: "ease-out", fill: "forwards" }));
+    // what comes: fades in, growing a little out of the place of what it replaces
+    var ox = (fr.left + fr.width / 2) - tr.left, oy = (fr.top + fr.height / 2) - tr.top;
+    to.style.transformOrigin = ox.toFixed(1) + "px " + oy.toFixed(1) + "px";
+    runs.push(to.animate([{ opacity: 0, transform: "scale(" + (opening ? .9 : .96) + ")" }, { opacity: 1, transform: "none" }],
+                         { duration: T - 60, delay: opening ? 60 : 160, easing: EASE, fill: "backwards" }));
+    // the rest of the panel: what left fades out where it was; what came back fades in
     kids.forEach(function (el, i) {
       var now = el.getClientRects().length > 0;
       if (shown[i] && !now) {
@@ -450,17 +420,17 @@
         g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" })
           .finished.then(function () { g.remove(); }, function () { g.remove(); });
       } else if (!shown[i] && now) {
-        runs.push(el.animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1 }], { duration: T, easing: "ease-out" }));
+        runs.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T - 120, delay: 120, easing: "ease-out", fill: "backwards" }));
       }
     });
-    // and the card's height follows
+    // and the panel's height eases to its new size (never past it)
     if (Math.abs(h1 - h0) > 1) {
       card.style.overflow = "clip";
-      runs.push(card.animate([{ height: h0 + "px" }, { height: h1 + "px" }], { duration: T, easing: spring }));
+      runs.push(card.animate([{ height: h0 + "px" }, { height: h1 + "px" }], { duration: T, easing: EASE }));
     }
     return Promise.all(runs.map(function (r) { return r.finished.catch(function () {}); })).then(function () {
-      going.remove(); shell.remove();
-      [view, btn].forEach(function (el) { el.style.position = ""; el.style.zIndex = ""; el.style.transformOrigin = ""; });
+      going.remove();
+      to.style.transformOrigin = "";
       card.style.overflow = "";
       if (staticCard) card.style.position = "";
     });
@@ -659,7 +629,9 @@
       cam.classList.add("enrolling");
       var opened = morph(add, enrol, function () { actions.hidden = true; enrol.hidden = false; });
       island("scan", "Face ID");
-      var camP = camera(video);
+      // the camera starts once the panel has opened: starting it ties up the page for a moment, which made the
+      // opening stall and then jump (the ring shows first, and the camera comes up in it, as on an iPhone)
+      var camP = opened.then(function () { return me === run ? camera(video) : Promise.reject(new Error("cancelled")); });
       camP.then(function () { if (me === run) cam.classList.add("live"); }, function () {});
       Promise.all([opened.then(function () { return model(setup); }), camP]).then(function () {
         if (me !== run) { stop(video); return; }

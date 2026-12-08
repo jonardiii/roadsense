@@ -1,4 +1,5 @@
 {% extends "app.html" %}
+{% set ambient = "photo" %}{# (the photo behind the page: base.html) #}
 {% from "_back.html" import back %}
 {% block title %}{{ v.record_id }} | RoadSense{% endblock %}
 {% block content %}

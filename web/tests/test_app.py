@@ -765,7 +765,7 @@ class AppTest(unittest.TestCase):
             return client.get("/auth/google/callback?code=abc&state=" + state_sent)
 
     def test_the_app_opens_like_an_app_launching_after_logging_in(self):
-        launch = '<html lang="en" data-launch>'
+        launch = '<html lang="en" data-launch'                         # (then the section's colour: app.html)
         c = self.app.test_client()
         bad = self.post(c, "/login", {"email": "admin@example.com", "password": "wrong-password"})
         self.assertNotEqual(bad.status_code, 302)                      # a failed login launches nothing
@@ -784,6 +784,18 @@ class AppTest(unittest.TestCase):
         r = self.google_login(again)
         self.assertEqual(r.status_code, 302)
         self.assertIn(launch, again.get(r.headers["Location"]).get_data(as_text=True))
+
+    def test_each_section_has_its_colour_and_a_violation_its_photo(self):
+        c = self.app.test_client()
+        self.post(c, "/login", {"email": "admin@example.com", "password": "adminpass1"})
+        c.get("/admin/")                                               # (past the first page's launch)
+        page = lambda url: c.get(url).get_data(as_text=True)
+        self.assertIn('data-tint="green"', page("/admin/live"))
+        self.assertIn('data-tint="purple"', page("/admin/reports"))
+        self.assertIn('data-tint="orange"', page("/admin/violations"))
+        self.assertIn('class="amb-off"', page("/admin/reports"))      # plain: nothing moving behind it
+        dash = page("/admin/")                                         # the Dashboard says how things stand
+        self.assertTrue('data-tint="blue"' in dash or 'data-tint="orange"' in dash)
 
     def test_google_is_off_until_it_is_set_up(self):
         c = self.app.test_client()

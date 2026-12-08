@@ -1,4 +1,5 @@
 {% extends "app.html" %}
+{% set mood = "busy" if attention else "calm" %}{# (the colour at the top says whether anything is waiting: app.html) #}
 {% from "_icons.html" import icon %}
 {% block title %}Dashboard | RoadSense{% endblock %}
 {% block content %}

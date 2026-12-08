@@ -5,7 +5,14 @@
         <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or request.endpoint in also %}aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>
 {%- endmacro %}
 {% set launching = session.pop('launch', None) %}
-{% block html_attrs %}{% if launching %} data-launch{% endif %}{% endblock %}
+{# The colour at the top of each section, as the Health app tints each category (style.css: #rs-tint). The Dashboard's
+   says how things stand, as Weather's background shows the weather: blue when nothing is waiting, orange when
+   something needs you. A violation has its photo behind it instead. #}
+{%- set _ep = (request.endpoint or "").split(".")[-1] -%}
+{%- set _tints = {"dashboard": "orange" if mood == "busy" else "blue", "violations": "orange", "repeat": "red",
+                  "live": "green", "reports": "purple", "users": "indigo", "vehicles": "teal",
+                  "settings": "gray", "account": "gray", "profile": "gray"} -%}
+{% block html_attrs %}{% if launching %} data-launch{% endif %}{% if ambient != "photo" and _tints.get(_ep) %} data-tint="{{ _tints.get(_ep) }}"{% endif %}{% endblock %}
 {% block head_extra %}
   {# the first picture of a page waits until its content is in (#rs-painted, at the end of the content), so a page that
      comes back to where it was scrolled (after Delete, Undo, Verify...) is drawn there at once, never first at the top #}
@@ -43,7 +50,7 @@
           <span class="who-text"><span class="who">{{ g.user.full_name }}</span><span class="role">{{ 'Administrator' if g.user.role == 'admin' else 'Driver' }}</span></span>
         </a>
       </div>
-      {% include "_appearance.html" %}
+      {# (Light, Dark or Automatic is chosen in Settings, or a driver's Profile, as Apple's apps leave it to Settings) #}
       <form method="post" action="{{ url_for('auth.logout') }}" id="logout-form" data-home="{{ url_for('auth.landing') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-ghost btn-sm logout-btn" type="submit" aria-label="Sign Out" title="Sign Out"><svg class="lo-ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4.5H7.2A2.2 2.2 0 0 0 5 6.7v10.6a2.2 2.2 0 0 0 2.2 2.2H10"/><path d="M14.5 8l4 4-4 4M18.3 12H9.5"/></svg><span class="lo-text">Sign Out</span></button>
@@ -138,7 +145,7 @@
         if (!bar) return;
         var h = document.querySelector(".main .page-head h1") || document.querySelector(".main h1");
         if (t && h) t.textContent = h.textContent.replace(/\s+/g, " ").trim();
-        var queued = false, docked = false, k = 0, room = 0, at = { p: 0, start: 0, span: 0 };
+        var queued = false, docked = false, k = 0, ts = 17, big = 32, small = 17, hOff = [0, 0], tOff = [0, 0], room = 0, at = { p: 0, start: 0, span: 0 };
         var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (t && h && !calm) d.classList.add("title-morph");
         bar.classList.add("edge-live");                              // (the bar's blur follows the scroll: style.css)
@@ -169,10 +176,32 @@
           // used to switch on after two pixels and fade on a timer of its own, over the large title still in place)
           var edge = h.getBoundingClientRect().height ? ease(clamp(p * 1.2)) : clamp(window.scrollY / 24);
           bar.style.setProperty("--edge", edge.toFixed(3));
+          // the frosted edge reaches the window's right edge, however wide the window (the page itself stops short)
+          var gap = Math.max(0, Math.round(d.clientWidth - br.right));
+          if (gap !== bar.rsGap) { bar.rsGap = gap; bar.style.setProperty("--bar-r", gap + "px"); }
           if (!d.classList.contains("title-morph")) return;
           // where the bar's title sits by itself, and how much bigger the large one is (measured once, and again
           // when the window changes: reading styles on every frame made the scroll stutter)
-          if (!k) k = (parseFloat(getComputedStyle(h).fontSize) || 34) / (parseFloat(getComputedStyle(t).fontSize) || 17);
+          if (!k) {
+            var hs = parseFloat(getComputedStyle(h).fontSize) || 34;
+            ts = parseFloat(getComputedStyle(t).fontSize) || 17;
+            k = hs / ts; big = Math.min(32, hs); small = Math.max(14, Math.min(32, ts));
+            // then measured: the two set side by side in the same weight, spacing and letter shapes, the bar's title
+            // is scaled to exactly the large one's width (a font can still differ by a hair between sizes)
+            t.style.fontWeight = 700; t.style.letterSpacing = "-0.03em"; t.style.fontVariationSettings = '"opsz" ' + big;
+            t.rsWt = 700; t.rsLs = "-0.0300em"; t.rsOp = big;
+            var rg = document.createRange(); rg.selectNodeContents(h);
+            var hr = rg.getBoundingClientRect(), hw = hr.width, tw = t.offsetWidth;
+            if (hw > 0 && tw > 0 && t.scrollWidth <= tw + 1 && Math.abs(hw / tw - k) < k * 0.15) k = hw / tw;
+            // and lined up by the letters themselves, not by their boxes (which differ in line spacing: a pixel off)
+            var hb = h.getBoundingClientRect(), keep = t.style.transform;
+            t.style.transform = "none";
+            var tb = t.getBoundingClientRect(), rt = document.createRange(); rt.selectNodeContents(t);
+            var tr = rt.getBoundingClientRect();
+            t.style.transform = keep;
+            hOff = [hr.left - hb.left, hr.top + hr.height / 2 - hb.top];
+            tOff = [tr.left - tb.left, tr.top + tr.height / 2 - tb.top];
+          }
           // first the hand-over, with the bar's title lying exactly on the large one (same letters, same place), and
           // only then the move: moving while both showed drew the name twice, a little apart, for a moment
           var e = ease(clamp((p - 0.1) / 0.9)), s = k + (1 - k) * e;
@@ -181,14 +210,20 @@
           var wt = Math.round(700 - 50 * e), ls = (-0.03 + 0.015 * e).toFixed(4) + "em";
           if (t.rsWt !== wt) { t.rsWt = wt; t.style.fontWeight = wt; }
           if (t.rsLs !== ls) { t.rsLs = ls; t.style.letterSpacing = ls; }
+          // and the letter shapes: Inter (the font on Windows) draws large text tighter and small text looser; the bar's
+          // title took the small shapes even when enlarged, so it came out wider than the large title, and both showed
+          var op = Math.round((big + (small - big) * e) * 2) / 2;
+          if (t.rsOp !== op) { t.rsOp = op; t.style.fontVariationSettings = '"opsz" ' + op; }
           var bx = br.left + t.offsetLeft, by = br.top + t.offsetTop;
-          var dx = (r.left - bx) * (1 - e), dy = (r.top + (r.height - t.offsetHeight * k) / 2 - by) * (1 - e);
-          var shown = clamp(p / 0.1);                                // the hand-over: only at the very start
+          var dx = (r.left + hOff[0] - bx - tOff[0] * k) * (1 - e), dy = (r.top + hOff[1] - by - tOff[1] * k) * (1 - e);
+          // one or the other, swapped in a single frame where they are identical: fading one over the other showed
+          // two titles at once wherever they differed even slightly
+          var on = p > 0.002;
+          t.style.opacity = on ? "1" : "0";
           // a flat (2D) transform, so the browser draws the letters at the size they are shown: as a 3D layer it
           // enlarged a picture of the small title, which looked soft and grey until the real large title came back
-          t.style.opacity = p > 0.002 ? "1" : "0";                   // (on top, whole: the large one fades out under it)
           t.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
-          h.style.opacity = (1 - shown).toFixed(3);
+          h.style.opacity = on ? "0" : "1";
         }
         window.addEventListener("scroll", function () { if (!queued) { queued = true; requestAnimationFrame(look); } }, { passive: true });
         /* Letting go halfway, the page glides the rest of the way as an iPhone's does: quick at first, then easing

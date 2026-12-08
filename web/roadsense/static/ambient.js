@@ -1,12 +1,10 @@
-/* The background, as Apple Music does it (style.css: "the ambient background").
-   1. On a violation, the drifting colour behind the page is taken from its evidence photo, the way Apple Music takes
-      it from the album cover: the photo is shrunk to a few hundred dots, the main colours are picked out, made soft
-      enough to sit behind text, and each is put in the corner of the screen nearest where it is in the photo.
+/* The background, made the way Apple Music makes its Now Playing background (style.css, base.html).
+   1. On a violation, the picture behind the page is its evidence photo, blurred far out of focus, as Apple Music uses
+      the album cover; elsewhere, the app's own soft colours. A new picture fades in over the last page's.
    2. The light under the pointer: the panel you point at glows faintly where the pointer is.
    3. Nothing moves while the tab is hidden. */
 (function () {
   var d = document.documentElement;
-  var KEYS = ["--amb1", "--amb2", "--amb3", "--amb4"];
 
   // ---------- 3. a hidden tab: the colour stops drifting ----------
   function still() { d.classList.toggle("amb-still", document.hidden); }
@@ -73,34 +71,63 @@
     });
     return out;
   }
-  var palette = null;
+  // the picture behind the app (base.html makes it): this page's own, faded in over the one the last page had
+  var A = window.rsAmb, photo = null, palette = null;
+  function show(f) {
+    var url = f && f.url;
+    if (!A || !A.photo || !url || url === A.now) return;
+    try { sessionStorage.setItem(A.key(), url); sessionStorage.setItem(A.key() + "-avg", f.avg); } catch (e) {}
+    var first = !A.now;
+    A.now = url;
+    var sets = A.el.querySelectorAll(".amb-set"), last = sets[sets.length - 1];
+    if (first) {                                     // nothing behind yet: the photo fades in over the plain background
+      last.style.setProperty("--amb-art", 'url("' + url + '")');
+      var p0 = new Image();
+      p0.onload = p0.onerror = function () {
+        requestAnimationFrame(function () { requestAnimationFrame(function () { A.el.classList.add("amb-on"); A.tint(f.avg); }); });
+      };
+      p0.src = url;
+      return;
+    }
+    for (var i = 0; i < sets.length - 1; i++) sets[i].remove();     // (a change still fading: let it finish at once)
+    last.classList.remove("amb-next"); last.classList.add("in");
+    var next = last.cloneNode(true);
+    next.classList.remove("in"); next.classList.add("amb-next");
+    next.style.setProperty("--amb-art", 'url("' + url + '")');
+    var pic = new Image();                                           // (shown once ready to draw, so it never blinks)
+    pic.onload = pic.onerror = function () {
+      if (A.now !== url) return;
+      A.el.appendChild(next);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { next.classList.add("in"); }); });
+      setTimeout(function () { if (last.parentNode && next.parentNode) last.remove(); if (A.now === url) A.tint(f.avg); }, 1800);
+    };
+    pic.src = url;
+  }
+  // just left a violation: once its photo has faded away, it is taken out, so nothing is left turning
+  if (A && !A.photo) A.el.addEventListener("animationend", function (e) {
+    if (e.target === A.el) { A.el.classList.remove("amb-leave", "amb-on"); }
+  });
   function paint() {
-    if (!palette) return;
-    var dark = d.getAttribute("data-theme") === "dark";
-    palette.forEach(function (p, i) {
-      // soft enough to sit behind text: light pastel on light, deep and glowing on dark
-      var s = p.s < 0.16 ? p.s : Math.min(0.95, Math.max(0.45, p.s * 1.25));
-      var l = dark ? Math.min(0.54, Math.max(0.38, p.l)) : Math.min(0.76, Math.max(0.58, p.l));
-      var c = toRgb(p.h, s, l), a = dark ? (i === 0 ? 0.42 : 0.34) : (i === 0 ? 0.34 : 0.27);
-      d.style.setProperty(KEYS[i], "rgb(" + c.join(" ") + " / " + a + ")");
-    });
+    if (!A) return;
+    var dark = A.dark();
+    if (photo) show(A.art(photo, dark));
     // the pointer light takes the photo's main colour (in dark mode it stays white, which reads best on dark glass)
-    var m = palette[0], mc = toRgb(m.h, Math.min(0.9, Math.max(0.5, m.s)), 0.5);
-    if (dark) d.style.removeProperty("--amb-glow"); else d.style.setProperty("--amb-glow", mc.join(" "));
+    if (palette && !dark) {
+      var m = palette[0], mc = toRgb(m.h, Math.min(0.9, Math.max(0.5, m.s)), 0.5);
+      d.style.setProperty("--amb-glow", mc.join(" "));
+    } else d.style.removeProperty("--amb-glow");
   }
   document.addEventListener("rs-theme", paint);
   function fromPhoto() {
     var img = document.querySelector(".evidence img.zoomable");
-    if (!img) return;
-    var key = "roadsense-amb:" + (img.getAttribute("src") || "");
-    try { var kept = JSON.parse(sessionStorage.getItem(key) || "null"); if (kept && kept.length === 4) { palette = kept; paint(); return; } } catch (e) {}
+    if (!img) { paint(); return; }
     var go = function () {
-      if (!img.naturalWidth) return;
-      try { palette = place(pick(img)); } catch (e) { return; }      // (a photo from elsewhere cannot be read: keep the default)
-      try { sessionStorage.setItem(key, JSON.stringify(palette)); } catch (e) {}
+      if (img.naturalWidth) {
+        try { palette = place(pick(img)); photo = img; } catch (e) { photo = null; }   // (a photo that cannot be read: the app's colours)
+      }
       paint();
     };
-    if (img.complete) go(); else img.addEventListener("load", go, { once: true });
+    if (img.complete) go(); else { img.addEventListener("load", go, { once: true }); img.addEventListener("error", go, { once: true }); }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fromPhoto); else fromPhoto();
 

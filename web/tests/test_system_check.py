@@ -92,9 +92,9 @@ class SystemCheckTest(base.AppTest):
     def test_the_appearance_control_and_the_main_button(self):
         a = self.admin()
         page = a.get("/admin/settings").get_data(as_text=True)
-        self.assertIn('class="appearance"', page)                                # in the sidebar
         self.assertIn('class="btn btn-primary" type="submit">Save Settings', page)
-        self.assertIn('class="appearance"', a.get("/admin/account").get_data(as_text=True))
+        self.assertIn('class="appearance"', a.get("/admin/account").get_data(as_text=True))   # in My Account
+        self.assertNotIn('class="appearance"', a.get("/admin/").get_data(as_text=True))   # not in the sidebar
         self.assertIn('btn btn-primary" type="submit">Sign In', self.app.test_client().get("/login").get_data(as_text=True))
 
 

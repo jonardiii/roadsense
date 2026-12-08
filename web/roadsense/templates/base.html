@@ -133,11 +133,11 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg', v='1') }}">
   <script>if (/Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent)) document.documentElement.classList.add("apple");</script>
   <link rel="preload" href="/static/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='glass126') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='glass135') }}">
   <script src="{{ url_for('static', filename='glass.js', v='40') }}" defer></script>
   <script src="{{ url_for('static', filename='player.js', v='11') }}" defer></script>
   <script src="{{ url_for('static', filename='island.js', v='7') }}" defer></script>
-  <script src="{{ url_for('static', filename='face.js', v='23') }}" defer></script>
+  <script src="{{ url_for('static', filename='face.js', v='25') }}" defer></script>
   <script src="{{ url_for('static', filename='confirm.js', v='7') }}" defer></script>
   <script src="{{ url_for('static', filename='select.js', v='11') }}" defer></script>
   <script src="{{ url_for('static', filename='calendar.js', v='6') }}" defer></script>
@@ -145,15 +145,70 @@
   <script src="{{ url_for('static', filename='theme.js', v='2') }}" defer></script>
   <script src="{{ url_for('static', filename='undo.js', v='3') }}" defer></script>
   <script src="{{ url_for('static', filename='banners.js', v='11') }}" defer></script>
-  <script src="{{ url_for('static', filename='ambient.js', v='1') }}" defer></script>
+  <script src="{{ url_for('static', filename='ambient.js', v='6') }}" defer></script>
   {% block head_extra %}{% endblock %}
 </head>
 <body>
 {% include "_flash.html" %}
-{# The moving colour behind every page, as Apple Music does it (style.css, ambient.js). Its drift is timed by the
-   clock, so going from page to page it carries on where it was rather than starting over. #}
-<div id="rs-amb" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-<script>document.getElementById("rs-amb").style.setProperty("--amb-t", -(Date.now() / 1000 % 3600).toFixed(2) + "s");</script>
+{# The background, as Apple's own apps do it (style.css, ambient.js):
+   - most pages: the plain system background, with only a soft colour at the top in the colour of the section, as
+     the Health app does (#rs-tint; app.html picks the colour, and the Dashboard's says whether anything is waiting);
+   - a violation: its evidence photo, blurred far out of focus and slowly turning, as Apple Music's Now Playing does
+     with an album cover (#rs-amb; only on those pages, so nothing else moves). #}
+<div id="rs-amb" class="{{ 'amb-photo' if ambient == 'photo' else 'amb-off' }}" aria-hidden="true"><div class="amb-set"><i></i><i></i><i></i><i></i></div></div>
+<div id="rs-tint" aria-hidden="true"></div>
+<script>
+  (function () {
+    var d = document.documentElement, a = document.getElementById("rs-amb"), photo = a.classList.contains("amb-photo");
+    a.style.setProperty("--amb-t", -(Date.now() / 1000 % 604800).toFixed(2) + "s");   // (turning timed by the clock)
+    function dark() { return d.getAttribute("data-theme") === "dark"; }
+    // the photo, blurred far out of focus with its colours deepened, as Apple Music does with a cover; and its average
+    // colour as it shows on the page, which the top bar's frosted edge is tinted with on these pages
+    function art(img, dk) {
+      var n = 96, c = document.createElement("canvas"); c.width = c.height = n;
+      var g = c.getContext("2d");
+      var sm = document.createElement("canvas"); sm.width = sm.height = 16;    // (a few dots first: blurred in any browser)
+      sm.getContext("2d").drawImage(img, 0, 0, 16, 16);
+      g.imageSmoothingQuality = "high";
+      g.filter = "blur(5px) saturate(185%)";
+      g.drawImage(sm, -10, -10, n + 20, n + 20);                     // (past the edges, so the blur has no border)
+      g.filter = "none";
+      g.fillStyle = dk ? "rgba(0,0,0,.2)" : "rgba(255,255,255,.2)"; g.fillRect(0, 0, n, n);   // (soft enough for text)
+      var px = g.getImageData(0, 0, n, n).data, t = [0, 0, 0];
+      for (var i = 0; i < px.length; i += 4) { t[0] += px[i]; t[1] += px[i + 1]; t[2] += px[i + 2]; }
+      var o = dk ? 0.82 : 0.72, paper = dk ? [0, 0, 0] : [242, 242, 247], cnt = px.length / 4;
+      var avg = t.map(function (v, k) { return Math.round(paper[k] * (1 - o) + v / cnt * o); });
+      return { url: c.toDataURL("image/png"), avg: "rgb(" + avg.join(" ") + ")" };
+    }
+    function tint(avg) { if (avg) d.style.setProperty("--amb-avg", avg); else d.style.removeProperty("--amb-avg"); }
+    function key() { return "roadsense-amb-art-" + (dark() ? "d" : "l"); }
+    // Coming from a violation, its photo stays a moment and then fades (or, to another violation, changes over), so
+    // changing page never jumps between the photo and the plain background.
+    var last = null, avg = null, at = 0;
+    try { last = sessionStorage.getItem(key()); avg = sessionStorage.getItem(key() + "-avg"); at = +sessionStorage.getItem("roadsense-amb-at") || 0; } catch (e) {}
+    var fresh = !!last && last.indexOf("data:image/") === 0 && Date.now() - at < 15000;
+    if (fresh) {
+      a.querySelector(".amb-set").style.setProperty("--amb-art", 'url("' + last + '")');
+      a.classList.add("amb-on");
+      if (!photo) a.classList.add("amb-leave"); else tint(avg);
+    }
+    window.rsAmb = { el: a, art: art, key: key, dark: dark, tint: tint, photo: photo, now: fresh ? last : null };
+    // the section colour at the top changes over from the last page's, rather than switching
+    var top = document.getElementById("rs-tint"), was = null;
+    try { was = sessionStorage.getItem("roadsense-tint"); } catch (e) {}
+    if (was) {
+      top.style.setProperty("--tint", was);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { top.style.removeProperty("--tint"); }); });
+    }
+    window.addEventListener("pagehide", function () {
+      try {
+        sessionStorage.setItem("roadsense-tint", getComputedStyle(top).getPropertyValue("--tint"));
+        if (photo && window.rsAmb.now) sessionStorage.setItem("roadsense-amb-at", String(Date.now()));
+        else sessionStorage.removeItem("roadsense-amb-at");
+      } catch (e) {}
+    });
+  })();
+</script>
 {% block body %}{% endblock %}
 <div id="rs-end" aria-hidden="true"></div>
 </body>

@@ -617,8 +617,10 @@ td.actions > :last-child { margin-right: 0; }
    (--spring-zoom), its corners squaring off as it lands, and shows its content as it leaves the button. */
 html[data-launch] .shell {
   transform-origin: var(--app-ox, 50%) var(--app-oy, 50%); transform: scale(var(--in-s, .2)); opacity: 0;
-  background: var(--paper); will-change: transform, clip-path, opacity;
+  background: none; will-change: transform, clip-path, opacity;
 }
+/* (no window colour: the app grows over the same moving colour it will sit on; a solid window was white to the end
+   and then the colour popped in) */
 html[data-launch].app-go .shell { animation: app-launch var(--zoom-time) var(--spring-zoom) both, app-fade .12s ease-out both; }
 @keyframes app-launch {
   from { transform: scale(var(--in-s, .2)); clip-path: inset(var(--cl-t, 0px) var(--cl-r, 0px) var(--cl-b, 0px) var(--cl-l, 0px) round var(--in-r, 300px)); }
@@ -632,7 +634,7 @@ html[data-launch] .shell * { -webkit-backdrop-filter: none !important; backdrop-
    arrives. Behind, the landing page's wallpaper comes up, as the home screen does behind a closing app. */
 html.app-close .shell {
   transform-origin: var(--out-x, 10%) var(--out-y, 90%); pointer-events: none; will-change: transform, clip-path, opacity;
-  background: var(--paper);   /* an app's window is opaque */
+  background: none;   /* (no window colour: it showed as a sheet over the moving colour) */
   animation: app-close var(--zoom-time) var(--spring-zoom) forwards, app-close-fade .14s ease-in .18s forwards;
 }
 html.app-close .shell * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -1720,7 +1722,7 @@ html:not([data-theme-pref]) .appearance { display: none; }          /* no script
 /* on a phone the sidebar is a top bar with no room: the control is on the Profile or Account page instead */
 @media (max-width: 900px) { .side-foot .appearance { display: none; } }
 /* the account page's Appearance repeats the sidebar's, so it shows only where the sidebar's is hidden (phones, tablets) */
-@media (min-width: 901px) { .appearance-panel { display: none; } }
+.appearance-panel { margin-bottom: 1.25rem; }
 /* A short window (a 1366×768 laptop at 125% zoom leaves about 520px): the sidebar tightens so Appearance and
    Log out stay on the screen instead of being cut off at the bottom. */
 @media (min-width: 901px) and (max-height: 700px) {
@@ -2130,13 +2132,17 @@ html.vt-back::view-transition-image-pair(rs-card), html.vt-open::view-transition
 @keyframes vt-corner-close { 0% { border-radius: 0; } 22%, 100% { border-radius: 22px; } }
 /* the page is a solid sheet while it moves (its own colour goes with its picture, so it fades with it), and keeps
    its proportions (scaled to the width, clipped below); the pill or tab is only seen small */
-html.vt-open::view-transition-new(rs-card), html.vt-back::view-transition-old(rs-card), html.vt-open::view-transition-old(rs-shut) { background: var(--paper); width: 100%; height: auto; }
+html.vt-open::view-transition-new(rs-card), html.vt-back::view-transition-old(rs-card), html.vt-open::view-transition-old(rs-shut) { background: none; width: 100%; height: auto; }
 html.vt-open::view-transition-old(rs-card), html.vt-back::view-transition-new(rs-card), html.vt-open::view-transition-new(rs-shut) { width: 100%; height: 100%; }
 /* opening: the page shows as it leaves the pill; closing: it fades into the pill as it gets there (mirror images
    of each other on the spring: the first and the last fifth of the way) */
 html.vt-open::view-transition-old(rs-card) { animation: vt-fade-out .1s ease both; }
 html.vt-open::view-transition-new(rs-card) { animation: vt-fade-in .12s ease-out both; }
-html.vt-back::view-transition-old(rs-card), html.vt-open::view-transition-old(rs-shut) { animation: vt-fade-out .14s ease-in .18s both; }
+html.vt-back::view-transition-old(rs-card) { animation: vt-fade-out .14s ease-in .18s both; }
+html.vt-open::view-transition-old(rs-shut) { animation: vt-fade-out .16s ease-in .04s both; }
+/* No sheet behind a flying page, of any colour: whatever its tint, it showed for a moment over the moving colour
+   behind the app (white in light mode, dark in dark mode). The page flies as it is, over that same colour; the page
+   it replaces goes quickly, so the two are hardly ever seen together. */
 html.vt-back::view-transition-new(rs-card), html.vt-open::view-transition-new(rs-shut) { animation: vt-fade-in .14s ease .2s both; }
 /* the spot it would close into is not on screen: it sinks away where it is instead */
 html.vt-back::view-transition-old(rs-card):only-child, html.vt-open::view-transition-old(rs-shut):only-child { animation: vt-sink .36s ease both; }
@@ -2148,14 +2154,16 @@ html.vt-back::view-transition-old(rs-card):only-child, html.vt-open::view-transi
 html.vt-open::view-transition-old(root) { animation: none; opacity: 0; }
 html.vt-open::view-transition-new(root) { animation: none; }
 ::view-transition-group(rs-under) { z-index: 0; animation-duration: var(--zoom-time); }
-html.vt-open::view-transition-old(rs-under) { animation: vt-fade-out .2s ease .32s both; background: var(--paper); }   /* solid, so nothing of the next page shows through it early */
+html.vt-open::view-transition-old(rs-under) { animation: vt-fade-out .22s ease .06s both; }   /* (clear: the moving colour behind it is the same on both pages) */
 /* the next page was not drawn yet when the morph started (base.html): a page-coloured sheet grows out of the pill
    instead, and fades as it lands, showing the page (drawn by then) through it */
-.vt-ghost.vt-slot { opacity: 1; background: var(--paper); border-radius: 0; }
+.vt-ghost.vt-slot { opacity: 1; background: none; border-radius: 0; }
 html.vt-slotted::view-transition-new(rs-card) { animation: vt-slot-show var(--zoom-time) linear both; }
 @keyframes vt-slot-show { 0% { opacity: 0; } 15%, 62% { opacity: 1; } 100% { opacity: 0; } }
-html.vt-back::view-transition-old(root) { animation: none; opacity: 0; }
-html.vt-back::view-transition-new(root) { animation: none; }
+/* Back: the list comes up under the record as it shrinks away, over the record page's own background (the same
+   moving colour), so nothing shows through the record while it goes */
+html.vt-back::view-transition-old(root) { animation: none; opacity: 1; }
+html.vt-back::view-transition-new(root) { animation: vt-fade-in .3s ease both; }
 @keyframes vt-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes vt-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes vt-sink { to { opacity: 0; transform: scale(.86); } }
@@ -2519,9 +2527,11 @@ html[data-theme=dark] .pk-row { background: rgba(255, 255, 255, .06); box-shadow
   display: grid; place-items: center; pointer-events: none;
 }
 .navbar::before {                                  /* the scroll edge: blur that fades out downward */
-  content: ""; position: absolute; inset: 0 0 -26px; z-index: -1;
+  content: ""; position: absolute; inset: 0 calc(-1 * var(--bar-r, 0px)) -26px 0; z-index: -1;   /* (to the window's edge: app.html) */
   -webkit-backdrop-filter: blur(12px) saturate(150%); backdrop-filter: blur(12px) saturate(150%);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--paper) 82%, transparent), color-mix(in srgb, var(--paper) 0%, transparent));
+  /* (tinted with the moving colour's own average, base.html, so it reads as that colour frosted, not as a white or,
+     in dark mode, black band laid over it) */
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--amb-avg, var(--paper)) 78%, transparent), color-mix(in srgb, var(--amb-avg, var(--paper)) 0%, transparent));
   -webkit-mask: linear-gradient(#000 50%, transparent); mask: linear-gradient(#000 50%, transparent);
   opacity: 0; transition: opacity .3s var(--spring-smooth);
 }
@@ -2762,12 +2772,10 @@ html[data-theme=dark] .faceid-msg.bad { color: #ff8a96; }
   .panel .field + .btn, .panel .field + .inline, .panel .field + div:has(> .btn) { margin-top: .4rem; }
 }
 
-/* ---------- the Dynamic Island never covers the docked title: while it shows, the bar steps the title down under it
-   (on a computer; a phone moves the title aside) ---------- */
-@media (min-width: 901px) {
-  .navbar { transition: height .5s var(--spring-bouncy), margin-bottom .5s var(--spring-bouncy), padding-top .5s var(--spring-bouncy); }
-  html.island-on .navbar { height: 96px; margin-bottom: -78px; padding-top: 38px; }
-}
+/* ---------- the Dynamic Island and the docked title: as on an iPhone or the new MacBook Pro, nothing moves for the
+   island; it simply comes over the middle of the bar, and the title under it fades away while it shows and comes
+   back after (it used to step the title down under the island, a little jump each time) ---------- */
+html.island-on .nav-title { opacity: 0 !important; transition: opacity .2s ease !important; }
 /* the large title and the small one move as one (app.html): no slide or blur of their own then */
 html.title-morph .nav-title { translate: none; filter: none; transition: margin-top .5s var(--spring-bouncy);
   opacity: 0; transform-origin: 0 0; }     /* (app.html moves it, with the scroll; no will-change: as its own layer
@@ -2898,41 +2906,64 @@ html[data-theme=dark] .faceid-note { color: #f6deb0;
 .page-head h1, .nav-title { color: #000; }
 html[data-theme=dark] .page-head h1, html[data-theme=dark] .nav-title { color: #fff; }
 
-/* ---------- the ambient background (ambient.js), as Apple Music does it ----------
-   Four soft pools of colour drift slowly behind every page, each on its own long loop, so the glass and the gaps
-   between the panels catch a little light that never quite repeats. On a violation the colours come from its
-   evidence photo, the way Apple Music takes them from the album cover, and change over smoothly from the last page.
-   Only transforms move (the browser's compositor does that without redrawing), they stop while the tab is hidden,
-   and with Reduce Motion on the colour stays and nothing moves. */
-@property --amb1 { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --amb2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --amb3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --amb4 { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --hov { syntax: "<number>"; inherits: false; initial-value: 0; }
-:root {
-  --amb1: rgba(110, 160, 255, .30); --amb2: rgba(255, 168, 205, .24); --amb3: rgba(255, 196, 140, .24); --amb4: rgba(160, 135, 255, .27);
-  --amb-glow: 0 122 255;
-  transition: --amb1 1.8s ease, --amb2 1.8s ease, --amb3 1.8s ease, --amb4 1.8s ease;
-}
-html[data-theme=dark] {
-  --amb1: rgba(40, 95, 225, .36); --amb2: rgba(175, 50, 130, .28); --amb3: rgba(205, 115, 40, .22); --amb4: rgba(110, 70, 225, .34);
-  --amb-glow: 255 255 255;
-}
-#rs-amb { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; contain: strict; }
+/* ---------- the background, as Apple's own apps do it (base.html, app.html, ambient.js) ----------
+   Most pages have the plain system background (as Settings, Health or Mail do), with a soft colour at the top in the
+   section's colour (below: #rs-tint). A violation has its evidence photo behind it, the way Apple Music's Now Playing
+   uses an album cover: blurred far out of focus, shown in four soft round copies that each turn slowly about their own centre at their own
+   speed and swell a little, so the real colours of the picture flow into one another and never repeat. The picture
+   is tiny and already blurred (no blur is worked out while it moves), and only rotation and scale change, which the
+   graphics card does by itself. It stops while the tab is hidden; with Reduce Motion it stays still. */
+@property --hov { syntax: "<number>"; inherits: false; initial-value: 0; }   /* (the pointer light, below) */
+:root { --amb-glow: 0 122 255; }
+html[data-theme=dark] { --amb-glow: 255 255 255; }
+#rs-amb { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; contain: strict; opacity: 0; transition: opacity 1.2s ease; }
+#rs-amb.amb-on { opacity: .72; }
+html[data-theme=dark] #rs-amb.amb-on { opacity: .82; }
+#rs-amb.amb-off:not(.amb-leave) { display: none; }          /* most pages: the plain background, nothing moving */
+#rs-amb.amb-leave { animation: amb-leave .9s ease forwards; }   /* (just left a violation: its photo fades away) */
+@keyframes amb-leave { to { opacity: 0; } }
+.amb-set { position: absolute; inset: 0; }
+.amb-set.amb-next { opacity: 0; transition: opacity 1.6s ease; }      /* the next picture, fading in over the last */
+.amb-set.amb-next.in { opacity: 1; }
 #rs-amb i {
-  position: absolute; display: block; width: 72vmax; height: 72vmax; border-radius: 50%; will-change: transform;
-  animation: amb-1 var(--d, 50s) ease-in-out calc(var(--amb-t, 0s) - var(--o, 0s)) infinite alternate;
+  position: absolute; display: block; width: var(--s); height: var(--s); left: calc(var(--x) - var(--s) / 2); top: calc(var(--y) - var(--s) / 2);
+  background: var(--amb-art) center / cover no-repeat; border-radius: 50%;
+  -webkit-mask: radial-gradient(closest-side, #000 40%, transparent); mask: radial-gradient(closest-side, #000 40%, transparent);
+  will-change: transform;
+  animation: amb-spin var(--d) linear calc(var(--amb-t, 0s) - var(--o, 0s)) infinite var(--dir, normal),
+             amb-swell var(--b) ease-in-out calc(var(--amb-t, 0s) - var(--o, 0s)) infinite alternate;
 }
-#rs-amb i:nth-child(1) { left: -26vmax; top: -30vmax; background: radial-gradient(closest-side, var(--amb1), transparent); --d: 46s; }
-#rs-amb i:nth-child(2) { right: -26vmax; top: -32vmax; background: radial-gradient(closest-side, var(--amb2), transparent); --d: 58s; --o: 11s; animation-name: amb-2; }
-#rs-amb i:nth-child(3) { right: -28vmax; bottom: -32vmax; background: radial-gradient(closest-side, var(--amb3), transparent); --d: 52s; --o: 23s; animation-name: amb-3; }
-#rs-amb i:nth-child(4) { left: -28vmax; bottom: -30vmax; background: radial-gradient(closest-side, var(--amb4), transparent); --d: 64s; --o: 37s; animation-name: amb-4; }
-@keyframes amb-1 { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(20vmax, 12vmax) scale(1.16); } 100% { transform: translate(6vmax, 26vmax) scale(.92); } }
-@keyframes amb-2 { 0% { transform: translate(0, 0) scale(1.06); } 50% { transform: translate(-18vmax, 16vmax) scale(.9); } 100% { transform: translate(-28vmax, 4vmax) scale(1.14); } }
-@keyframes amb-3 { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-16vmax, -18vmax) scale(1.18); } 100% { transform: translate(-4vmax, -28vmax) scale(.94); } }
-@keyframes amb-4 { 0% { transform: translate(0, 0) scale(.96); } 50% { transform: translate(22vmax, -10vmax) scale(1.12); } 100% { transform: translate(28vmax, -24vmax) scale(1); } }
+#rs-amb i:nth-child(1) { --x: 28%; --y: 26%; --s: 125vmax; --d: 44s; --b: 14s; }
+#rs-amb i:nth-child(2) { --x: 80%; --y: 24%; --s: 100vmax; --d: 36s; --b: 11s; --o: 7s; --dir: reverse; }
+#rs-amb i:nth-child(3) { --x: 24%; --y: 84%; --s: 110vmax; --d: 50s; --b: 13s; --o: 19s; }
+#rs-amb i:nth-child(4) { --x: 78%; --y: 80%; --s: 95vmax; --d: 30s; --b: 9s; --o: 11s; --dir: reverse; }
+@keyframes amb-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes amb-swell { from { scale: .92; } to { scale: 1.22; } }
 html.amb-still #rs-amb i { animation-play-state: paused; }
-body:has(.hero) #rs-amb, html.app-close #rs-amb { display: none; }      /* the landing page has its own brighter colour */
+
+/* The section colour at the top, as the Health app tints each category: a soft wash of the section's colour that
+   scrolls away with the page and fades into the plain background (Apple's system colours). It changes over from the
+   last page's colour (base.html), so moving between sections never jumps. The Dashboard's says how things stand
+   (app.html): blue when nothing is waiting, orange when something needs you. */
+@property --tint { syntax: "<color>"; inherits: false; initial-value: transparent; }
+#rs-tint {
+  position: absolute; top: 0; left: 0; right: 0; height: 520px; z-index: -1; pointer-events: none;
+  --tint: rgb(var(--tint-rgb) / var(--tint-a, .16)); transition: --tint .9s ease;
+  background: linear-gradient(to bottom, var(--tint), transparent);
+}
+html[data-theme=dark] #rs-tint { --tint-a: .26; }
+html[data-tint=blue]   { --tint-rgb: 0 122 255; }
+html[data-tint=orange] { --tint-rgb: 255 149 0; }
+html[data-tint=red]    { --tint-rgb: 255 59 48; }
+html[data-tint=green]  { --tint-rgb: 52 199 89; }
+html[data-tint=purple] { --tint-rgb: 175 82 222; }
+html[data-tint=indigo] { --tint-rgb: 88 86 214; }
+html[data-tint=teal]   { --tint-rgb: 48 176 199; }
+html[data-tint=gray]   { --tint-rgb: 142 142 147; }
+body:has(.hero) #rs-tint { display: none; }
+@media print { #rs-tint { display: none; } }
+body:has(.hero) #rs-amb { display: none; }      /* the landing page has its own brighter colour */
+html.app-close #rs-amb { opacity: 0; transition: opacity .45s ease; }   /* logging out: it gives way to the home page's */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { #rs-amb { opacity: .45; } }
 @media print { #rs-amb { display: none; } }
 
@@ -2955,3 +2986,5 @@ html.zoomed body { background-color: color-mix(in srgb, var(--paper) 26%, rgb(12
 /* The black sheet over the window while a video goes into or out of full screen (player.js) */
 .fs-shade { position: fixed; inset: 0; z-index: 2147483646; display: none; background: #000; pointer-events: none; }
 .fs-shade.on { display: block; }
+/* (the light under the pointer takes the section's colour too; in dark mode it stays white) */
+html[data-tint]:not([data-theme=dark]) { --amb-glow: var(--tint-rgb); }
