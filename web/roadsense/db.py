@@ -232,10 +232,17 @@ def init_db():
     for name, kind in (("horn_score", "REAL"), ("speed_low_kmh", "REAL"), ("track_frames", "INTEGER"),
                        ("overlapped", "INTEGER"), ("plate_reads", "INTEGER"), ("nearest_plate", "TEXT"),
                        ("review_reason", "TEXT"), ("auto_sent", "INTEGER"), ("pushed", "INTEGER"),
-                       ("evidence_removed_at", "TEXT")):
+                       ("evidence_removed_at", "TEXT"), ("vehicle_ref", "TEXT")):
         if name not in cols:
             conn.execute(f"ALTER TABLE violations ADD COLUMN {name} {kind}")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_viol_event ON violations(event_id) WHERE event_id IS NOT NULL")
+    # Face ID's alternate appearance (glasses, a cap...), as on an iPhone: a second look of the same account
+    face_cols = {r["name"] for r in conn.execute("PRAGMA table_info(face_ids)")}
+    for name in ("alt_prints", "alt_created_at"):
+        if name not in face_cols:
+            conn.execute(f"ALTER TABLE face_ids ADD COLUMN {name} TEXT")
+    # one vehicle's pass in front of the camera (the detector's track), to show a vehicle that sped and honked
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_viol_vref ON violations(vehicle_ref) WHERE vehicle_ref IS NOT NULL")
     for key, value in DEFAULT_SETTINGS.items():
         conn.execute("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", (key, value))
     conn.execute(

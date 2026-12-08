@@ -176,6 +176,59 @@ class FaceIdTest(base.AppTest):
         c, r = self.sign_in(ALICE)
         self.assertFalse(r.get_json()["ok"])
 
+    def test_an_alternate_appearance_needs_the_password_and_then_signs_in_too(self):
+        a = self.admin()
+        page = a.get("/admin/account").get_data(as_text=True)
+        self.assertIn("Set Up Face ID", page)
+        self.assertNotIn("Set Up an Alternate Appearance", page)          # (only once Face ID is on)
+        self.set_up(a, ALICE)
+        page = a.get("/admin/account").get_data(as_text=True)
+        self.assertIn("Set Up an Alternate Appearance", page)
+        self.assertIn("Reset Face ID", page)
+        glasses = face(3)                                                # the same person, looking quite different
+        # not without the password, and not with a wrong one
+        r = self.post(a, "/admin/faceid/add", {"prints": json.dumps(looks(glasses)), "alt": "1"})
+        self.assertEqual(r.status_code, 403)
+        r = self.post(a, "/admin/faceid/alternate", {"password": "wrong"})
+        self.assertEqual(r.status_code, 403)
+        r = self.post(a, "/admin/faceid/add", {"prints": json.dumps(looks(glasses)), "alt": "1"})
+        self.assertEqual(r.status_code, 403)
+        # with it: kept beside the first look, which stays
+        self.assertTrue(self.post(a, "/admin/faceid/alternate", {"password": "adminpass1"}).get_json()["ok"])
+        r = self.post(a, "/admin/faceid/add", {"prints": json.dumps(looks(glasses)), "alt": "1"})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        page = a.get("/admin/account").get_data(as_text=True)
+        self.assertIn("Alternate appearance added", page)
+        self.assertNotIn("Set Up an Alternate Appearance", page)          # (two looks at most, as on an iPhone)
+        # the password is good once: another alternate needs it again
+        r = self.post(a, "/admin/faceid/add", {"prints": json.dumps(looks(BOB)), "alt": "1"})
+        self.assertEqual(r.status_code, 403)
+        # either look signs in
+        for person in (ALICE, glasses):
+            c, r = self.sign_in(person)
+            self.assertTrue(r.get_json()["ok"], r.get_json())
+        # Reset Face ID takes both away
+        self.post(a, "/admin/faceid/remove", {"password": "adminpass1"})
+        for person in (ALICE, glasses):
+            c, r = self.sign_in(person)
+            self.assertFalse(r.get_json()["ok"])
+
+    def test_no_alternate_without_face_id(self):
+        a = self.admin()
+        r = self.post(a, "/admin/faceid/alternate", {"password": "adminpass1"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_a_driver_has_it_too(self):
+        d = self.app.test_client()
+        self.signup(d)
+        self.set_up(d, BOB, prefix="/me")
+        self.assertIn("Set Up an Alternate Appearance", d.get("/me/profile").get_data(as_text=True))
+        self.assertTrue(self.post(d, "/me/faceid/alternate", {"password": "password1"}).get_json()["ok"])
+        r = self.post(d, "/me/faceid/add", {"prints": json.dumps(looks(face(4))), "alt": "1"})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        c, r = self.sign_in(face(4))
+        self.assertEqual(r.get_json()["next"], "/me/")
+
     def test_deleting_a_driver_deletes_the_face_and_undo_brings_it_back(self):
         d = self.app.test_client()
         self.signup(d)

@@ -1,6 +1,7 @@
 """Frame in, violations out. Ties tracking, speed, evidence photos and the web system together."""
 import collections
 import logging
+import uuid
 from datetime import datetime
 
 import cv2
@@ -76,6 +77,9 @@ class Pipeline:
         self.photo_drawer = None   # function(image, tracks, focus_track_id) -> picture, set by the program
         self._best = {}   # track_id -> (box area, image, box): the closest, sharpest view so far
         self._kinds = {}  # track_id -> how often each vehicle kind was seen (car, motorcycle, bus, truck)
+        # this run of the detector, so that "<run>-<track>" names one vehicle's one pass: a speeding and a honking
+        # record of that pass carry the same vehicle_ref, and the website shows they are the same vehicle
+        self.run_ref = uuid.uuid4().hex[:8]
         self._seen = {}   # track_id -> last time seen, to free frames of vehicles that left
         self.stats = {"readings": 0, "valid": 0, "violations": 0, "horns": 0, "held": 0}
         # Set (to a reason) while speeds cannot be trusted, e.g. the camera was moved after calibration: vehicles are
@@ -262,6 +266,10 @@ class Pipeline:
                 events.append(self._report(reading, wall))
         self._release(reading.track_id)
 
+    def vehicle_ref(self, track_id):
+        """One vehicle's one pass in front of the camera (this run's tracker number for it)."""
+        return f"{self.run_ref}-{track_id}"
+
     def _report(self, reading, wall):
         plate, confidence = self.plates.result(reading.track_id)
         guess, guess_conf = self.plates.guess(reading.track_id)
@@ -270,6 +278,7 @@ class Pipeline:
             "speed_kmh": f"{reading.speed_kmh:.1f}",
             "detected_at": wall.isoformat(timespec="seconds"),
         }
+        fields["vehicle_ref"] = self.vehicle_ref(reading.track_id)
         kind = self._kind(reading.track_id)
         if kind:
             fields["vehicle_class"] = kind
@@ -414,6 +423,7 @@ class Pipeline:
             fields["horn_source"] = "entering"         # it honked before it came into view
         note = f"HORN {horn.duration_s:.1f} s"
         if track_id is not None:
+            fields["vehicle_ref"] = self.vehicle_ref(track_id)
             kinds = collections.Counter(d.name for _, _, near_ in frames for d in near_ if d.track_id == track_id)
             if kinds:
                 fields["vehicle_class"] = kinds.most_common(1)[0][0]

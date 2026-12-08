@@ -80,7 +80,7 @@
           <tbody>
           {% for v in recent %}
             <tr>
-              <td><a class="rec" href="{{ url_for('admin.violation_detail', vid=v.id) }}">{{ v.type | label }}</a><br><span class="muted rec-when">{{ v.detected_at | dt }}</span></td>
+              <td><a class="rec" href="{{ url_for('admin.violation_detail', vid=v.id) }}">{{ kind(v) }}</a><br><span class="muted rec-when">{{ v.detected_at | dt }}</span></td>
               <td>{% if v.plate %}<span class="plate">{{ v.plate | plate }}</span>{% else %}<span class="muted">No plate</span>{% endif %}</td>
               <td><span class="chip chip-{{ v.status }}">{{ v.status | label }}</span></td>
             </tr>

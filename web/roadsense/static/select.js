@@ -22,6 +22,7 @@
   var ICONS = {
     all: '<rect class="i-t1" x="3.5" y="3.5" width="7" height="7" rx="2"/><rect class="i-t2" x="13.5" y="3.5" width="7" height="7" rx="2"/><rect class="i-t3" x="13.5" y="13.5" width="7" height="7" rx="2"/><rect class="i-t4" x="3.5" y="13.5" width="7" height="7" rx="2"/>',
     gauge: '<path d="M4.2 17.5a7.8 7.8 0 1 1 15.6 0"/><path d="M12 7.1v1.4M6.6 10.1l1 1M17.4 10.1l-1 1"/><path class="i-needle" d="M12 17.5l3.4-4.4"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor"/>',
+    both: '<path d="M3 17.5a6.6 6.6 0 0 1 13.2 0"/><path class="i-needle" d="M9.6 17.5l2.9-3.7"/><circle cx="9.6" cy="17.5" r="1.2" fill="currentColor"/><path class="i-w1" d="M17.6 9.2a3.4 3.4 0 0 1 0 4.8"/><path class="i-w2" d="M19.9 6.9a6.6 6.6 0 0 1 0 9.4"/>',
     horn: '<path d="M4 10v4a1 1 0 0 0 1 1h2.6l4.4 3.6V5.4L7.6 9H5a1 1 0 0 0-1 1z"/><path class="i-w1" d="M15.4 9.4a3.6 3.6 0 0 1 0 5.2"/><path class="i-w2" d="M17.9 6.9a7.2 7.2 0 0 1 0 10.2"/>',
     flag: '<path d="M5.5 21V3.8"/><path class="i-flag" d="M5.5 4.4h11.2l-2.3 3.8 2.3 3.9H5.5"/>',
     review: '<g class="i-scan"><circle cx="10.5" cy="10.5" r="5.6"/><path d="M14.6 14.6l5 5"/></g>',
@@ -39,7 +40,7 @@
     dispute: '<g class="i-shake"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.6A1.5 1.5 0 0 1 19 16.6h-8l-4.6 3.6v-3.6H5a1.5 1.5 0 0 1-1.5-1.5V6.5A1.5 1.5 0 0 1 5 5z"/><path d="M12 8.2v3.8"/><circle cx="12" cy="14.3" r=".6" fill="currentColor"/></g>'
   };
   var MAP = {                                   /* which icon each option gets, by the dropdown's name and the option's value */
-    type: { "": "all", speeding: "gauge", honking: "horn" },
+    type: { "": "both", speeding: "gauge", honking: "horn" },
     status: { "": "all", flagged: "flag", under_review: "review", resolved: "resolved", dismissed: "dismissed" },
     sms_mode: { off: "power", log: "doc", live: "live" },
     email_mode: { off: "power", log: "doc", live: "letter" },

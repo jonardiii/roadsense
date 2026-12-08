@@ -137,6 +137,12 @@ def main():
             config_error(f"The {label} file {path} is missing. Check the path in {args.config}.")
     gpu_wanted = str(cfg.device).strip().lower() != "cpu"
     cfg.device = resilience.pick_device(cfg.device)
+    gpu = resilience.gpu_name(cfg.device)
+    if gpu:
+        log.info("Models run on the graphics card: %s", gpu)
+        if "nvidia" not in gpu.lower():
+            log.warning("That is not the NVIDIA card. Set the laptop to its Optimus (hybrid) graphics mode and run "
+                        "gpu_setup.ps1, so the detector uses the RTX and the website the built-in graphics.")
     estimator = SpeedEstimator(calibration, cfg.min_samples, cfg.min_duration_s,
                                cfg.min_distance_m, cfg.max_residual_m)
     tracker = YoloTracker(cfg.model, cfg.device, cfg.imgsz, cfg.conf, cfg.iou,
@@ -253,6 +259,7 @@ def main():
     else:
         log.warning("Horn detection is off: set horn_enabled to true in the config to turn it on.")
     source = FrameSource(cfg.source, realtime=args.realtime, camera_audio_off=cfg.camera_audio_off)
+    source.max_lag_s = cfg.max_frame_lag_s
     if not source.is_file and cfg.camera_audio_off and str(cfg.source).lower().startswith(("rtsp://", "rtsps://")):
         log.info("The camera's own sound is switched off: only the external microphone is used.")
     taps = []          # everything that wants the microphone's sound: the clips and the live feed
@@ -275,6 +282,14 @@ def main():
             log.info("Video clips will include the sound from the microphone.")
     elif clips:
         log.info("Video clips have no sound: turn on horn_enabled and plug in the microphone to add it.")
+    # the models take their graphics memory first (a blank picture each), and only then does the live feed's video
+    # encoder (NVENC) start on the same card, in what is left: started together, the models ran out of memory
+    if cfg.device != "cpu":
+        resilience.warm_models([tracker, platecam.tracker if platecam else None,
+                                plate_reader.detector if plate_reader else None])
+        mem = resilience.gpu_memory(cfg.device)
+        if mem:
+            log.info("Graphics card memory: %.1f GB used, %.1f GB free.", mem[0], mem[1])
     show = args.preview or cfg.show_preview
     live = None
     stream = None
@@ -285,7 +300,7 @@ def main():
             stream = LiveStream(cfg.live_folder, fps=cfg.clip_fps,
                                 size=(cfg.live_width, cfg.live_width * 9 // 16) if cfg.live_width > 0 else None,
                                 audio_rate=cfg.audio_rate, audio_lag_s=cfg.video_lag_s, dvr_minutes=cfg.live_dvr_minutes,
-                                crf=cfg.live_crf)
+                                crf=cfg.live_crf, encoder=cfg.live_encoder, segment_s=cfg.live_segment_s)
             if stream.start():
                 if listener:
                     taps.append(stream.add_audio)
@@ -353,6 +368,7 @@ def main():
     log.info("Running. Flagging vehicles above %.1f km/h. Press Ctrl+C to stop.", pipeline.flag_above_kmh)
     last_beat = last_cfg = last_disk = time.monotonic()
     frames, fps_since, fps = 0, time.monotonic(), 0.0
+    skip_seen, skip_said = 0, time.monotonic()
     last = None
     errors, disk_low = 0, False
     try:
@@ -375,6 +391,14 @@ def main():
                 now = time.monotonic()
                 if now - fps_since >= 5:
                     fps, frames, fps_since = frames / (now - fps_since), 0, now
+                # once a minute, if frames were skipped to stay live: how far the detector is from keeping up
+                if now - skip_said >= 60:
+                    n = getattr(source, "skipped", 0) - skip_seen
+                    if n > 0:
+                        log.info("Staying live: %d camera frames skipped in the last minute, as the detector handles "
+                                 "about %.0f a second. Speeds are not affected; a smaller imgsz would let it keep up.",
+                                 n, fps)
+                    skip_seen, skip_said = getattr(source, "skipped", 0), now
                 if now - last_disk >= 600:
                     free = resilience.disk_free_gb(cfg.outbox_dir if os.path.isdir(cfg.outbox_dir) else ".")
                     disk_low = free is not None and free < cfg.min_free_gb
@@ -395,6 +419,12 @@ def main():
                         extra += ", plate camera view not found"
                     if net.backlog() > 5:
                         extra += f", {net.backlog()} uploads waiting"
+                    # how far the detector's picture (and so the live feed) runs behind the camera, when it is
+                    # more than the moment it always takes to draw: the detector is catching up
+                    if stream is not None and stream.behind_s() > 1.5:
+                        extra += f", picture {stream.behind_s():.1f} s behind the camera"
+                        if now - last_beat >= cfg.heartbeat_s:
+                            log.info("The detector's picture runs %.1f s behind the camera (it is catching up).", stream.behind_s())
                     report(f"{fps:.0f} fps, {pipeline.stats['violations']} sent{extra}", "online")
                     if now - last_beat >= cfg.heartbeat_s:
                         net.flush_outbox()

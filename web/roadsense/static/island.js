@@ -136,6 +136,11 @@
     else if (big) { w = Math.min(400, innerWidth - 24); h = 172; }
     else { var c = island.querySelector(".isl-compact"); w = Math.ceil(c.scrollWidth) + 2; h = 38; }
     island.style.width = w + "px"; island.style.height = h + "px";
+    // the docked title moves under a compact island and fades under a tall one (Face ID, or opened): app.html
+    if (shown) {
+      document.documentElement.classList.toggle("island-tall", mode === "face" || big);
+      document.documentElement.classList.toggle("island-face", mode === "face");
+    }
     // where its bottom is, so notifications drop in under it rather than behind it (style.css)
     if (shown) document.documentElement.style.setProperty("--isl-bottom", (parseFloat(getComputedStyle(island).top) || 10) + h + "px");
   }
@@ -151,7 +156,7 @@
     if (!shown || !island) return;
     shown = false; big = false; island.classList.remove("isl-big");
     island.classList.remove("isl-on"); island.classList.add("isl-out");
-    document.documentElement.classList.remove("island-on");
+    document.documentElement.classList.remove("island-on", "island-tall", "island-face");
     document.documentElement.style.removeProperty("--isl-bottom");
     hideTimer = setTimeout(function () { if (!shown && island) island.classList.remove("isl-out"); }, 600);
   }

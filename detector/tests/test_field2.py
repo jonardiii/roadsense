@@ -591,3 +591,147 @@ class CameraBackAfterALongOutage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheGraphicsCardIsNamedInTheLog(unittest.TestCase):
+    """At start-up the log says which graphics card the models run on (the RTX, with the laptop in Optimus mode)."""
+
+    class FakeTorch:
+        class cuda:
+            @staticmethod
+            def get_device_name(i):
+                return ["NVIDIA GeForce RTX 4050 Laptop GPU"][i]
+
+    def test_the_card_for_device_0(self):
+        from detector import resilience
+        self.assertEqual(resilience.gpu_name("0", self.FakeTorch), "NVIDIA GeForce RTX 4050 Laptop GPU")
+        self.assertEqual(resilience.gpu_name("cuda:0", self.FakeTorch), "NVIDIA GeForce RTX 4050 Laptop GPU")
+
+    def test_none_on_the_processor_or_when_it_cannot_tell(self):
+        from detector import resilience
+        self.assertIsNone(resilience.gpu_name("cpu", self.FakeTorch))
+        self.assertIsNone(resilience.gpu_name("5", self.FakeTorch))       # (no such card: nothing, no crash)
+
+
+class TheLiveFeedIsEncodedOffTheProcessorWhenItCan(unittest.TestCase):
+    """The live feed is encoded on Intel Quick Sync when it works ("auto"), on NVENC only when asked for, and
+    otherwise, or after an encoder stops mid-run, on the processor as before."""
+
+    def setUp(self):
+        from detector import livestream
+        self.L = livestream
+        self.saved = dict(livestream._WORKS)
+
+    def tearDown(self):
+        self.L._WORKS.clear()
+        self.L._WORKS.update(self.saved)
+
+    def works(self, qsv, nvenc):
+        self.L._WORKS[("fake-ffmpeg", "qsv")] = qsv
+        self.L._WORKS[("fake-ffmpeg", "nvenc")] = nvenc
+
+    def test_auto_is_quick_sync_and_never_nvenc(self):
+        self.works(True, True)
+        args = self.L.LiveStream("live", exe="fake-ffmpeg")._video_args(24)
+        self.assertEqual(args[:2], ["-c:v", "h264_qsv"])
+        self.assertIn("-forced_idr", args)                        # a key picture starts every piece of the feed
+        self.works(False, True)
+        self.assertEqual(self.L.LiveStream("live", exe="fake-ffmpeg")._video_args(24)[:2], ["-c:v", "libx264"])
+
+    def test_nvenc_only_when_asked_for(self):
+        self.works(True, True)
+        self.assertEqual(self.L.LiveStream("live", exe="fake-ffmpeg", encoder="nvenc")._video_args(24)[:2], ["-c:v", "h264_nvenc"])
+
+    def test_the_processor_when_told_or_after_a_failure(self):
+        self.works(True, True)
+        self.assertEqual(self.L.LiveStream("live", exe="fake-ffmpeg", encoder="cpu")._video_args(24)[:2], ["-c:v", "libx264"])
+        s = self.L.LiveStream("live", exe="fake-ffmpeg")
+        s._failed.add("qsv")                                       # it stopped mid-run: the processor from then on
+        self.assertEqual(s._video_args(24)[:2], ["-c:v", "libx264"])
+
+    def test_an_ffmpeg_that_cannot_run_means_the_processor(self):
+        self.assertFalse(self.L.encoder_works("/no/such/ffmpeg", "qsv"))
+        self.assertFalse(self.L.nvenc_works("/no/such/ffmpeg"))
+
+
+class TheModelsTakeTheirGraphicsMemoryFirst(unittest.TestCase):
+    """At start-up every model warms up on a blank picture before the live feed's encoder (NVENC) starts, so they
+    never run out of graphics memory; one that cannot warm up is logged, and the detector carries on."""
+
+    def test_each_model_warms_once_and_a_failure_is_only_logged(self):
+        from detector import resilience
+        warmed = []
+
+        class Good:
+            def warm(self):
+                warmed.append("good")
+
+        class Bad:
+            def warm(self):
+                raise RuntimeError("CUDA error: out of memory")
+
+        with self.assertLogs("roadsense", level="WARNING") as logs:
+            resilience.warm_models([Good(), None, Bad(), Good()])
+        self.assertEqual(warmed, ["good", "good"])
+        self.assertIn("out of memory", "\\n".join(logs.output))
+
+    def test_the_memory_on_the_card(self):
+        from detector import resilience
+
+        class FakeTorch:
+            class cuda:
+                @staticmethod
+                def mem_get_info(i):
+                    return 2 * 1024 ** 3, 6 * 1024 ** 3
+        used, free = resilience.gpu_memory("0", FakeTorch)
+        self.assertAlmostEqual(used, 4.0)
+        self.assertAlmostEqual(free, 2.0)
+        self.assertIsNone(resilience.gpu_memory("cpu", FakeTorch))
+
+
+class TheDetectorStaysLiveWhenItFallsBehind(unittest.TestCase):
+    """When the detector is slower than the camera, frames that waited more than max_frame_lag_s are skipped while
+    a newer one is ready, so it (and the live feed drawn from it) stays close to what the camera sees now, instead
+    of working through a queue seconds old. The newest frame is never skipped."""
+
+    def _source(self, waiting):
+        import collections
+        from detector.video import FrameSource
+        src = FrameSource("rtsp://example.invalid/stream", opener=lambda: None)
+        src._reader = lambda buf: buf.extend(waiting)          # (the camera's frames, already waiting)
+        return src
+
+    def test_old_frames_are_skipped_but_never_the_newest(self):
+        import time
+        now = time.monotonic()
+        src = self._source([(now - 3.0, "old1"), (now - 2.0, "old2"), (now - 0.2, "new1"), (now - 2.5, "newest")])
+        gen = src._live_frames()
+        got = [next(gen), next(gen)]
+        src.close()
+        self.assertEqual(got, ["new1", "newest"])     # (the last one is old too, but nothing newer is waiting)
+        self.assertEqual(src.skipped, 2)
+
+    def test_nothing_is_skipped_when_it_is_turned_off(self):
+        import time
+        now = time.monotonic()
+        src = self._source([(now - 3.0, "a"), (now - 2.0, "b")])
+        src.max_lag_s = 0
+        gen = src._live_frames()
+        got = [next(gen), next(gen)]
+        src.close()
+        self.assertEqual(got, ["a", "b"])
+
+
+class RunDetectorOnlyCallsWhatTheLiveStreamHas(unittest.TestCase):
+    """Every method run_detector.py calls on the live stream exists (a mismatch stopped the detector once)."""
+
+    def test_every_stream_method_used_exists(self):
+        import os
+        import re
+        from detector.livestream import LiveStream
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(here, "run_detector.py"), encoding="utf-8") as fh:
+            used = set(re.findall(r"\bstream\.([a-z_]+)\(", fh.read()))
+        self.assertTrue(used)
+        for name in used:
+            self.assertTrue(hasattr(LiveStream, name), f"LiveStream has no {name}()")

@@ -7,6 +7,9 @@ cd /d "%~dp0"
 rem the website sits behind Tailscale Funnel: build its links with https and the public name
 set "ROADSENSE_PROXY=1"
 
+rem the detector on the RTX, the browser that shows the website on the built-in graphics (gpu_setup.ps1)
+if exist "%~dp0gpu_setup.ps1" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0gpu_setup.ps1" -Quiet
+
 call :running "serve.py"
 if defined FOUND (
   echo The website is already running.

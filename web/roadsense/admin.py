@@ -93,9 +93,39 @@ def _device_status():
     if cam_on and re.search(r"\bplate camera offline\b", info):
         sentence += "; plate camera reconnecting"
         level = "warn" if level == "ok" else level
-    details = info if cam_on else ""
+    details = friendly_details(info) if cam_on else ""
     return {"running": True, "camera": cam_on, "mic": mic_on, "mic_state": mic, "mic_known": bool(mic),
             "sentence": sentence, "level": level, "details": details, "beat": beat}
+
+
+def friendly_details(info):
+    """The detector's short report ("15 fps, 0 sent, plate camera view not found") in plain words, the way an Apple
+    status line reads: short phrases in sentence case, set apart by a middle dot, saying what it means for you."""
+    out = []
+    for part in (p.strip() for p in (info or "").split(",")):
+        if not part or re.fullmatch(r"mic (on|off)|plate camera offline", part):   # (said in the sentence already)
+            continue
+        m = re.fullmatch(r"(\d+) sent", part)
+        if m:
+            n = int(m.group(1))
+            out.append("No violations sent yet" if n == 0 else f"{n} violation{'s' if n != 1 else ''} sent")
+            continue
+        m = re.fullmatch(r"(\d+) uploads waiting", part)
+        if m:
+            out.append(f"{m.group(1)} records waiting to upload")
+            continue
+        m = re.fullmatch(r"picture ([\d.]+) s behind the camera", part)
+        if m:
+            out.append(f"Catching up, {m.group(1)} s behind")
+            continue
+        words = {
+            "plate camera view not found": "Plate camera can\u2019t find its view",
+            "camera moved": "Camera moved since it was set up",
+            "disk low": "Storage almost full",
+            "NO GPU (slow)": "Running without the graphics card",
+        }
+        out.append(words.get(part, part[:1].upper() + part[1:]))
+    return " \u00b7 ".join(out)
 
 
 def _system_status():
@@ -794,6 +824,11 @@ def push_test():
 @bp.route("/faceid/add", methods=["POST"])
 def face_add():
     return security.face_add()
+
+
+@bp.route("/faceid/alternate", methods=["POST"])
+def face_alt_start():
+    return security.face_alt_start()
 
 
 @bp.route("/faceid/remove", methods=["POST"])

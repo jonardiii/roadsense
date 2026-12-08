@@ -219,6 +219,11 @@ def face_add():
     return security.face_add()
 
 
+@bp.route("/faceid/alternate", methods=["POST"])
+def face_alt_start():
+    return security.face_alt_start()
+
+
 @bp.route("/faceid/remove", methods=["POST"])
 def face_remove():
     return security.face_remove(url_for("user.profile"), flash)

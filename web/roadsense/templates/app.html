@@ -61,7 +61,7 @@
   <main class="main" id="main">
     {# the navigation bar, as in an iOS app: clear at the top; once the page scrolls, a soft blur rises under it (the
        scroll edge), and when the large title has gone under it, the title settles in its middle, small #}
-    <div class="navbar" aria-hidden="true"><span class="nav-title"></span></div>
+    <div class="navbar" aria-hidden="true"><span class="nav-slot"><span class="nav-title"></span></span></div>
     <script>
       /* opened from a click on another page: grow this page out of the spot that was clicked (runs before the first paint) */
       (function () {
@@ -142,6 +142,16 @@
     <script>
       (function () {
         var d = document.documentElement, bar = document.querySelector(".navbar"), t = bar && bar.querySelector(".nav-title");
+        // (the title's place in the bar, which moves under the Dynamic Island: style.css .nav-slot)
+        var slot = bar && bar.querySelector(".nav-slot");
+        // where the title sits in the bar, before any move (once its place is moved, the browser measures the title from
+        // its place and no longer from the bar: both are counted the same way here)
+        function place() {
+          if (!slot) return [t.offsetLeft, t.offsetTop];
+          var inSlot = t.offsetParent === slot;
+          return [slot.offsetLeft + (inSlot ? t.offsetLeft : t.offsetLeft - slot.offsetLeft),
+                  slot.offsetTop + (inSlot ? t.offsetTop : t.offsetTop - slot.offsetTop)];
+        }
         if (!bar) return;
         var h = document.querySelector(".main .page-head h1") || document.querySelector(".main h1");
         if (t && h) t.textContent = h.textContent.replace(/\s+/g, " ").trim();
@@ -214,8 +224,19 @@
           // title took the small shapes even when enlarged, so it came out wider than the large title, and both showed
           var op = Math.round((big + (small - big) * e) * 2) / 2;
           if (t.rsOp !== op) { t.rsOp = op; t.style.fontVariationSettings = '"opsz" ' + op; }
-          var bx = br.left + t.offsetLeft, by = br.top + t.offsetTop;
-          var dx = (r.left + hOff[0] - bx - tOff[0] * k) * (1 - e), dy = (r.top + hOff[1] - by - tOff[1] * k) * (1 - e);
+          var at0 = place(), bx = br.left + at0[0], by = br.top + at0[1];
+          // where the title's place has moved to under the Dynamic Island, at this moment of its spring: the title goes
+          // from the large title to there, so it is right at every point of the scroll, not only once in the bar
+          if (slot) {
+            var sr = slot.getBoundingClientRect();
+            bx += sr.left - (br.left + slot.offsetLeft); by += sr.top - (br.top + slot.offsetTop);
+          }
+          // Under the Dynamic Island its place is below the island (style.css .nav-slot), so on the way there it goes
+          // down first and across after, and never passes behind the island (straight across, it went behind the tall
+          // Face ID island); with no island, straight, as before
+          var ex = e, ey = e;
+          if (d.classList.contains("island-on") && innerWidth > 900) { ex = e * e; ey = 1 - (1 - e) * (1 - e); }
+          var dx = (r.left + hOff[0] - bx - tOff[0] * k) * (1 - ex), dy = (r.top + hOff[1] - by - tOff[1] * k) * (1 - ey);
           // one or the other, swapped in a single frame where they are identical: fading one over the other showed
           // two titles at once wherever they differed even slightly
           var on = p > 0.002;
@@ -253,7 +274,7 @@
         // scroll ends (a smooth scroll to the player, from a tap on the island).
         var follow = 0;
         function followBar() {
-          var until = performance.now() + 750;
+          var until = performance.now() + 850;
           if (follow) return void (follow = until);
           follow = until;
           (function tick(now) {
@@ -263,11 +284,36 @@
         }
         bar.addEventListener("transitionrun", followBar);
         bar.addEventListener("transitionend", function () { look(); });
-        var islandWas = d.classList.contains("island-on");
+        /* When the Dynamic Island comes over the bar, the docked title steps down to sit centred just under it, as the
+           title of an iPhone app stays readable under a Live Activity, and goes back up when the island leaves; the
+           same under the Face ID island and the opened one. Only where it goes is worked out here (--isl-tx, --isl-ty);
+           the move itself is the browser's own animation of the title's place (.nav-slot) on the island's own spring
+           (style.css), so the title and the frosted edge behind it travel with the island as one piece, smooth even
+           while Face ID keeps the page busy (moved here frame by frame, they stuttered). Halfway into the bar, the
+           title is placed between the large title and that moving place (look(), above: the slot's move starts a
+           transition, which runs look() every frame until it ends). On a phone, where the island sits in the bar between the top
+           buttons, the title fades as before. */
+        function islandKey() { return ["island-on", "island-tall", "island-face"].map(function (c) { return d.classList.contains(c); }).join(); }
+        function retarget() {
+          var x = 0, y = 0;
+          if (t && d.classList.contains("island-on") && innerWidth > 900) {
+            var ib = parseFloat(d.style.getPropertyValue("--isl-bottom")) || 48;   // (where the island's bottom comes to rest)
+            var b = bar.getBoundingClientRect();
+            var at0 = place(), top = b.top + at0[1], mid = b.left + at0[0] + t.offsetWidth / 2;   // (the title's own place)
+            // the island's own middle (it grows and shrinks about it, so it is the same at any moment of its spring)
+            var isl = document.getElementById("rs-island"), ir = isl && isl.getBoundingClientRect();
+            var islMid = ir && ir.width ? ir.left + ir.width / 2 : d.clientWidth / 2;
+            y = Math.max(0, Math.round(ib + 8 - top)); x = Math.round(islMid - mid);
+          }
+          d.style.setProperty("--isl-tx", x + "px");
+          d.style.setProperty("--isl-ty", y + "px");
+        }
+        var islandWas = islandKey();
         if (window.MutationObserver) new MutationObserver(function () {
-          var on = d.classList.contains("island-on");             // (only the island moves the bar; other classes don't)
-          if (on !== islandWas) { islandWas = on; followBar(); }
+          var now = islandKey();                                     // (only the island moves the title; other classes don't)
+          if (now !== islandWas) { islandWas = now; retarget(); look(); }
         }).observe(d, { attributes: true, attributeFilter: ["class"] });
+        window.addEventListener("resize", retarget);
         // and, as on an iPhone, the title is never left halfway: let go with it partly in the bar and the page glides
         // to whichever side is nearer, the title all the way into the bar or all the way back
         window.addEventListener("scrollend", function () {

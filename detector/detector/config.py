@@ -117,10 +117,18 @@ class Config:
     clip_jpeg_quality: int = 95            # the frames waiting to become a clip are kept as JPEG at this quality
     live_width: int = 0
     live_crf: int = 22
+    live_encoder: str = "auto"             # "auto": Intel Quick Sync (the built-in graphics' video engine) when it
+                                           # works, which spares the processor and leaves the RTX to the models;
+                                           # "cpu" = the processor; "nvenc" = the NVIDIA card (on this laptop it
+                                           # made the models fail with "out of memory", so only if asked for)
     clip_fps: float = 12.0
     live_port: int = 5001                  # live video for the web page, 0 turns it off
     live_host: str = "127.0.0.1"           # this laptop only; "0.0.0.0" lets other devices on the network watch
     live_sound: bool = True                # the live feed carries the microphone's sound, in step with the picture
+    max_frame_lag_s: float = 1.0           # when the detector falls behind the camera, frames older than this are
+                                           # skipped, so it (and the live feed) stays live; 0 = never skip
+    live_segment_s: float = 1.0            # the live feed is cut into pieces this long: the web player stays about
+                                           # two pieces behind the newest, so shorter pieces mean less delay (was 2)
     live_dvr_minutes: float = 30.0         # how far back the live feed can be rewound (about 2 to 4 MB per minute)
     live_folder: str = "live"              # where the last minutes of the live feed are kept
 

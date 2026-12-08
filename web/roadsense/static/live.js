@@ -100,7 +100,8 @@
     if (hls) { hls.destroy(); hls = null; }
     if (window.Hls && window.Hls.isSupported()) {
       hls = new window.Hls({
-        liveSyncDurationCount: 2,          // about 4 s behind the camera, like a CCTV recorder
+        liveSyncDurationCount: 2,          // two pieces behind the newest: about 2 s, as the detector cuts the
+                                           // feed into 1-second pieces (it was 2-second pieces: about 4 s)
         // no liveMaxLatency: a rewound or paused feed stays where it was put until LIVE is pressed
         backBufferLength: 90,              // older minutes are fetched again when rewound, not kept in memory
         // a busy laptop or Wi-Fi can be late with a piece for a few seconds: wait and ask again before

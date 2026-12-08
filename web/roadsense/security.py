@@ -2,6 +2,7 @@
 drivers on Profile. One copy of the steps, so the two pages never drift apart; each page's routes (admin.py,
 user.py) only say where to come back to."""
 import json
+import time
 
 from flask import g, jsonify, redirect, request, session
 from werkzeug.security import check_password_hash
@@ -112,14 +113,39 @@ def push_test(body, url):
 
 
 # ---------- Face ID: the laptop camera (faceid.py) ----------
+ALT_WINDOW = 300     # seconds the password stays good for setting up the alternate appearance
+
+
 def face_add():
-    ok, message = faceid.enrol(g.user["id"], faceid.parse(request.form.get("prints", "")))
+    prints = faceid.parse(request.form.get("prints", ""))
+    if request.form.get("alt") == "1":
+        # the alternate appearance: only right after the account's password was given (face_alt_start)
+        if session.get("face_alt_user") != g.user["id"] or session.get("face_alt_until", 0) < time.time():
+            return jsonify(ok=False, message="Enter your password first."), 403
+        ok, message = faceid.enrol_alternate(g.user["id"], prints)
+        if ok:
+            session.pop("face_alt_until", None)
+            session.pop("face_alt_user", None)
+    else:
+        ok, message = faceid.enrol(g.user["id"], prints)
     return jsonify(ok=ok, message=message), (200 if ok else 400)
 
 
+def face_alt_start():
+    """The password, before an alternate appearance is set up (so nobody adds a second face at an unlocked laptop)."""
+    if not faceid.is_set_up(g.user["id"]):
+        return jsonify(ok=False, message="Set up Face ID first."), 400
+    if not _password_ok():
+        return jsonify(ok=False, message="Incorrect password."), 403
+    session["face_alt_user"] = g.user["id"]
+    session["face_alt_until"] = time.time() + ALT_WINDOW
+    return jsonify(ok=True)
+
+
 def face_remove(page, flash):
+    """Reset Face ID: both appearances go."""
     if not _password_ok():
         flash("Incorrect password.", "error")
     elif faceid.remove(g.user["id"]):
-        flash("Face ID is off.", "ok")
+        flash("Face ID has been reset.", "ok")
     return redirect(page + "#face-id")

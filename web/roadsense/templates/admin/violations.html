@@ -11,7 +11,7 @@
 <form class="panel filters" method="get">
   <div class="field"><label for="q">Plate</label><input id="q" name="q" type="text" autocomplete="off" value="{{ args.get('q', '') }}" placeholder="ABC1234"></div>
   <div class="field"><label for="type">Type</label>
-    <select id="type" name="type"><option value="">All</option>
+    <select id="type" name="type"><option value="">Both</option>
       <option value="speeding" {{ 'selected' if args.get('type') == 'speeding' }}>Speeding</option>
       <option value="honking" {{ 'selected' if args.get('type') == 'honking' }}>Honking</option></select></div>
   <div class="field"><label for="status">Status</label>
@@ -34,7 +34,7 @@
       <tr data-row="violation-{{ v.id }}">
         <td><a class="rec" href="{{ url_for('admin.violation_detail', vid=v.id) }}">{{ v.record_id or v.id }}</a></td>
         <td>{{ v.detected_at | when }}</td>
-        <td>{{ v.type | label }}</td>
+        <td>{{ kind(v) }}</td>
         <td class="opt">{% if v.horn_source == 'none' %}<span class="muted">Not in view</span>{% else %}{{ (v.vehicle_class or '-') | capitalize }}{% endif %}</td>
         <td>{% if v.plate %}<span class="plate">{{ v.plate | plate }}</span>{% else %}<span class="muted">Not read</span>{% endif %}</td>
         <td>{{ v.full_name or 'Not registered' }}</td>

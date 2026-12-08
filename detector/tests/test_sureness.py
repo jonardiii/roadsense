@@ -23,6 +23,11 @@ class SpeedingSays(test_plates.PipelineWithPlates):
         self.assertEqual(fields["overlapped"], "0")                        # alone on the road
         self.assertGreaterEqual(int(fields["plate_reads"]), 2)
 
+    def test_the_vehicle_s_pass_goes_with_it(self):
+        # (so a horn from the same vehicle on the same pass is shown with it on the website)
+        sender = self.run_pipeline([("ABC1234", 0.95)])
+        self.assertRegex(sender.sent[0][0]["vehicle_ref"], r"^[0-9a-f]{8}-\d+$")
+
 
 class Crossing(unittest.TestCase):
     def pipe(self):
@@ -64,6 +69,14 @@ class HornSays(test_horn.HornInThePipeline):
         sender, _ = self.run_scored(lambda i: [self.car(1)] if 10 <= i <= 40 else [])
         self.assertEqual(sender.sent[0][0]["horn_score"], "0.930")
         self.assertEqual(sender.sent[0][0]["plate"], "ABC1234")
+
+    def test_the_vehicle_s_pass_goes_with_it(self):
+        sender, _ = self.run_scored(lambda i: [self.car(1)] if 10 <= i <= 40 else [])
+        self.assertTrue(sender.sent[0][0]["vehicle_ref"].endswith("-1"))
+
+    def test_a_horn_of_nobody_in_particular_names_no_vehicle(self):
+        sender, _ = self.run_scored(lambda i: [self.car(1, 200, w=220), self.car(2, 900, w=200)] if 10 <= i <= 40 else [])
+        self.assertNotIn("vehicle_ref", sender.sent[0][0])
 
     def test_with_no_vehicle_in_view_too(self):
         sender, _ = self.run_scored(lambda i: [])

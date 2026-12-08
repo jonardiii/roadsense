@@ -717,7 +717,7 @@ html.home-still .hero, html.home-still .facts > * { animation: none; }
 .two-step .qr svg { display: block; width: 190px; height: 190px; }
 .two-step .steps { margin: .2rem 0 .6rem 1.2rem; padding: 0; }
 .two-step .setup-key { letter-spacing: .08em; }
-.two-step .cancel-two-step { margin-top: .6rem; }
+.two-step .cancel-two-step { display: none; }   /* (empty: its Cancel button sits beside Turn On, _security.html) */
 .backup-codes { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .35rem .9rem; margin: .5rem 0 0; padding: 0; }
 .backup-codes code { font-size: 1.02rem; letter-spacing: .06em; }
 /* notifications on this device (push.js) */
@@ -2536,8 +2536,10 @@ html[data-theme=dark] .pk-row { background: rgba(255, 255, 255, .06); box-shadow
   opacity: 0; transition: opacity .3s var(--spring-smooth);
 }
 html.scrolled .navbar::before { opacity: 1; }
+/* the title's place in the bar (it moves under the Dynamic Island, below) and the title in it */
+.nav-slot { display: grid; min-width: 0; max-width: min(60%, 420px); }
 .nav-title {
-  max-width: min(60%, 420px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 650 1.02rem/1.3 var(--head); letter-spacing: -.015em; color: var(--ink);
   opacity: 0; translate: 0 10px; filter: blur(3px);
   transition: opacity .25s var(--spring-smooth), translate .5s var(--spring-bouncy), filter .25s var(--spring-smooth);
@@ -2587,7 +2589,8 @@ html.title-docked .nav-title { opacity: 1; translate: 0 0; filter: none; }
   /* (its box is always as tall as it gets, so the page never moves; the blur and the title follow --nb-h) */
   .navbar { --nb-h: 66px; margin: -74px calc(-1 * clamp(1rem, 2.4vw, 2rem)) -38px; height: 112px; display: flex; align-items: flex-start; justify-content: center; }
   .navbar::before { bottom: auto; height: calc(var(--nb-h) + 22px); transition: opacity .3s var(--spring-smooth), height .5s var(--spring-bouncy); }
-  .nav-title { max-width: calc(100% - 200px); margin-top: calc(var(--nb-h) - 36px);
+  .nav-slot { max-width: calc(100% - 200px); }
+  .nav-title { margin-top: calc(var(--nb-h) - 36px);
     transition: opacity .25s var(--spring-smooth), translate .5s var(--spring-bouncy), filter .25s var(--spring-smooth), margin-top .5s var(--spring-bouncy); }
   .side .brand-pill .brand-name { display: inline-flex; max-width: 8em; overflow: hidden; transition: max-width .45s var(--spring-snappy), opacity .25s var(--spring-smooth); }
   html.title-docked .side .btn.brand-pill { padding-right: .25rem; gap: 0; }
@@ -2775,7 +2778,8 @@ html[data-theme=dark] .faceid-msg.bad { color: #ff8a96; }
 /* ---------- the Dynamic Island and the docked title: as on an iPhone or the new MacBook Pro, nothing moves for the
    island; it simply comes over the middle of the bar, and the title under it fades away while it shows and comes
    back after (it used to step the title down under the island, a little jump each time) ---------- */
-html.island-on .nav-title { opacity: 0 !important; transition: opacity .2s ease !important; }
+/* (now: under the island the title steps down to sit centred just below it, whatever the island shows; below) */
+@media (max-width: 900px) { html.island-on .nav-title { transition: opacity .2s ease !important; } }
 /* the large title and the small one move as one (app.html): no slide or blur of their own then */
 html.title-morph .nav-title { translate: none; filter: none; transition: margin-top .5s var(--spring-bouncy);
   opacity: 0; transform-origin: 0 0; }     /* (app.html moves it, with the scroll; no will-change: as its own layer
@@ -2988,3 +2992,46 @@ html.zoomed body { background-color: color-mix(in srgb, var(--paper) 26%, rgb(12
 .fs-shade.on { display: block; }
 /* (the light under the pointer takes the section's colour too; in dark mode it stays white) */
 html[data-tint]:not([data-theme=dark]) { --amb-glow: var(--tint-rgb); }
+/* (Two-Factor Authentication's contents while they ease in: face.js) */
+.two-step-body > :last-child { margin-bottom: 0; }
+
+/* ---------- one vehicle that sped and honked on the same pass (utils.kind: "Honking and Speeding"): on the record, a
+   glass pill, like the back button, that opens the other record ---------- */
+.page-head .also-link { display: inline-flex; align-items: center; gap: .45em; margin-top: .6rem; }
+.also-link .rec-id { font-weight: 500; opacity: .7; }
+
+/* ---------- the docked title under the Dynamic Island (a computer's window; on a phone it fades, above) ----------
+   app.html works out where the title goes (--isl-tx, --isl-ty: centred just under the island, wherever the island
+   comes to rest) and the browser moves it there on the island's own spring, so the two travel as one piece, as on
+   an iPhone or the new MacBook Pro. The frosted edge behind the bar moves down with it, so the title is always on
+   frosted glass: the edge is drawn taller than it shows (its top part is above the window) and slides down, which
+   the graphics card does by itself, instead of being stretched, which redraws the blur on every frame and stuttered.
+   Moved by a script frame by frame, the title stuttered too while Face ID kept the page busy. */
+@media (min-width: 901px) {
+  /* (coming in, the island's own bouncy spring; going back up as it folds away, a calm one that lands softly, as
+     the island fades: with the bounce, the title reached the top before the island had gone) */
+  .navbar { --isl-spring: .55s var(--spring-smooth); }
+  html.island-on .navbar { --isl-spring: .62s var(--spring-bouncy); }
+  /* (it is the title's place, .nav-slot, that moves, not the title: the title keeps its own move from the large
+     title into the bar, app.html, which aims at wherever its place is at that moment) */
+  .nav-slot { transition: translate var(--isl-spring); }
+  html.island-on .nav-slot { translate: var(--isl-tx, 0px) var(--isl-ty, 0px); }
+  .navbar::before {
+    top: -220px;                                   /* (room to slide down under the tallest island: Face ID's) */
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--amb-avg, var(--paper)) 78%, transparent) calc(100% - 84px), color-mix(in srgb, var(--amb-avg, var(--paper)) 0%, transparent));
+    -webkit-mask: linear-gradient(#000 calc(100% - 42px), transparent); mask: linear-gradient(#000 calc(100% - 42px), transparent);
+    transition: opacity .3s var(--spring-smooth), translate var(--isl-spring);
+  }
+  html .navbar.edge-live::before { transition: translate var(--isl-spring); }
+  html.island-on .navbar::before { translate: 0 var(--isl-ty, 0px); }
+  @media (prefers-reduced-motion: reduce) { .nav-slot, .navbar::before, html .navbar.edge-live::before { transition: none; } }
+}
+
+/* ---------- Face ID's alternate appearance (_security.html): the note, and the password asked first, beside the
+   button that then reads Continue ---------- */
+.faceid-alt-note { margin: .15rem 0 .7rem; font-size: .9rem; }
+.faceid-actions .faceid-pw { display: block; margin: 0; flex: 0 1 260px; min-width: 180px; position: relative; }
+.faceid-actions .faceid-pw[hidden] { display: none; }
+.faceid-actions .faceid-pw label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.faceid-actions .faceid-pw input { width: 100%; }
+.faceid-actions .faceid-pw input::placeholder { color: var(--muted); }

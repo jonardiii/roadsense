@@ -101,6 +101,39 @@ def normalize_phone(text):
     return "0" + m.group(1) if m else None
 
 
+# A speeding and a honking record of one vehicle on one pass: the detector gives both the same vehicle_ref (its track);
+# for records from before that, the same plate within a minute and a half of each other. A dismissed one doesn't count.
+PAIR_SQL = ("o.id != v.id AND o.type != v.type AND o.status != 'dismissed' AND "
+            "((v.vehicle_ref IS NOT NULL AND o.vehicle_ref = v.vehicle_ref) OR "
+            "(v.plate IS NOT NULL AND o.plate = v.plate AND "
+            "o.detected_at BETWEEN datetime(v.detected_at, '-90 seconds') AND datetime(v.detected_at, '+90 seconds')))")
+
+
+def also(v):
+    """The other violation of the same vehicle on the same pass (a speeding one for a horn, or the other way round),
+    or None: {id, record_id, type, user_id, detected_at}. For kind()."""
+    try:
+        return db.get_db().execute(
+            f"SELECT o.id, o.record_id, o.type, o.user_id, o.detected_at FROM violations v JOIN violations o ON {PAIR_SQL} "
+            "WHERE v.id = ? ORDER BY ABS(julianday(o.detected_at) - julianday(v.detected_at)), o.id LIMIT 1",
+            (v["id"],)).fetchone()
+    except (KeyError, IndexError, TypeError):
+        return None
+
+
+def kind(v, o=False, mine=False):
+    """What a record is, in words: "Speeding", "Honking", or for a vehicle that did both on the same pass "Speeding and
+    Honking" or "Honking and Speeding", whichever it did first named first (the record's own time, then the order the
+    records came in). o: also(v), when the page already has it (None: it has none). mine: a driver's page, which names the other record
+    only when it is the driver's too."""
+    if o is False:
+        o = also(v)
+    if not o or (mine and o["user_id"] != v["user_id"]):
+        return label(v["type"])
+    first, second = (o, v) if (o["detected_at"], o["id"]) < (v["detected_at"], v["id"]) else (v, o)
+    return f"{label(first['type'])} and {label(second['type'])}"
+
+
 def violation_filters(args):
     """The WHERE clause and its values for the violation filters (plate, type, status, from and to dates), the same
     for the administrator's list and the driver's own. A From date later than the To date is read the other way round

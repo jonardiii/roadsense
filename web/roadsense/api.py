@@ -107,6 +107,9 @@ def create_violation():
     vclass = str(data.get("vehicle_class", "")).strip().lower()
     vclass = vclass if vclass in utils.VEHICLE_CLASSES else None
     sound_note = str(data.get("sound_note", "")).strip()[:200] or None   # what the sound model heard
+    # the vehicle's one pass in front of the camera: a speeding and a honking record of the same pass share it
+    vehicle_ref = str(data.get("vehicle_ref", "")).strip()[:40]
+    vehicle_ref = vehicle_ref if re.fullmatch(r"[A-Za-z0-9_-]+", vehicle_ref) else None
     # where a horn came from: none = no vehicle in view, several = one of several, entering = honked before it came into view
     horn_source = str(data.get("horn_source", "")).strip().lower()
     horn_source = horn_source if vtype == "honking" and horn_source in ("none", "several", "entering") else None
@@ -189,12 +192,12 @@ def create_violation():
         cur = conn.execute(
             "INSERT INTO violations(type, plate, plate_confidence, vehicle_class, vehicle_id, user_id, speed_kmh, "
             "speed_limit, db_level, image_path, video_path, audio_path, detected_at, created_at, sound_note, horn_source, "
-            "event_id, horn_score, speed_low_kmh, track_frames, overlapped, plate_reads, nearest_plate) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "event_id, horn_score, speed_low_kmh, track_frames, overlapped, plate_reads, nearest_plate, vehicle_ref) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (vtype, plate, confidence, vclass, vehicle["id"] if vehicle else None,
              vehicle["user_id"] if vehicle else None, speed, limit,
              db_level, image_name, video_name, audio_name, detected_at, now, sound_note, horn_source, event_id,
-             horn_score, speed_low, track_frames, overlapped, plate_reads, nearest))
+             horn_score, speed_low, track_frames, overlapped, plate_reads, nearest, vehicle_ref))
     except sqlite3.IntegrityError:
         # the same record arrived twice at the same moment: keep the first, drop this copy and its files
         conn.rollback()

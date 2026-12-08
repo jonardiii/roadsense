@@ -8,7 +8,7 @@
 <form class="panel filters" method="get">
   <div class="field"><label for="q">Plate</label><input id="q" name="q" type="text" autocomplete="off" value="{{ args.get('q', '') }}" placeholder="ABC1234"></div>
   <div class="field"><label for="type">Type</label>
-    <select id="type" name="type"><option value="">All</option>
+    <select id="type" name="type"><option value="">Both</option>
       <option value="speeding" {{ 'selected' if args.get('type') == 'speeding' }}>Speeding</option>
       <option value="honking" {{ 'selected' if args.get('type') == 'honking' }}>Honking</option></select></div>
   <div class="field"><label for="status">Status</label>
@@ -30,7 +30,7 @@
         <tr>
           <td><a class="rec" href="{{ url_for('user.violation_detail', vid=v.id) }}">{{ v.record_id }}</a></td>
           <td>{{ v.detected_at | when }}</td>
-          <td>{{ v.type | label }}</td>
+          <td>{{ kind(v, mine=True) }}</td>
           <td><span class="plate">{{ v.plate | plate }}</span></td>
           <td data-label="Offense">{{ ('#' ~ v.offense_no) if v.offense_no else '-' }}</td>
           <td><span class="chip chip-{{ v.status }}">{{ v.status | label }}</span></td>

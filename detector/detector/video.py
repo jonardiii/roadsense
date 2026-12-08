@@ -143,6 +143,12 @@ class FrameSource:
         self.ever_connected = False
         self._retrying_at = None            # time of the last reconnect attempt, while disconnected
         self._last_picture = None           # when the reader last got a picture from the camera (its own thread)
+        # A frame that waited longer than this while a newer one is ready is skipped (max_frame_lag_s): when the
+        # detector cannot keep up with the camera, it works on what the camera sees now instead of falling
+        # seconds behind it (it used to keep up to 60 frames, about 4 s, and so did the live feed drawn from it).
+        # It handles just as many frames a second either way; a vehicle's speed comes from each frame's own time.
+        self.max_lag_s = 1.0
+        self.skipped = 0                    # frames skipped to stay live, since the start
 
     def close(self):
         self._stop.set()
@@ -272,7 +278,7 @@ class FrameSource:
                     t = self.clock.stamp(arrival, cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0)
                     if t is None:
                         continue             # an old frame from the burst at the start of a connection
-                buf.append(Frame(idx, t, wall - timedelta(seconds=arrival - t), image))
+                buf.append((arrival, Frame(idx, t, wall - timedelta(seconds=arrival - t), image)))
                 idx += 1
             except Exception:  # noqa: BLE001 - the reader must never die quietly
                 log.exception("Camera reader error. Reconnecting.")
@@ -294,6 +300,11 @@ class FrameSource:
         thread.start()
         while not self._stop.is_set():
             try:
-                yield buf.popleft()
+                arrival, frame = buf.popleft()
             except IndexError:
                 time.sleep(0.003)
+                continue
+            if buf and self.max_lag_s and time.monotonic() - arrival > self.max_lag_s:
+                self.skipped += 1           # (a newer frame is waiting: this one is too old to be worth it)
+                continue
+            yield frame

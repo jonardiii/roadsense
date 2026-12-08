@@ -102,6 +102,54 @@ def pick_device(device, cuda_available=None):
     return "cpu"
 
 
+def gpu_name(device, torch_module=None):
+    """The name of the graphics card the models run on, for the log at start-up (None on the processor, or when
+    it cannot be told). With the laptop in its hybrid (Optimus) graphics mode, CUDA only sees the NVIDIA card, so
+    this is the RTX; the screen and the browser stay on the built-in graphics (gpu_setup.ps1)."""
+    d = str(device).strip().lower()
+    if d in ("cpu", "mps", ""):
+        return None
+    d = d.replace("cuda:", "").split(",")[0].strip()
+    try:
+        torch = torch_module
+        if torch is None:
+            import torch
+        return str(torch.cuda.get_device_name(int(d) if d.isdigit() else 0))
+    except Exception:  # noqa: BLE001 - only for the log
+        return None
+
+
+def gpu_memory(device, torch_module=None):
+    """(used GB, free GB) on the graphics card the models run on, for the log; None on the processor or when it
+    cannot be told."""
+    d = str(device).strip().lower()
+    if d in ("cpu", "mps", ""):
+        return None
+    d = d.replace("cuda:", "").split(",")[0].strip()
+    try:
+        torch = torch_module
+        if torch is None:
+            import torch
+        free, total = torch.cuda.mem_get_info(int(d) if d.isdigit() else 0)
+        return (total - free) / 1024 ** 3, free / 1024 ** 3
+    except Exception:  # noqa: BLE001 - only for the log
+        return None
+
+
+def warm_models(models, log_=None):
+    """Each model looks once at a blank picture, so all of them take their graphics memory before the live feed's
+    video encoder starts on the same card (run_detector). A model that cannot warm up is only logged: the first
+    real picture tries again, and the detector's own error handling takes it from there."""
+    lg = log_ or log
+    for m in models:
+        if m is None or not hasattr(m, "warm"):
+            continue
+        try:
+            m.warm()
+        except Exception as exc:  # noqa: BLE001
+            lg.warning("A model could not warm up on the graphics card (%s). Carrying on.", str(exc).splitlines()[0][:160])
+
+
 # -- disk space -----------------------------------------------------------------------------------------------
 
 def disk_free_gb(path="."):

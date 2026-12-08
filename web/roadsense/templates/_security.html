@@ -7,13 +7,14 @@
   {% if face %}
   <div class="pk-row">
     <span class="pk-ico" aria-hidden="true"><svg viewBox="0 0 80 80" width="26" height="26" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24V16a8 8 0 0 1 8-8h8M56 8h8a8 8 0 0 1 8 8v8M72 56v8a8 8 0 0 1-8 8h-8M24 72h-8a8 8 0 0 1-8-8v-8M28 30v5M52 30v5M40 30v13a3 3 0 0 1-3 3h-2M29 54c6 5 16 5 22 0"/></svg></span>
-    <span class="pk-meta"><b>Face ID Is On</b><span class="muted">Added {{ face.created_at | dt }}{% if face.last_used_at %} · last used {{ face.last_used_at | dt }}{% endif %}</span></span>
+    <span class="pk-meta"><b>Face ID Is On</b><span class="muted">Added {{ face.created_at | dt }}{% if face.last_used_at %} · last used {{ face.last_used_at | dt }}{% endif %}</span>{% if face.alt_created_at %}<span class="muted">Alternate appearance added {{ face.alt_created_at | dt }}</span>{% endif %}</span>
+    {# Reset Face ID, as on an iPhone: both appearances go, after the password #}
     <details class="pk-remove">
-      <summary class="btn btn-ghost btn-sm">Turn Off</summary>
+      <summary class="btn btn-ghost btn-sm">Reset</summary>
       <form method="post" action="{{ url_for(ep + '.face_remove') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="face-pw">Password</label><input id="face-pw" name="password" type="password" autocomplete="current-password" required></div>
-        <button class="btn btn-danger btn-sm" type="submit">Turn Off Face ID</button>
+        <button class="btn btn-danger btn-sm" type="submit">Reset Face ID</button>
       </form>
     </details>
   </div>
@@ -23,7 +24,16 @@
     <p class="faceid-say" role="status">Position your face in the circle</p>
     <button class="btn btn-ghost btn-sm faceid-cancel" type="button">Cancel</button>
   </div>
-  <div class="push-actions faceid-actions"><button class="btn {{ 'btn-ghost' if face else 'btn-primary' }} faceid-add" type="button">{{ 'Set Up Again' if face else 'Set Up Face ID' }}</button></div>
+  {% if not face %}
+  <div class="push-actions faceid-actions"><button class="btn btn-primary faceid-add" type="button">Set Up Face ID</button></div>
+  {% elif not face.alt_created_at %}
+  {# a second look (glasses, a cap...), as on an iPhone; the password first, so nobody adds another person's face #}
+  <p class="muted faceid-alt-note">Face ID can also learn a second look, such as with glasses or a cap.</p>
+  <div class="push-actions faceid-actions">
+    <div class="faceid-pw" hidden><label for="face-alt-pw">Password</label><input id="face-alt-pw" type="password" autocomplete="current-password" placeholder="Password"></div>
+    <button class="btn btn-ghost faceid-add" type="button" data-alt="{{ url_for(ep + '.face_alt_start') }}">Set Up an Alternate Appearance</button>
+  </div>
+  {% endif %}
   <p class="faceid-msg muted" role="status" hidden></p>
 </section>
 
@@ -76,11 +86,11 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field"><label for="setup-code">3. Enter the 6-digit code</label>
         <input id="setup-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
-      <div class="push-actions"><button class="btn btn-primary" type="submit">Turn On</button></div>
+      {# Cancel sits beside Turn On, the same size, as Apple pairs them (it sends its own form, below) #}
+      <div class="push-actions"><button class="btn btn-primary" type="submit">Turn On</button><button class="btn btn-ghost" type="submit" form="cancel-two-step">Cancel</button></div>
     </form>
-    <form method="post" action="{{ url_for(ep + '.two_step_cancel') }}" class="cancel-two-step">
+    <form method="post" action="{{ url_for(ep + '.two_step_cancel') }}" class="cancel-two-step" id="cancel-two-step">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn btn-ghost btn-sm" type="submit">Cancel</button>
     </form>
   {% else %}
     <p class="muted">Ask for a code from your phone after your password, so no one else can sign in with it.</p>

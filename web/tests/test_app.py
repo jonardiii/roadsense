@@ -76,6 +76,34 @@ class AppTest(unittest.TestCase):
                            headers={"X-API-Key": self.key}, content_type="multipart/form-data")
 
     # ---- tests ----
+    def test_a_vehicle_that_sped_and_honked_shows_both(self):
+        c = self.app.test_client()
+        # the same pass (the detector's vehicle_ref), no plate read; and another vehicle on its own
+        self.api(c, type="speeding", speed_kmh="20", detected_at="2026-11-20T10:00:05", vehicle_ref="ab12cd34-7")
+        self.api(c, type="honking", detected_at="2026-11-20T10:00:00", vehicle_ref="ab12cd34-7")
+        self.api(c, type="honking", detected_at="2026-11-20T10:00:02", vehicle_ref="ab12cd34-8")
+        # older records with no vehicle_ref: the same plate within a minute and a half
+        self.api(c, type="speeding", speed_kmh="20", plate="XYZ 789", detected_at="2026-11-20T11:00:00")
+        self.api(c, type="honking", plate="XYZ 789", detected_at="2026-11-20T11:01:00")
+        self.api(c, type="honking", plate="XYZ 789", detected_at="2026-11-20T15:00:00")   # (hours later: not)
+        self.login(c, "admin@example.com", "adminpass1")
+        page = c.get("/admin/violations").get_data(as_text=True)
+        # named in the order they happened: the horn came first on the first pass, the speeding on the second
+        self.assertEqual((page.count("Honking and Speeding"), page.count("Speeding and Honking")), (2, 2))
+        self.assertIn('<option value="">Both</option>', page)                 # (the Type filter: Both, not All)
+        with self.app.app_context():
+            ids = [r[0] for r in db.get_db().execute(
+                "SELECT id FROM violations WHERE vehicle_ref = 'ab12cd34-7' ORDER BY type DESC")]
+        record = c.get(f"/admin/violations/{ids[0]}").get_data(as_text=True)          # the speeding one
+        self.assertIn("<h1>Honking and Speeding Violation</h1>", record)
+        self.assertIn(f"/admin/violations/{ids[1]}", record)                       # the pill to the horn's record
+        self.assertIn("Honking Record", record)
+        # a dismissed horn is no longer said
+        with self.app.app_context():
+            db.get_db().execute("UPDATE violations SET status = 'dismissed' WHERE id = ?", (ids[1],))
+            db.get_db().commit()
+        self.assertIn("<h1>Speeding Violation</h1>", c.get(f"/admin/violations/{ids[0]}").get_data(as_text=True))
+
     def test_api_needs_key(self):
         c = self.app.test_client()
         self.assertEqual(c.get("/api/v1/health").status_code, 401)
@@ -683,7 +711,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual(st["level"], "warn")
         st = beat("online", "online")
         self.assertEqual(st["sentence"], "Camera and microphone connected")
-        self.assertEqual((st["level"], st["details"]), ("ok", "12 fps, 0 sent"))
+        self.assertEqual((st["level"], st["details"]), ("ok", "12 fps \u00b7 No violations sent yet"))
         st = beat("online", "off")
         self.assertEqual(st["sentence"], "Camera connected, microphone off")
         html = admin.get("/admin/live").get_data(as_text=True)
@@ -1350,3 +1378,15 @@ class FirstSetupTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FriendlyDetailsTest(unittest.TestCase):
+    def test_detector_report_in_plain_words(self):
+        from roadsense.admin import friendly_details
+        self.assertEqual(friendly_details("15 fps, 0 sent, plate camera view not found"),
+                         "15 fps \u00b7 No violations sent yet \u00b7 Plate camera can\u2019t find its view")
+        self.assertEqual(friendly_details("9 fps, 1 sent, camera moved, disk low, 7 uploads waiting"),
+                         "9 fps \u00b7 1 violation sent \u00b7 Camera moved since it was set up \u00b7 Storage almost full"
+                         " \u00b7 7 records waiting to upload")
+        self.assertEqual(friendly_details("12 fps, 3 sent, mic on, picture 2.4 s behind the camera"),
+                         "12 fps \u00b7 3 violations sent \u00b7 Catching up, 2.4 s behind")

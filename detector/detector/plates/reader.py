@@ -21,6 +21,12 @@ class PlateDetector:
         self.model = YOLO(weights)
         self.kw = dict(conf=conf, imgsz=imgsz, device=device, verbose=False)
 
+    def warm(self):
+        """One look at a blank picture at start-up, so the plate model takes its graphics memory early (see
+        YoloTracker.warm)."""
+        import numpy as np
+        self.model.predict(np.zeros((self.kw["imgsz"], self.kw["imgsz"], 3), np.uint8), **self.kw)
+
     def detect(self, image):
         """The most confident plate in the image as ((x1, y1, x2, y2), confidence), or None."""
         found = self.candidates(image, max_n=1)

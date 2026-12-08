@@ -382,6 +382,10 @@
      little out of the place of what it replaces. Closing is the same, backwards: the camera view fades, the panel
      eases shut, and the button fades back in place, with nothing popping in at the end. */
   var EASE = "cubic-bezier(.32, .72, 0, 1)";
+  window.rsSlide = function (from, to, card, change) {
+    if (calm || !from || !from.animate) { change(); return Promise.resolve(); }
+    return slide(from, to, card, change);
+  };
   function slide(from, to, card, change) {
     var T = 460, opening = from.matches("button, .btn");
     var staticCard = getComputedStyle(card).position === "static";
@@ -390,9 +394,10 @@
       var r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
       return { left: r.left - c.left - card.clientLeft, top: r.top - c.top - card.clientTop, width: r.width, height: r.height };
     }
-    var h0 = card.getBoundingClientRect().height, fr = rel(from);
+    var h0 = card.getBoundingClientRect().height, fr = rel(from), later = typeof to === "function";
     var kids = Array.prototype.filter.call(card.querySelectorAll(":scope > *, .faceid > *, .faceid-actions"), function (el) {
-      return !el.classList.contains("fid-ghost") && el !== from && el !== to && !el.contains(from) && !el.contains(to) && !from.contains(el) && !to.contains(el);
+      return !el.classList.contains("fid-ghost") && el !== from && !el.contains(from) && !from.contains(el) &&
+             (later || (el !== to && !el.contains(to) && !to.contains(el)));
     });
     var shown = kids.map(function (el) { return el.getClientRects().length > 0; });
     var before = kids.map(function (el, i) { return shown[i] ? rel(el) : null; });
@@ -400,6 +405,7 @@
     var going = standIn(from, fr, null, card);          // (the camera view keeps its last frame as it goes)
     going.style.zIndex = "3";
     change();
+    if (later) to = to();
     var tr = rel(to), h1 = card.getBoundingClientRect().height, runs = [];
     if (!tr.width || !tr.height) { going.remove(); if (staticCard) card.style.position = ""; return Promise.resolve(); }
     // what leaves: a quick fade where it was (the camera view also eases back a touch as it goes)
@@ -435,6 +441,40 @@
       if (staticCard) card.style.position = "";
     });
   }
+
+  /* Two-Factor Authentication opens and closes the same way (slide, above): "Set Up Two-Factor Authentication" and
+     "Cancel" are sent in the background, and the panel eases to what the server sends back (the code to scan, or the
+     button again) instead of the whole page reloading. If anything goes wrong, the form is simply sent as before. */
+  var two = document.getElementById("two-step");
+  if (two && window.fetch && window.DOMParser) two.addEventListener("submit", function (e) {
+    var form = e.target, act = form.getAttribute("action") || "";
+    if (!/\/two-step\/(start|cancel)$/.test(act)) return;          // (Turn On and Turn Off go as usual)
+    e.preventDefault();
+    if (two.rsBusy) return;
+    two.rsBusy = true;
+    var from = e.submitter || form.querySelector("button"), opening = /start$/.test(act);
+    fetch(act, { method: "POST", body: new FormData(form), credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(function (html) {
+        var fresh = new DOMParser().parseFromString(html, "text/html").getElementById("two-step");
+        if (!fresh) throw new Error("no panel");
+        var head = two.querySelector(":scope > h2"), body = document.createElement("div");
+        body.className = "two-step-body";
+        Array.prototype.slice.call(fresh.children).forEach(function (n) { if (n.tagName !== "H2") body.appendChild(document.importNode(n, true)); });
+        var swap = function () {
+          Array.prototype.slice.call(two.children).forEach(function (n) { if (n !== head && !n.classList.contains("fid-ghost")) n.remove(); });
+          two.appendChild(body);
+        };
+        var go = window.rsSlide ? window.rsSlide(from, function () { return body; }, two, swap) : (swap(), Promise.resolve());
+        return go.then(function () {
+          while (body.firstChild) two.insertBefore(body.firstChild, body);  // (then just as the server draws it)
+          body.remove();
+          var code = opening && two.querySelector("#setup-code");
+          if (code) code.focus({ preventScroll: true });
+        });
+      })
+      .then(function () { two.rsBusy = false; }, function () { two.rsBusy = false; form.submit(); });
+  });
 
   function post(url, csrf, extra) {
     var body = new FormData();
@@ -612,22 +652,47 @@
     var enrol = setup.querySelector(".faceid-enrol"), actions = setup.querySelector(".faceid-actions"), cancel = setup.querySelector(".faceid-cancel");
     var video = setup.querySelector(".faceid-video"), cam = setup.querySelector(".faceid-cam"), say = setup.querySelector(".faceid-say");
     var run = 0;
+    if (!add) return;                                   // (both appearances are set up: nothing to add)
+    // the alternate appearance (a second look: glasses, a cap...), as on an iPhone, but after the account's password
+    var altUrl = add.getAttribute("data-alt"), altOk = false, pwBox = setup.querySelector(".faceid-pw");
+    var pwIn = pwBox && pwBox.querySelector("input"), note = setup.querySelector(".faceid-alt-note"), addText = add.textContent;
     if (!ok) { add.disabled = true; msg.textContent = "Face ID needs a camera and a secure address (localhost or https)."; msg.hidden = false; return; }
     function done(text, isError) {
       run++;
       island(null);
-      morph(enrol, add, function () { stop(video); enrol.hidden = true; actions.hidden = false; cam.classList.remove("live", "seen", "done"); });
+      morph(enrol, add, function () { stop(video); enrol.hidden = true; actions.hidden = false; if (note) note.hidden = false; cam.classList.remove("live", "seen", "done"); });
       if (text) { msg.textContent = text; msg.hidden = false; msg.classList.toggle("bad", !!isError); }
     }
     cancel.addEventListener("click", function () { done(""); });
     ["pointerenter", "focus", "touchstart"].forEach(function (n) { add.addEventListener(n, early(setup), { once: true, passive: true }); });
+    function askPassword() {
+      if (pwBox.hidden) {                               // first press: the password field opens beside the button
+        pwBox.hidden = false; msg.hidden = true; add.textContent = "Continue"; pwIn.focus(); return;
+      }
+      if (!pwIn.value) { pwIn.focus(); return; }
+      add.disabled = true;
+      post(altUrl, csrf, { password: pwIn.value }).then(function (j) {
+        add.disabled = false;
+        if (!j.ok) {
+          msg.textContent = j.message || "Incorrect password."; msg.hidden = false; msg.classList.add("bad");
+          pwIn.value = ""; pwIn.focus(); return;
+        }
+        altOk = true; pwIn.value = ""; pwBox.hidden = true; add.textContent = addText;
+        begin();
+      }, function () { add.disabled = false; msg.textContent = "Check the connection and try again."; msg.hidden = false; msg.classList.add("bad"); });
+    }
+    if (pwIn) pwIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); add.click(); } });
     add.addEventListener("click", function () {
+      if (altUrl && !altOk) return askPassword();
+      begin();
+    });
+    function begin() {
       var me = ++run, ring = ticks(cam), lines = ring.children;
       var looks = [], pass = 1, base = null, frames = [], shot = {}, lastShot = 0, passBegan = 0, lit = 0, pause = 0, sm = { x: 0, y: 0 };
       msg.hidden = true;
       say.textContent = "Position your face in the frame";
       cam.classList.add("enrolling");
-      var opened = morph(add, enrol, function () { actions.hidden = true; enrol.hidden = false; });
+      var opened = morph(add, enrol, function () { actions.hidden = true; if (note) note.hidden = true; enrol.hidden = false; });
       island("scan", "Face ID");
       // the camera starts once the panel has opened: starting it ties up the page for a moment, which made the
       // opening stall and then jump (the ring shows first, and the camera comes up in it, as on an iPhone)
@@ -705,16 +770,19 @@
       }
       function save() {
         say.textContent = "Saving…";
-        post(setup.getAttribute("data-add"), csrf, { prints: JSON.stringify(looks.slice(0, 24)) }).then(function (j) {
+        post(setup.getAttribute("data-add"), csrf, { prints: JSON.stringify(looks.slice(0, 24)), alt: altUrl ? "1" : "" }).then(function (j) {
           if (me !== run) return;
-          if (!j.ok) { island("fail", "Try Again"); setTimeout(function () { done(j.message || "Face ID couldn't be set up. Try again.", true); }, 900); return; }
+          if (!j.ok) {
+            if (j._status === 403) altOk = false;       // (the password's few minutes ran out: asked again)
+            island("fail", "Try Again"); setTimeout(function () { done(j.message || "Face ID couldn't be set up. Try again.", true); }, 900); return;
+          }
           try { localStorage.setItem(KEY, "1"); } catch (e) {}
-          cam.classList.add("done"); say.textContent = "Face ID is now set up";
+          cam.classList.add("done"); say.textContent = altUrl ? "Alternate appearance is set up" : "Face ID is now set up";
           island("ok", "Face ID Is On");
           stop(video);
           setTimeout(function () { island(null); location.reload(); }, 1300);
         }, function () { done("Face ID couldn't be saved. Check the connection and try again.", true); });
       }
-    });
+    }
   })();
 })();

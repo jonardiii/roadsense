@@ -10,8 +10,13 @@ recognised within a few seconds: the password, as an iPhone falls back to the pa
 A face print is not a password: a good photo of someone can be turned into a similar print. So Face ID does not
 replace two-step sign-in: with two-step sign-in on, the 6-digit code is still asked after the face.
 
-Face prints are personal data (the Data Privacy Act): they are only kept while Face ID is set up, removed with
-"Turn off Face ID", and deleted with the account."""
+An alternate appearance, as on an iPhone: a second set of looks for the same account (glasses on or off, a cap, a
+beard), set up once Face ID is on; signing in takes either. Two looks at most. Unlike an iPhone, the account's password
+is asked before the alternate appearance is set up (security.py), so that nobody can add a second person's face to
+an administrator's account at an unlocked laptop.
+
+Face prints are personal data (the Data Privacy Act): they are only kept while Face ID is set up, removed (both
+appearances) with "Reset Face ID", and deleted with the account."""
 import json
 import math
 import time
@@ -60,17 +65,40 @@ def is_set_up(user_id):
 
 
 def mine(user_id):
-    return db.get_db().execute("SELECT id, created_at, last_used_at FROM face_ids WHERE user_id = ?", (user_id,)).fetchone()
+    return db.get_db().execute("SELECT id, created_at, last_used_at, alt_created_at FROM face_ids WHERE user_id = ?",
+                               (user_id,)).fetchone()
 
 
-def enrol(user_id, prints):
-    """Keep this person's face prints (replacing any older ones). Returns (ok, message)."""
+def _one_face(prints):
+    """Why these looks can't be kept (too few, or not all the same face), or None."""
     if len(prints) < SAMPLES[0]:
-        return False, "Face not clear. Try again in better light."
+        return "Face not clear. Try again in better light."
     for i, a in enumerate(prints):
         for b in prints[i + 1:]:
             if _distance(a, b) > SAME_PERSON:
-                return False, "Only one face, please. Try again."
+                return "Only one face, please. Try again."
+    return None
+
+
+def enrol_alternate(user_id, prints):
+    """Keep this person's alternate appearance (Face ID must be on; the password was checked first). (ok, message)"""
+    if not is_set_up(user_id):
+        return False, "Set up Face ID first."
+    why = _one_face(prints)
+    if why:
+        return False, why
+    conn = db.get_db()
+    conn.execute("UPDATE face_ids SET alt_prints = ?, alt_created_at = ? WHERE user_id = ?",
+                 (json.dumps([[round(x, 6) for x in p] for p in prints]), utils.now_str(), user_id))
+    conn.commit()
+    return True, "Alternate appearance is set up. Face ID now knows both looks."
+
+
+def enrol(user_id, prints):
+    """Keep this person's face prints (replacing any older ones, the alternate appearance with them). (ok, message)"""
+    why = _one_face(prints)
+    if why:
+        return False, why
     conn = db.get_db()
     conn.execute("DELETE FROM face_ids WHERE user_id = ?", (user_id,))
     conn.execute("INSERT INTO face_ids(user_id, prints, created_at) VALUES (?, ?, ?)",
@@ -105,9 +133,9 @@ def match(prints):
     if not _allowed():
         return None, "Too many tries. Please sign in with your email and password, or with Google."
     best = {}
-    for row in db.get_db().execute("SELECT f.user_id, f.prints FROM face_ids f JOIN users u ON u.id = f.user_id"):
+    for row in db.get_db().execute("SELECT f.user_id, f.prints, f.alt_prints FROM face_ids f JOIN users u ON u.id = f.user_id"):
         try:
-            saved = json.loads(row["prints"])
+            saved = json.loads(row["prints"]) + (json.loads(row["alt_prints"]) if row["alt_prints"] else [])
         except ValueError:
             continue
         d = min((_distance(p, s) for p in prints for s in saved), default=9)

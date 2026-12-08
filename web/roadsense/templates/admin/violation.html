@@ -18,7 +18,9 @@ Needs Review
 {%- endmacro %}
 {{ back(url_for('admin.violations'), 'Violations') }}
 <div class="page-head">
-  <div><h1>{{ v.type | label }} Violation</h1><p class="num"><span class="rec-id">{{ v.record_id }}</span> &middot; {{ v.detected_at | dt }}</p></div>
+  {% set o = also(v) %}{% set mine_too = o %}
+  <div><h1>{{ kind(v, o, mine=False) }} Violation</h1><p class="num"><span class="rec-id">{{ v.record_id }}</span> &middot; {{ v.detected_at | dt }}</p>{% if mine_too %}
+    <a class="btn btn-sm also-link" href="{{ url_for('admin.violation_detail', vid=o.id) }}">{{ o.type | label }} Record <span class="rec-id">{{ o.record_id }}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.2 5.2 16 12l-6.8 6.8"/></svg></a>{% endif %}</div>
   <span class="chip chip-{{ v.status }}">{{ v.status | label }}</span>
 </div>
 

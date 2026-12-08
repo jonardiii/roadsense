@@ -27,6 +27,42 @@ import numpy as np
 log = logging.getLogger("roadsense.livestream")
 
 
+_WORKS = {}     # (ffmpeg path, encoder) -> whether that encoder works on this computer (tried once)
+_NVENC = _WORKS  # (older name)
+
+# The video encoders the live feed can use, besides the processor's (libx264):
+#   qsv    Intel Quick Sync, the video engine of the laptop's built-in graphics: a block of its own, beside what
+#          draws the website, so the processor is spared and the RTX is left to the models alone ("auto")
+#   nvenc  the NVIDIA card's video encoder: on this laptop, running it beside the models made CUDA fail with
+#          "out of memory" (with the system memory nearly full), so it is only used when asked for
+_TEST_FMT = {"qsv": "nv12", "nvenc": "yuv420p"}
+_CODEC = {"qsv": "h264_qsv", "nvenc": "h264_nvenc"}
+
+
+def encoder_works(exe, kind, timeout=20):
+    """Whether this ffmpeg can encode with `kind` ("qsv" or "nvenc") here, tried once with a tiny clip. No such
+    chip, an old driver or an ffmpeg built without it: False, and the processor encodes as before."""
+    key = (exe, kind)
+    if key in _WORKS:
+        return _WORKS[key]
+    ok = False
+    try:
+        flags = 0x08000000 if os.name == "nt" else 0
+        r = subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "lavfi",
+                            "-i", "color=black:s=320x240:r=12", "-frames:v", "6", "-pix_fmt", _TEST_FMT[kind],
+                            "-c:v", _CODEC[kind], "-f", "null", "-"], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=timeout, creationflags=flags)
+        ok = r.returncode == 0
+    except Exception:  # noqa: BLE001 - not there, or it hung: the processor it is
+        ok = False
+    _WORKS[key] = ok
+    return ok
+
+
+def nvenc_works(exe, timeout=20):
+    return encoder_works(exe, "nvenc", timeout)
+
+
 def _free_port():
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -37,7 +73,7 @@ def _free_port():
 
 class LiveStream:
     def __init__(self, folder="live", fps=12.0, size=(1280, 720), audio_rate=16000, audio_lag_s=1.0,
-                 dvr_minutes=30.0, segment_s=2.0, crf=28, render_delay_s=0.5, exe=None):
+                 dvr_minutes=30.0, segment_s=1.0, crf=28, render_delay_s=0.5, exe=None, encoder="auto"):
         from .clips import ffmpeg_path
         self.folder = folder
         # size None: the camera's own size, taken from the first picture (the feed starts once it has one)
@@ -47,6 +83,10 @@ class LiveStream:
         self.render_delay_s = float(render_delay_s)
         self.keep = max(3, int(round(dvr_minutes * 60.0 / segment_s)))
         self.exe = exe or ffmpeg_path()
+        # who encodes the picture (live_encoder in the settings): "auto" = Intel Quick Sync when it works, else the
+        # processor; or "qsv", "nvenc" or "cpu" to choose
+        self.encoder = str(encoder or "auto").strip().lower()
+        self._failed = set()                 # encoders that stopped mid-run: not tried again until a restart
         self._frames = collections.deque()   # (arrival time, picture at the stream's size), oldest first
         self._frames_lock = threading.Lock()
         # When the detector cannot keep up with the camera (its queue of frames is full), the pictures it hands over
@@ -129,7 +169,7 @@ class LiveStream:
             if self._stop.wait(5.0):
                 break
 
-    def _command(self, port):
+    def _command(self, port, kind=None):
         w, h = self.size
         gop = max(1, int(round(self.fps * self.segment_s)))
         return [self.exe, "-hide_banner", "-loglevel", "error", "-nostdin",
@@ -138,14 +178,51 @@ class LiveStream:
                 "-itsoffset", f"{self.audio_lag_s + self.render_delay_s + 0.5 / self.fps:.3f}",
                 "-f", "s16le", "-ar", str(self.rate), "-ac", "1", "-i", f"tcp://127.0.0.1:{port}?listen=1",
                 "-map", "0:v", "-map", "1:a",
-                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-crf", str(self.crf),
-                "-pix_fmt", "yuv420p", "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0",
+                *self._video_args(gop, kind),
                 "-c:a", "aac", "-b:a", "64k", "-ar", "48000",
                 "-f", "hls", "-hls_time", f"{self.segment_s:g}", "-hls_list_size", str(self.keep),
                 "-hls_flags", "delete_segments+program_date_time+independent_segments+temp_file",
                 "-hls_start_number_source", "epoch",
                 "-hls_segment_filename", os.path.join(self.folder, "seg_%d.ts"),
                 os.path.join(self.folder, "live.m3u8")]
+
+    def behind_s(self):
+        """How far the detector's picture runs behind the camera, in seconds (smoothed): beyond the short moment
+        it always takes to draw, this is time the detector spends catching up when it cannot keep pace."""
+        return self.render_delay_s + self._behind
+
+    @property
+    def _nvenc_failed(self):                 # (older name)
+        return "nvenc" in self._failed
+
+    @_nvenc_failed.setter
+    def _nvenc_failed(self, value):
+        (self._failed.add if value else self._failed.discard)("nvenc")
+
+    def codec(self):
+        """Which encoder this session uses: "qsv", "nvenc" or "cpu"."""
+        wanted = {"auto": ["qsv"], "qsv": ["qsv"], "nvenc": ["nvenc"]}.get(self.encoder, [])
+        for kind in wanted:
+            if kind not in self._failed and encoder_works(self.exe, kind):
+                return kind
+        return "cpu"
+
+    def use_nvenc(self):
+        return self.codec() == "nvenc"
+
+    def _video_args(self, gop, kind=None):
+        kind = kind or self.codec()
+        if kind == "qsv":
+            # the same look as the processor's (-global_quality is Quick Sync's crf), no pictures held back, and
+            # a key picture at the start of every piece
+            return ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", str(self.crf), "-look_ahead", "0",
+                    "-pix_fmt", "nv12", "-g", str(gop), "-bf", "0", "-forced_idr", "1", "-idr_interval", "0"]
+        if kind == "nvenc":
+            return ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "vbr", "-cq", str(self.crf),
+                    "-b:v", "0", "-pix_fmt", "yuv420p", "-g", str(gop), "-bf", "0", "-no-scenecut", "1",
+                    "-forced-idr", "1", "-strict_gop", "1"]
+        return ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-crf", str(self.crf),
+                "-pix_fmt", "yuv420p", "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0"]
 
     def _session(self):
         while self.size is None:                # the camera's own size: wait for its first picture
@@ -155,7 +232,9 @@ class LiveStream:
         port = _free_port()
         flags = 0x08000000 if os.name == "nt" else 0          # no console window on Windows
         errlog = open(os.path.join(self.folder, "ffmpeg.log"), "wb")
-        proc = subprocess.Popen(self._command(port), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+        kind = self.codec()
+        began = time.monotonic()
+        proc = subprocess.Popen(self._command(port, kind), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                 stderr=errlog, creationflags=flags)
         sock = None
         try:
@@ -196,8 +275,9 @@ class LiveStream:
             sound = threading.Thread(target=sound_writer, name="roadsense-livestream-sound", daemon=True)
             sound.start()
             self.running = True
-            log.info("Live feed with sound is on (the last %.0f minutes can be rewound on the web page).",
-                     self.keep * self.segment_s / 60.0)
+            where = {"qsv": "the built-in graphics (Quick Sync)", "nvenc": "the NVIDIA card (NVENC)"}.get(kind, "the processor")
+            log.info("Live feed with sound is on, encoded on %s (the last %.0f minutes can be rewound on the web page).",
+                     where, self.keep * self.segment_s / 60.0)
             try:
                 while not (self._stop.is_set() or ended.is_set()):
                     # pictures: exactly one per 1/fps since the start (catching up if ffmpeg was slow)
@@ -225,6 +305,12 @@ class LiveStream:
                 proc.kill()
                 proc.wait()
             errlog.close()
+            # NVENC worked in the test but this session ended within a minute (busy encoder, a driver change):
+            # the processor encodes from the next session on, so the live feed keeps going
+            if kind != "cpu" and not self._stop.is_set() and time.monotonic() - began < 60:
+                self._failed.add(kind)
+                log.warning("The %s video encoder stopped. The live feed goes on, encoded on the processor.",
+                            {"qsv": "Quick Sync", "nvenc": "NVENC"}[kind])
 
     def _take_sound(self, start, pos):
         """The sound to write next. pos[0] is how many samples have been written since `start`. Each block from

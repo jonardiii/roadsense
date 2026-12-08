@@ -25,7 +25,7 @@
       {% for v in recent %}
         <tr>
           <td>{{ v.detected_at | when }}</td>
-          <td>{{ v.type | label }}</td>
+          <td>{{ kind(v, mine=True) }}</td>
           <td data-label="Offense">{{ ('#' ~ v.offense_no) if v.offense_no else '-' }}</td>
           <td><span class="chip chip-{{ v.status }}">{{ v.status | label }}</span></td>
           <td><a class="rec" href="{{ url_for('user.violation_detail', vid=v.id) }}">View</a></td>

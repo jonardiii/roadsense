@@ -136,6 +136,14 @@ class YoloTracker:
         self.kw = dict(conf=conf, iou=iou, imgsz=imgsz, classes=list(classes) or None, device=device,
                        tracker=tracker, persist=True, verbose=False, agnostic_nms=True)
 
+    def warm(self, shape=(1296, 2304)):
+        """One look at a blank picture of the camera's shape, at start-up: the model takes all the graphics memory
+        it works with now, before the live feed's video encoder (NVENC) takes its share of the card. Started the
+        other way round, both reached for the memory at once and the model ran out (CUDA out of memory). A blank
+        picture has no vehicles in it, so the tracker is left as it was."""
+        import numpy as np
+        self.track(np.zeros((int(shape[0]), int(shape[1]), 3), np.uint8))
+
     def track(self, frame):
         result = self.model.track(enhance_for_detection(frame, self.low_light_luma), **self.kw)[0]
         boxes = result.boxes
