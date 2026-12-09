@@ -231,9 +231,9 @@
             var sr = slot.getBoundingClientRect();
             bx += sr.left - (br.left + slot.offsetLeft); by += sr.top - (br.top + slot.offsetTop);
           }
-          // Under the Dynamic Island its place is below the island (style.css .nav-slot), so on the way there it goes
-          // down first and across after, and never passes behind the island (straight across, it went behind the tall
-          // Face ID island); with no island, straight, as before
+          // Under the Dynamic Island its place is just below the island (style.css .nav-slot): it shrinks and moves there
+          // as into the bar, on a path that goes down first and across after, so it never passes behind the island
+          // (straight across, it went partly behind the video island and behind the tall Face ID one)
           var ex = e, ey = e;
           if (d.classList.contains("island-on") && innerWidth > 900) { ex = e * e; ey = 1 - (1 - e) * (1 - e); }
           var dx = (r.left + hOff[0] - bx - tOff[0] * k) * (1 - ex), dy = (r.top + hOff[1] - by - tOff[1] * k) * (1 - ey);
@@ -429,16 +429,22 @@
       if (!nav || !pill) return;
       var layer = pill.parentNode;
       var links = Array.prototype.slice.call(nav.querySelectorAll('a'));
-      /* the current page's item. The lens belongs to the menu only: on a page that is not in the menu (your account)
-         it stays on the menu item you came from, where it was, instead of disappearing */
+      /* the current page's item. Your account is a row of the sidebar too, at its foot, as your Apple Account is in the
+         sidebar of an iPad's Settings: on its page the lens glides down onto your name and sits there, and glides back
+         up to a tab when you leave (it used to stay on the tab you came from, as if that page were still open). On a
+         phone, where the menu is a tab bar and your account a button above it, the tab you came from stays chosen,
+         as on an iPhone. */
       var TAB_KEY = 'roadsense-last-tab', cur = nav.querySelector('a[aria-current="page"]');
+      var who = document.querySelector('.side-foot .who-pill');
+      var onWho = !cur && !!who && who.hasAttribute('aria-current') && !sideways();
       try {
         if (cur) sessionStorage.setItem(TAB_KEY, cur.getAttribute('href'));
-        else { var lastTab = sessionStorage.getItem(TAB_KEY); cur = links.filter(function (a) { return a.getAttribute('href') === lastTab; })[0] || links[0] || null; }
-      } catch (e) { cur = cur || links[0] || null; }
-      // on a page that is not in the menu (your account), the lens stays on the tab you came from, and that tab keeps
-      // its bold with it: what the glass sits on always reads as chosen
-      if (cur && !cur.hasAttribute('aria-current')) cur.classList.add('lens-held');
+        else if (!onWho) { var lastTab = sessionStorage.getItem(TAB_KEY); cur = links.filter(function (a) { return a.getAttribute('href') === lastTab; })[0] || links[0] || null; }
+      } catch (e) { cur = cur || (onWho ? null : links[0]) || null; }
+      if (onWho) cur = who;
+      // on a phone, on your account's page, the tab you came from keeps its bold with the lens: what the glass sits
+      // on always reads as chosen
+      if (cur && cur !== who && !cur.hasAttribute('aria-current')) cur.classList.add('lens-held');
       var KEY = 'roadsense-nav-pill';
       var calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -511,6 +517,8 @@
       var JX = new Spring(0), JS = new Spring(0);
       var size = { w: 0, h: 0 };          /* the size of the item the lens is heading for */
       var seat = { x: 0, y: 0 };          /* where that item was when we last looked */
+      var whoAt = null;                   /* where your name sits in the overlay (the lens fades into it: paint) */
+      var leavingWho = false;             /* a tab was pressed on your account's page: the lens shows on your name */
       var goal = cur, dragging = false, pressed = null, start = null, swallowClick = false, raf = 0, last = 0;
 
       function paint() {
@@ -521,6 +529,18 @@
         pill.style.width = size.w + 'px'; pill.style.height = size.h + 'px';
         pill.style.transform = 'translate(' + (X.v - size.w / 2 + jx) + 'px,' + (Y.v - size.h / 2 + jy) + 'px) scale(' +
           Math.max(.3, SX.v * fx * up * jsx) + ',' + Math.max(.3, SY.v * fy * up * jsy) + ')';
+        // Near your name the lens dissolves into it: your name is a glass button of its own, which shows itself chosen
+        // on your account's page (style.css), so the lens does not sit on it as a second, bending layer of glass. It
+        // fades as it arrives there and comes back as it leaves for a tab.
+        // Only on the way in: leaving for a tab, the lens lifts off your name at full strength (your name's own light
+        // steps back as it does), as the highlight of a sidebar moves from one row to another; fading in on the way
+        // out, it appeared from nowhere an inch above your name
+        var op = 1;
+        if (whoAt && goal === who && !leavingWho) {
+          var dw = Math.sqrt(Math.pow(X.v - whoAt.x, 2) + Math.pow(Y.v - whoAt.y, 2));
+          op = Math.max(0, Math.min(1, (dw - 6) / 70));
+        }
+        if (op !== pill.rsOp) { pill.rsOp = op; pill.style.opacity = op; }
       }
       function aim(a) {                    /* head for an item; keep the lens the size it looks right now */
         var b = box(a), lw = size.w * SX.v, lh = size.h * SY.v;
@@ -557,6 +577,7 @@
 
       /* ---- start: carry on from the last page, or simply sit on the current item ---- */
       fit();
+      if (who && !sideways()) { try { whoAt = box(who); } catch (e) { whoAt = null; } }
       var from = null;
       try { from = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) {}
       nav.classList.add('has-pill');
@@ -581,6 +602,12 @@
         var a = e.target.closest ? e.target.closest('a') : null;
         if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || calm) return;
         pressed = a; start = { x: e.clientX, y: e.clientY, id: e.pointerId, mouse: e.pointerType !== 'touch' };
+        if (cur === who) {
+          /* from your account: your name hands its light to the lens, which shows on it and waits there, and does
+             its whole glide up on the next page, at the pace it came down (started here, most of the way was gone
+             before the next page showed, and only its quick end was seen) */
+          who.classList.add('lens-left'); leavingWho = true; LIFT.to = 1; run(); return;
+        }
         LIFT.to = 1; aim(a); run();                                /* the lens starts toward the pressed item at once */
       });
       nav.addEventListener('pointermove', function (e) {
@@ -609,7 +636,7 @@
           swallowClick = true; setTimeout(function () { swallowClick = false; }, 0);
           var a = nearest(X.v, Y.v); aim(a); run();
           if (e && e.type === 'pointerup' && a !== cur) { remember(); try { var ar = a.getBoundingClientRect(); if (!(window.rsZoomTo && window.rsZoomTo(a))) sessionStorage.setItem('roadsense-open', JSON.stringify({ x: ar.left + ar.width / 2, y: ar.top + ar.height / 2, t: Date.now() })); } catch (err) {} window.location.href = a.href; }
-        } else if (e && e.type !== 'pointerup') { aim(cur); run(); }
+        } else if (e && e.type !== 'pointerup') { leavingWho = false; aim(cur); run(); if (who) who.classList.remove('lens-left'); }
         pressed = null;
       }
       nav.addEventListener('pointerup', release);
@@ -621,15 +648,17 @@
         if (a === cur) { aim(cur); run(); if (a.href === location.href.split('#')[0]) e.preventDefault(); return; }
         remember();
       }, true);
-      /* your name opens your account: the lens carries on from here and glides down to it on that page */
-      var who = document.querySelector('.side-foot .who-pill');
-      if (who && who !== cur) who.addEventListener('click', function (e) {
-        if (!e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) remember();
+      /* your name opens your account: the lens carries on from here and glides down to it on that page; pressed on
+         that page, it stays (no reload, as a tab pressed again) and the lens settles on it again */
+      if (who) who.addEventListener('click', function (e) {
+        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (who === cur) { aim(cur); run(); return; }
+        remember();
       });
       window.addEventListener('pointerup', function (e) {          /* let go outside the menu without dragging */
         if (start && e.pointerId === start.id && !nav.contains(e.target)) release({ pointerId: e.pointerId, type: 'pointercancel' });
       });
-      window.addEventListener('pageshow', function (e) { if (e.persisted) { dragging = false; start = null; LIFT.to = 0; aim(cur); run(); } });
+      window.addEventListener('pageshow', function (e) { if (e.persisted) { dragging = false; start = null; LIFT.to = 0; leavingWho = false; if (who) who.classList.remove('lens-left'); aim(cur); run(); } });
       /* The menu items moved under the lens (the phone menu was scrolled, or the window changed):
          move the lens with them, rigidly, without disturbing its speed. */
       function follow() {
@@ -643,7 +672,17 @@
         if (sideways()) { layer.style.width = nav.offsetWidth + 'px'; layer.style.height = nav.offsetHeight + 'px'; }
         else { layer.style.width = ''; layer.style.height = ''; }
       }
-      window.addEventListener('resize', function () { fit(); var b = box(goal || cur); seat = b; size.w = b.w; size.h = b.h; X.v = X.to = b.x; Y.v = Y.to = b.y; SX.v = SY.v = 1; lens(b.w, b.h); paint(); });
+      window.addEventListener('resize', function () { fit(); if (who && !sideways()) whoAt = box(who); else whoAt = null; var b = box(goal || cur); seat = b; size.w = b.w; size.h = b.h; X.v = X.to = b.x; Y.v = Y.to = b.y; SX.v = SY.v = 1; lens(b.w, b.h); paint(); });
+    })();
+  </script>
+  <script>
+    /* Your name, pressed on your own account's page, does nothing more, as a tab pressed again: no reload */
+    (function () {
+      var who = document.querySelector('.side-foot .who-pill');
+      if (who) who.addEventListener('click', function (e) {
+        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (who.hasAttribute('aria-current') && who.href === location.href.split('#')[0].split('?')[0]) e.preventDefault();
+      });
     })();
   </script>
   {% if launching %}

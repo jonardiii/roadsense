@@ -669,13 +669,16 @@
       if (pwBox.hidden) {                               // first press: the password field opens beside the button
         pwBox.hidden = false; msg.hidden = true; add.textContent = "Continue"; pwIn.focus(); return;
       }
-      if (!pwIn.value) { pwIn.focus(); return; }
+      // (the field's glass bubble, validity.js, as for any field left empty; and a shake for a wrong password, as a Mac does)
+      if (!pwIn.value) { if (window.rsWarn) window.rsWarn(pwIn, "Enter your password."); else pwIn.focus(); return; }
       add.disabled = true;
       post(altUrl, csrf, { password: pwIn.value }).then(function (j) {
         add.disabled = false;
         if (!j.ok) {
-          msg.textContent = j.message || "Incorrect password."; msg.hidden = false; msg.classList.add("bad");
-          pwIn.value = ""; pwIn.focus(); return;
+          pwIn.value = "";
+          if (window.rsWarn) window.rsWarn(pwIn, j.message || "Incorrect password.", true);
+          else { msg.textContent = j.message || "Incorrect password."; msg.hidden = false; msg.classList.add("bad"); pwIn.focus(); }
+          return;
         }
         altOk = true; pwIn.value = ""; pwBox.hidden = true; add.textContent = addText;
         begin();

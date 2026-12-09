@@ -298,6 +298,7 @@ class AudioListener:
         self.classifier = None   # HornClassifier: a second opinion that filters out shouting and other sounds
         self.min_score = 0.3
         self.talk_floor = 0.15   # people talking or music at least this strong (and above the horn sounds) is not a horn
+        self.only_honking = True # and nor is anything else heard more clearly than a horn but the road and background
         self._ring = collections.deque()    # (wall time of first sample, samples) of the last seconds
         self._pending = []                  # events waiting for the sound that follows them
         self.tap = None          # optional function(samples, wall time of first sample), e.g. the clip recorder
@@ -423,12 +424,12 @@ class AudioListener:
                 log.warning("Horn classifier failed; keeping the event.", exc_info=True)
                 self.events.put(ev)
                 continue
-            if verdict.accepted(self.min_score, self.talk_floor):
+            if verdict.accepted(self.min_score, self.talk_floor, self.only_honking):
                 log.info("Horn confirmed by the sound model: %s", verdict.note())
                 self.events.put(dataclasses.replace(ev, classifier_score=verdict.horn, sound_note=verdict.note()))
             else:
                 log.info("Not a horn: %s. The sound model heard: %s. Ignored.",
-                         verdict.why_not(self.min_score, self.talk_floor), verdict.note())
+                         verdict.why_not(self.min_score, self.talk_floor, self.only_honking), verdict.note())
         self._pending = keep
 
     def start(self):

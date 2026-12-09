@@ -237,9 +237,12 @@ def main():
                 listener.min_score = (cfg.horn_head_min_score or listener.classifier.default_min_score
                                       or cfg.horn_model_min_score)
                 listener.talk_floor = cfg.horn_talk_floor
+                listener.only_honking = cfg.horn_only_honking
                 if listener.classifier.head is not None:
                     print(f"Horn layer fine-tuned on horn recordings is on ({cfg.horn_head}).")
-                print(f"Horn sound model on ({cfg.horn_model}): shouting and other sounds are filtered out.")
+                print(f"Horn sound model on ({cfg.horn_model}): only honking counts"
+                      + (" (any other sound heard more clearly than the horn is ignored)." if cfg.horn_only_honking
+                         else "; talking, music, alarms and animals are ignored."))
             except Exception as exc:  # noqa: BLE001
                 print(f"Could not load the horn sound model ({exc}). Using the frequency check only.")
         else:
@@ -249,6 +252,7 @@ def main():
             file_listener = FileAudioListener(listener.detector, file_audio)
             file_listener.classifier, file_listener.min_score = listener.classifier, listener.min_score
             file_listener.talk_floor = listener.talk_floor
+            file_listener.only_honking = getattr(listener, "only_honking", True)
             listener = file_listener
         try:
             listener.start()

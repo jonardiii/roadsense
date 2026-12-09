@@ -92,6 +92,8 @@ class Config:
     horn_head_min_score: float = 0.0       # threshold for the fine-tuned layer; 0 = use the one saved with it
     horn_model_min_score: float = 0.3      # how sure the sound model must be that it is a horn (0 to 1)
     horn_talk_floor: float = 0.15          # people talking or music this strong, and above the horn sounds, is not a horn
+    horn_only_honking: bool = True         # any sound but the road's heard more clearly than a horn (a rooster, a dog,
+                                           # a door...) is not a horn either; false: only talk, music, alarms, animals
     horn_zone_only: bool = False           # True: a horn counts only for a vehicle inside the calibrated area; False: anywhere in view
     horn_report_unseen: bool = True        # a horn with no vehicle in view is still reported, as "source not in view", for review
     horn_lookahead_s: float = 4.0          # a vehicle coming into view this soon after a horn is taken as having honked on its way in

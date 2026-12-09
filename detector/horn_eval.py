@@ -151,7 +151,10 @@ def main():
                 print(f"skipped {path}: {exc}")
                 continue
             rows.append({"file": os.path.basename(path), "kind": kind, "is_horn": kind.lower() in HORN_NAMES,
-                         "freq": freq, "horn": v.horn, "voice": v.voice, "alarm": v.alarm, "heard": v.note()})
+                         "freq": freq, "horn": v.horn, "voice": v.voice, "alarm": v.alarm, "heard": v.note(),
+                         # the detector's whole verdict at the chosen score, with and without "only honking"
+                         "strict": v.accepted(args.min_score, 0.15, True), "loose": v.accepted(args.min_score, 0.15, False),
+                         "why": v.why_not(args.min_score, 0.15, True)})
             if n % 100 == 0:
                 print(f"  {n}/{len(clips)} clips", flush=True)
     if not rows:
@@ -185,7 +188,9 @@ def main():
     for name, pred in (("frequency check only", lambda r: r["freq"]),
                        (f"sound model only (>= {args.min_score:g})", lambda r: model_ok(r, args.min_score)),
                        ("both: frequency, then model", lambda r: verdict(r, args.min_score)),
-                       ("either one (frequency or model)", lambda r: r["freq"] or model_ok(r, args.min_score))):
+                       ("either one (frequency or model)", lambda r: r["freq"] or model_ok(r, args.min_score)),
+                       ("detector, all rules", lambda r: r["freq"] and r.get("loose", model_ok(r, args.min_score))),
+                       ("detector, only honking", lambda r: r["freq"] and r.get("strict", model_ok(r, args.min_score)))):
         tp, fn, fp, tn, p, rc = stats(pred)
         print(f"{name:32} {tp:12d} {fn:13d} {fp:13d} {tn:16d} {p:10.2f} {rc:7.2f}")
     print("\nSound model only, at other values of horn_model_min_score:")

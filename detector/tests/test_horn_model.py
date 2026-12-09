@@ -74,12 +74,56 @@ class HornModelTests(unittest.TestCase):
             self.assertGreater(kept[0].classifier_score, 0.3)
             self.assertIn("Vehicle horn", kept[0].sound_note)      # the administrator can see what was heard
 
+
+class HornJudgementTests(unittest.TestCase):
+    """The rules of the verdict only: no model needed, so these run everywhere."""
+
     def test_judgement_rules(self):
         from detector.horn_classifier import Judgement
         self.assertTrue(Judgement(0.8, 0.1, 0.1).accepted(0.3))
         self.assertFalse(Judgement(0.2, 0.0, 0.0).accepted(0.3))     # not sure enough
         self.assertFalse(Judgement(0.5, 0.7, 0.0).accepted(0.3))     # someone shouting is stronger
         self.assertFalse(Judgement(0.5, 0.0, 0.9).accepted(0.3))     # a siren is stronger
+
+    def test_a_rooster_crowing_is_not_a_horn(self):
+        # what happened at dawn: the layer trained on horns said 0.95, the sound model itself heard an animal
+        # (Animal 0.86, Chicken, rooster 0.75, Livestock 0.70) and hardly any horn
+        from detector.horn_classifier import Judgement
+        rooster = Judgement(horn=0.95, voice=0.02, alarm=0.03, top=[("Animal", 0.86), ("Chicken, rooster", 0.75)],
+                            horn_raw=0.06, animal=0.86)
+        self.assertFalse(rooster.accepted(0.8))
+        self.assertIn("animal", rooster.why_not(0.8))
+        # a horn over a barking dog is still a horn: the horn sounds are the stronger
+        self.assertTrue(Judgement(horn=0.93, voice=0.02, alarm=0.05, horn_raw=0.62, animal=0.41).accepted(0.8))
+        # a faint bird in the background does not stop a horn
+        self.assertTrue(Judgement(horn=0.9, voice=0.0, alarm=0.0, horn_raw=0.08, animal=0.1).accepted(0.8))
+
+    def test_only_honking(self):
+        from detector.horn_classifier import Judgement
+        # a door slamming, a whistle: the layer on horns liked them, the sound model knew better
+        slam = Judgement(horn=0.9, voice=0.0, alarm=0.0, horn_raw=0.08, other=0.55, other_name="Slam")
+        self.assertFalse(slam.accepted(0.8))
+        self.assertIn("Slam", slam.why_not(0.8))
+        self.assertTrue(slam.accepted(0.8, only_honking=False))      # (the older rules alone let it through)
+        # a horn comes with its car, its engine and the traffic: those are the road, not something else
+        # (Vehicle, Car and Engine are not counted in `other`), and a faint other sound is background
+        self.assertTrue(Judgement(horn=0.92, voice=0.03, alarm=0.02, horn_raw=0.35, other=0.12, other_name="Speech").accepted(0.8))
+        self.assertTrue(Judgement(horn=0.92, voice=0.03, alarm=0.02, horn_raw=0.35, other=0.3, other_name="Clatter").accepted(0.8))
+
+    def test_the_road_and_background_go_with_a_horn(self):
+        from detector.horn_classifier import ALLOWED_WITH_HORN, ANIMAL_CLASSES, ALARM_CLASSES, VOICE_CLASSES
+        for k in (294, 300, 301, 310, 315, 320, 321, 337, 347, 503, 507):   # vehicle, car, truck, bus, motorcycle,
+            self.assertIn(k, ALLOWED_WITH_HORN)                             # traffic, engine, revving, outdoors, noise
+        for k in (94, 96, 102, 348, 352, 396) + ALARM_CLASSES + VOICE_CLASSES:  # rooster, goose honk, door, slam,
+            self.assertNotIn(k, ALLOWED_WITH_HORN)                          # whistle, alarms, sirens, people
+        self.assertFalse(set(ANIMAL_CLASSES) & ALLOWED_WITH_HORN)
+
+    def test_the_animal_sounds_are_the_animal_classes(self):
+        from detector.horn_classifier import ANIMAL_CLASSES, HORN_CLASSES, ALARM_CLASSES
+        self.assertIn(94, ANIMAL_CLASSES)        # Chicken, rooster
+        self.assertIn(96, ANIMAL_CLASSES)        # Crowing, cock-a-doodle-doo
+        self.assertIn(102, ANIMAL_CLASSES)       # Honk (a goose's)
+        self.assertFalse(set(ANIMAL_CLASSES) & set(HORN_CLASSES + ALARM_CLASSES))
 
 
 if __name__ == "__main__":

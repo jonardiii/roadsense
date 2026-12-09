@@ -26,6 +26,19 @@ MUSIC_CLASSES = (132, 133) + tuple(range(211, 277))
 # Sounds that are tonal or alarm-like and are easy to confuse with a horn but are not a driver honking:
 # car alarm, alarm, sirens, reversing beeps, beep, buzzer, whistles
 ALARM_CLASSES = (304, 313, 317, 318, 319, 382, 390, 391, 392, 396, 397, 475)
+# Animals: Animal (67) to Whale vocalization (131), among them dogs, cats, livestock, "Chicken, rooster" (94),
+# "Crowing, cock-a-doodle-doo" (96), a goose's "Honk" (102) and birds. A rooster crowing at dawn is loud, tonal and
+# long, as a horn is, and the layer trained on horns took one for a horn; the sound model itself knew it was a chicken.
+ANIMAL_CLASSES = tuple(range(67, 132))
+# Only honking: what the sound model hears besides the horn may be the road itself, which always comes with a horn
+# (the vehicle, its engine, traffic, a car passing, tyres, brakes) or the background (silence, a room or the outdoors,
+# noise, hum, distortion of a loud horn). Anything else it hears more clearly than a horn (a rooster, a dog, a shout,
+# a door slamming, a whistle, a radio...) means the sound was that, not a driver honking.
+ROAD_CLASSES = (294, 300, 301, 305, 306, 307, 308, 310, 311, 315, 320, 321, 335,
+                337, 338, 342, 343, 344, 345, 346, 347)
+BACKGROUND_CLASSES = (494, 495, 496, 498, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511,
+                      513, 514, 515, 516, 517, 520)
+ALLOWED_WITH_HORN = frozenset(HORN_CLASSES + ROAD_CLASSES + BACKGROUND_CLASSES)
 N_CLASSES = 521
 MIN_SAMPLES = 15600                    # YAMNet looks at 0.975 s at a time
 
@@ -47,20 +60,31 @@ class Judgement:
     top: list = field(default_factory=list)    # the three strongest sounds heard: [(name, score), ...]
     music: float = 0.0           # best score of music of any kind
     horn_raw: float = None       # best score of the horn classes of the sound model itself (None: same as horn)
+    animal: float = 0.0          # best score of animal sounds (a rooster, a dog, a goose's honk, birds)
+    other: float = 0.0           # the strongest sound that is neither a horn nor the road nor the background
+    other_name: str = ""         # ... and what it is, for the log ("Chicken, rooster")
 
     def talking(self):
         """How strongly people or music are heard in the sound."""
         return max(self.voice, self.music)
 
-    def accepted(self, min_score, talk_floor=0.15):
+    def accepted(self, min_score, talk_floor=0.15, only_honking=True):
         """A horn only if the model is sure enough, no voice or alarm is stronger than the horn, and the
-        sound is not mostly people talking or music (a floor of `talk_floor`: weaker than that is just background)."""
+        sound is not mostly people talking or music (a floor of `talk_floor`: weaker than that is just background).
+        only_honking: and nothing but the road and the background is heard more clearly than the horn (a rooster,
+        a dog, a door, a whistle...), at least `talk_floor` strong."""
         if self.horn < min_score or self.horn < max(self.voice, self.alarm):
             return False
         raw = self.horn if self.horn_raw is None else self.horn_raw
-        return not (self.talking() >= talk_floor and self.talking() > raw)
+        if self.talking() >= talk_floor and self.talking() > raw:
+            return False
+        # an animal the sound model hears more clearly than a horn (a rooster crowing): not a driver honking.
+        # A horn heard over a barking dog is still a horn: the horn sounds are then the stronger.
+        if self.animal >= talk_floor and self.animal > raw:
+            return False
+        return not (only_honking and self.other >= talk_floor and self.other > raw)
 
-    def why_not(self, min_score, talk_floor=0.15):
+    def why_not(self, min_score, talk_floor=0.15, only_honking=True):
         """Short reason for a rejection, for the log."""
         if self.horn < min_score:
             return f"the horn score {self.horn:.2f} is below the {min_score:.2f} needed"
@@ -70,6 +94,10 @@ class Judgement:
         if self.talking() >= talk_floor and self.talking() > raw:
             kind = "music" if self.music > self.voice else "talking"
             return f"it is mostly {kind} ({self.talking():.2f}), and the horn sounds are only {raw:.2f}"
+        if self.animal >= talk_floor and self.animal > raw:
+            return f"it is an animal ({self.animal:.2f}), and the horn sounds are only {raw:.2f}"
+        if only_honking and self.other >= talk_floor and self.other > raw:
+            return f"it sounds more like {self.other_name or 'something else'} ({self.other:.2f}) than a horn ({raw:.2f})"
         return "accepted"
 
     def note(self):
@@ -149,6 +177,8 @@ class HornClassifier:
         """What the sound is: a Judgement with the horn, voice and alarm scores and the three strongest sounds."""
         best = self.features(samples, sample_rate)    # strongest moment of each sound class
         top = [(self.names.get(int(i), f"class {int(i)}"), float(best[i])) for i in np.argsort(best)[::-1][:3]]
+        other_i = max((i for i in range(len(best)) if i not in ALLOWED_WITH_HORN), key=lambda i: best[i])
+        other = dict(other=float(best[other_i]), other_name=self.names.get(int(other_i), f"class {int(other_i)}"))
         if self.head is not None:                      # the layer trained on horn recordings decides
             x = logit_features(best)
             z = float(((x - self.head["mean"]) / self.head["std"]) @ self.head["w"] + self.head["b"])
@@ -158,7 +188,9 @@ class HornClassifier:
                              voice=float(best[list(VOICE_CLASSES)].max()),
                              alarm=float(best[list(ALARM_CLASSES)].max()), top=top,
                              music=float(best[list(MUSIC_CLASSES)].max()),
-                             horn_raw=float(best[list(HORN_CLASSES)].max()))
+                             horn_raw=float(best[list(HORN_CLASSES)].max()),
+                             animal=float(best[list(ANIMAL_CLASSES)].max()), **other)
         return Judgement(horn=float(best[list(HORN_CLASSES)].max()), voice=float(best[list(VOICE_CLASSES)].max()),
                          alarm=float(best[list(ALARM_CLASSES)].max()), top=top,
-                         music=float(best[list(MUSIC_CLASSES)].max()))
+                         music=float(best[list(MUSIC_CLASSES)].max()),
+                         animal=float(best[list(ANIMAL_CLASSES)].max()), **other)

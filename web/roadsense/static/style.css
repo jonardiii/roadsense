@@ -122,7 +122,10 @@ a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: rgba(1
 a:hover { color: var(--signal); text-decoration-color: currentColor; }
 .muted { color: var(--muted); }
 .num { font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 6px var(--focus-halo); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* (the soft halo goes round everything but a dropdown: on a dropdown it took the place of its glass edge, leaving a
+   flat field in a grey ring; a dropdown gets its own ring, below) */
+:focus-visible:not(select) { box-shadow: 0 0 0 6px var(--focus-halo); }
 /* Scrollbars as on a Mac or an iPhone: a plain grey capsule with no track and no arrows, shown only while you scroll
    and gone about a second after you stop (glass.js fades it in and out with --sb-a). Pointing at the edge where it
    lives brings it back, and under the pointer it widens and darkens a little. A list that can slide sideways shows it
@@ -236,6 +239,9 @@ input:focus, textarea:focus { border-color: rgba(255, 255, 255, .95); outline: n
 /* a dropdown is a glass button: clicked (and closed again) it keeps its glass, as a button does; only the keyboard
    gives it the focus halo (:focus-visible), so it never looks stuck pressed after the list closes */
 select:focus { outline: none; }
+/* reached with the keyboard: the dropdown keeps its glass and gets a clear ring that follows its capsule, as a
+   control on a Mac does */
+select:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 input:focus, textarea:focus { background-color: #ffffff; }
 select {
   -webkit-appearance: none; appearance: none; padding: .5rem 2.6rem .5rem 1.15rem; border-radius: 999px; font-weight: 500; cursor: pointer;
@@ -1496,7 +1502,7 @@ select.has-icons selectedcontent { display: flex; align-items: center; gap: .6re
 select .opt-ico { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; }
 select .opt-ico .ico { opacity: .7; transition: opacity .2s var(--spring-smooth); }
 select option:checked .opt-ico .ico, select option[data-goal] .opt-ico .ico, select option:hover .opt-ico .ico, selectedcontent .opt-ico .ico { opacity: 1; }
-select.has-icons:has(> .sel-btn:focus-visible) { border-color: rgba(255, 255, 255, .95); box-shadow: 0 0 0 4px var(--focus-halo); }
+select.has-icons:has(> .sel-btn:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }   /* (keeps its glass edge) */
 /* the moves (the tiles, car, person and others reuse the sidebar's) */
 .ico .i-needle { transform-box: view-box; transform-origin: 12px 17.5px; }
 .ico-play .i-needle { animation: ico-needle .8s var(--spring-bouncy) both; }
@@ -2372,7 +2378,13 @@ html.vt-page::view-transition-new(rs-page-in) {
   26% { scale: .9; animation-timing-function: var(--spring-bouncy); }
   100% { scale: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .rs-arrive { animation: none; } }
+/* your name catches its page the way a tab does: only what is on it, your icon and your name, squeezes and springs
+   back; its glass stays still (a tab has no glass of its own, so on a tab it was only ever the words that moved).
+   The two close in toward the gap between them, so they move as one. */
+.side-foot .who-pill.rs-arrive { animation: none; }
+.side-foot .who-pill.rs-arrive > .who-ico { animation: rs-arrive .72s both; transform-origin: 100% 50%; }
+.side-foot .who-pill.rs-arrive > .who-text { animation: rs-arrive .72s both; transform-origin: 0 50%; }
+@media (prefers-reduced-motion: reduce) { .rs-arrive, .side-foot .who-pill.rs-arrive > * { animation: none; } }
 
 /* ---------- the Dynamic Island (island.js): black in light and dark alike, as on an iPhone ----------
    Its size springs between compact (what is playing and the spectrum), open (press and hold: the Live Activity with
@@ -3035,3 +3047,81 @@ html[data-tint]:not([data-theme=dark]) { --amb-glow: var(--tint-rgb); }
 .faceid-actions .faceid-pw label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .faceid-actions .faceid-pw input { width: 100%; }
 .faceid-actions .faceid-pw input::placeholder { color: var(--muted); }
+
+/* ---------- a field's warning ("Fill out this field."), in Liquid Glass (validity.js): a small glass bubble with
+   Apple's orange "!", pointing at the field, springing out of it and fading away. The bubble and its arrow are one
+   shape (validity.js draws it): the glass is cut to it, and its outline and shadow follow it, so the arrow grows out
+   of the bubble. (The parts fade one by one, not the whole: a fading parent would stop the glass blurring.) ---------- */
+.rs-warn {
+  position: fixed; z-index: 2147482000; left: 0; top: 0; max-width: min(340px, calc(100vw - 16px));
+  font: 550 .88rem/1.3 var(--body); color: var(--ink); pointer-events: none;
+  scale: .82; transform-origin: var(--arrow, 30px) 0; visibility: hidden;
+  transition: scale .45s var(--spring-bouncy), visibility 0s linear .2s;
+}
+.rs-warn.rs-warn-up { transform-origin: var(--arrow, 30px) 100%; }
+.rs-warn.on { scale: 1; visibility: visible; transition: scale .45s var(--spring-bouncy), visibility 0s; }
+.rs-warn > * { opacity: 0; transition: opacity .18s var(--spring-smooth); }
+.rs-warn.on > * { opacity: 1; }
+.rs-warn-body { position: relative; display: flex; align-items: center; gap: .55rem; padding: calc(9px + .55rem) .9rem .55rem .6rem; }
+.rs-warn-up .rs-warn-body { padding: .55rem .9rem calc(9px + .55rem) .6rem; }
+.rs-warn-glass {
+  position: absolute; inset: 0; background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(1.05); backdrop-filter: blur(22px) saturate(180%) brightness(1.05);
+}
+.rs-warn-rim, .rs-warn-shadow { position: absolute; left: 0; top: 0; overflow: visible; }
+.rs-warn-rim path { fill: none; stroke: rgba(255, 255, 255, .85); stroke-width: 1.2; }
+.rs-warn-shadow { translate: 0 8px; filter: blur(10px); }
+.rs-warn-shadow path { fill: rgba(18, 28, 60, .26); }
+html[data-theme=dark] .rs-warn-rim path { stroke: rgba(255, 255, 255, .2); }
+html[data-theme=dark] .rs-warn-shadow path { fill: rgba(0, 0, 0, .55); }
+.rs-warn-ico {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; color: #fff;
+  background: linear-gradient(#ff9f0a, #ff8200); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 2px 6px -2px rgba(255, 140, 0, .6);
+}
+@media (prefers-reduced-motion: reduce) { .rs-warn, .rs-warn.on { transition: visibility 0s; scale: 1; } }
+@media (prefers-reduced-transparency: reduce) { .rs-warn-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--paper); } }
+
+/* the warning's "!" (validity.js), as an Apple animated symbol: the tile pops in on a spring, the mark draws itself
+   down, the dot drops in with a bounce, then the tile gives a short wiggle; played again whenever a field warns */
+.rs-warn-ico svg { overflow: visible; }
+.rs-warn.play .rs-warn-ico { animation: rsw-pop .55s var(--spring-bouncy) .04s both, rsw-wiggle .5s ease-in-out .62s; }
+.rs-warn.play .rs-warn-bar { stroke-dasharray: 1; animation: rsw-draw .32s cubic-bezier(.3, .7, .3, 1) .16s both; }
+.rs-warn.play .rs-warn-dot { transform-box: fill-box; transform-origin: center; animation: rsw-dot .5s var(--spring-bouncy) .4s both; }
+@keyframes rsw-pop { from { scale: .25; rotate: -18deg; opacity: 0; } 35% { opacity: 1; } to { scale: 1; rotate: 0deg; opacity: 1; } }
+@keyframes rsw-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes rsw-dot { from { translate: 0 -7px; scale: 0; opacity: 0; } 40% { opacity: 1; } to { translate: 0 0; scale: 1; opacity: 1; } }
+@keyframes rsw-wiggle { 0%, 100% { rotate: 0deg; } 20% { rotate: -11deg; } 45% { rotate: 9deg; } 70% { rotate: -5deg; } 88% { rotate: 2deg; } }
+@media (prefers-reduced-motion: reduce) { .rs-warn.play .rs-warn-ico, .rs-warn.play .rs-warn-bar, .rs-warn.play .rs-warn-dot { animation: none; } }
+
+/* your name, chosen: on your account's page the sidebar's lens dissolves into it (app.html), and the button keeps
+   the lens's own light, the same highlight a chosen tab has, laid over its glass, so it looks exactly as it did with
+   the lens on it, without the lens's bending edge over the icon. (Its own glass made darker, it looked dimmer than
+   a chosen tab, and darker still in dark mode.) It comes in as the lens fades out, so the hand-over is seamless. */
+.side-foot .btn.who-pill[aria-current=page] { position: relative; }
+.side-foot .btn.who-pill[aria-current=page]::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .06) 46%, rgba(255, 255, 255, .22));
+  -webkit-backdrop-filter: brightness(1.1) saturate(140%); backdrop-filter: brightness(1.1) saturate(140%);
+  box-shadow: inset 0 1.5px 0 #fff, inset 0 0 0 1px rgba(255, 255, 255, .85), inset 0 -7px 10px -7px #fff,
+              inset 7px 0 10px -8px rgba(120, 190, 255, .7), inset -7px 0 10px -8px rgba(255, 150, 190, .6),
+              0 0 0 1px rgba(10, 20, 60, .08), 0 14px 24px -10px rgba(2, 6, 30, .6);
+  animation: who-chosen .35s ease .32s both;
+}
+html[data-theme=dark] .side-foot .btn.who-pill[aria-current=page]::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .05) 46%, rgba(255, 255, 255, .12));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -7px 10px -8px rgba(255, 255, 255, .14),
+              inset 7px 0 10px -8px rgba(120, 190, 255, .55), inset -7px 0 10px -8px rgba(255, 150, 190, .45),
+              0 0 0 1px rgba(0, 0, 0, .3), 0 14px 22px -12px rgba(0, 0, 0, .75);
+}
+@keyframes who-chosen { from { opacity: 0; } to { opacity: 1; } }
+/* leaving for a tab, the lens takes your name's light with it */
+.side-foot .btn.who-pill[aria-current=page].lens-left::after { opacity: 0; animation: none; transition: opacity .18s ease; }
+@media (prefers-reduced-motion: reduce) { .side-foot .btn.who-pill[aria-current=page]::after { animation: none; } }
+@media (max-width: 900px) { .side-foot .btn.who-pill[aria-current=page]::after { display: none; } }   /* (a phone: the tab stays chosen) */
+/* (the lens's fading is worked out every frame, from how near it is to your name: app.html; no transition of its
+   own, which held it invisible for a moment as it lifted off) */
+
+/* a field the warning bubble points at (validity.js): no focus ring round it, whichever way it was reached */
+.rs-flagged:focus-visible, select.rs-flagged:focus-visible, select.has-icons.rs-flagged:has(> .sel-btn:focus-visible),
+.rs-flagged:focus-visible:not(select) { outline: none; }
+input.rs-flagged:focus-visible, textarea.rs-flagged:focus-visible { box-shadow: none; }
