@@ -1,68 +1,90 @@
-"""Draw a dataset's boxes on a few of its images, to check them by eye before training.
+"""Draw the boxes of a vehicle set on its pictures, to check them by eye before training (no model needed).
 
-   python preview_labels.py --data data\\motorcycle2_filled --n 30 --out preview_m2
+   python preview_labels.py --data data\\vehicles_v4 --before data\\vehicles_v4_raw --out preview_fill
 
-Opens nothing by itself: look at the pictures in the --out folder.
+Green: boxes the set already had. Orange: boxes fill_missing.py added (in --data but not in --before).
+Every box carries its vehicle type, written large enough to read on big photos too. Only pictures with an added box
+are drawn (or any pictures, without --before), at most --n of them.
 """
 import argparse
+import ast
 import os
 import random
-import re
+import sys
 
 import cv2
 
-IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
-COLORS = [(0, 200, 255), (255, 120, 0), (0, 220, 0), (200, 0, 200), (0, 0, 255), (255, 0, 0), (0, 160, 160), (120, 120, 255)]
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+GREEN, ORANGE = (0, 200, 0), (0, 140, 255)
 
 
-def names_of(root):
-    path = os.path.join(root, "data.yaml")
-    if not os.path.exists(path):
-        return []
-    text = open(path, encoding="utf-8", errors="replace").read()
-    m = re.search(r"names:\s*\[(.*?)\]", text, re.S)
-    if m:
-        return [x.strip().strip("'\"") for x in m.group(1).split(",") if x.strip()]
-    return [mm.group(1).strip().strip("'\"") for mm in re.finditer(r"^\s+\d+:\s*(.+)$", text, re.M)]
+def names_of(yaml_path):
+    for line in open(yaml_path, encoding="utf-8"):
+        if line.startswith("names:"):
+            return list(ast.literal_eval(line.split(":", 1)[1].strip()))
+    sys.exit(f"No 'names:' line in {yaml_path}.")
+
+
+def rows_of(path):
+    rows = []
+    if os.path.exists(path):
+        for line in open(path).read().splitlines():
+            p = line.split()
+            if len(p) == 5:
+                rows.append((int(float(p[0])), *(round(float(v), 4) for v in p[1:])))
+    return rows
+
+
+def draw(img, rows, names, colour):
+    h, w = img.shape[:2]
+    thick = max(2, round(w / 500))
+    scale = max(0.6, w / 1400)
+    for c, cx, cy, bw, bh in rows:
+        x1, y1 = int((cx - bw / 2) * w), int((cy - bh / 2) * h)
+        x2, y2 = int((cx + bw / 2) * w), int((cy + bh / 2) * h)
+        cv2.rectangle(img, (x1, y1), (x2, y2), colour, thick)
+        label = names[c] if 0 <= c < len(names) else f"class {c}"
+        (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+        ty = y1 - 4 if y1 - th - 8 > 0 else y1 + th + 8          # above the box, or inside it at the top edge
+        cv2.rectangle(img, (x1, ty - th - 4), (x1 + tw + 8, ty + base), colour, -1)
+        cv2.putText(img, label, (x1 + 4, ty), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick, cv2.LINE_AA)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", required=True)
-    ap.add_argument("--n", type=int, default=30)
-    ap.add_argument("--out", default="preview")
+    ap.add_argument("--data", required=True, help="the set to look at (images/, labels/, data.yaml)")
+    ap.add_argument("--before", default="", help="the same set before fill_missing.py: its boxes are drawn green")
+    ap.add_argument("--split", default="train")
+    ap.add_argument("--n", type=int, default=40)
+    ap.add_argument("--out", default="preview_fill")
     ap.add_argument("--seed", type=int, default=1)
-    args = ap.parse_args()
-    names = names_of(args.data)
-    pairs = []
-    for split in ("train", "valid", "val", "test"):
-        for img_dir, lab_dir in ((os.path.join(args.data, split, "images"), os.path.join(args.data, split, "labels")),
-                                 (os.path.join(args.data, "images", split), os.path.join(args.data, "labels", split))):
-            if os.path.isdir(img_dir):
-                for f in os.listdir(img_dir):
-                    if os.path.splitext(f)[1].lower() in IMAGE_EXT:
-                        pairs.append((os.path.join(img_dir, f), os.path.join(lab_dir, os.path.splitext(f)[0] + ".txt")))
-    random.Random(args.seed).shuffle(pairs)
-    os.makedirs(args.out, exist_ok=True)
-    for img_path, lab_path in pairs[:args.n]:
-        im = cv2.imread(img_path)
-        if im is None:
+    a = ap.parse_args()
+    names = names_of(os.path.join(a.data, "data.yaml"))
+    img_dir, lab_dir = os.path.join(a.data, "images", a.split), os.path.join(a.data, "labels", a.split)
+    files = sorted(f for f in os.listdir(img_dir) if os.path.splitext(f)[1].lower() in IMAGE_EXT)
+    random.Random(a.seed).shuffle(files)
+    os.makedirs(a.out, exist_ok=True)
+    done = 0
+    for f in files:
+        stem = os.path.splitext(f)[0]
+        now = rows_of(os.path.join(lab_dir, stem + ".txt"))
+        if a.before:
+            old = rows_of(os.path.join(a.before, "labels", a.split, stem + ".txt"))
+            added = [r for r in now if r not in old]
+            if not added:
+                continue
+        else:
+            old, added = now, []
+        img = cv2.imread(os.path.join(img_dir, f))
+        if img is None:
             continue
-        h, w = im.shape[:2]
-        if os.path.exists(lab_path):
-            for row in open(lab_path).read().splitlines():
-                p = row.split()
-                if len(p) < 5:
-                    continue
-                c = int(float(p[0]))
-                cx, cy, bw, bh = (float(v) for v in p[1:5])
-                x1, y1, x2, y2 = int((cx - bw / 2) * w), int((cy - bh / 2) * h), int((cx + bw / 2) * w), int((cy + bh / 2) * h)
-                col = COLORS[c % len(COLORS)]
-                cv2.rectangle(im, (x1, y1), (x2, y2), col, max(2, w // 400))
-                label = names[c] if c < len(names) else str(c)
-                cv2.putText(im, label, (x1, max(15, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, max(0.5, w / 1400), col, 2)
-        cv2.imwrite(os.path.join(args.out, os.path.basename(img_path)), im)
-    print(f"Saved {min(args.n, len(pairs))} pictures with their boxes in {args.out}")
+        draw(img, old, names, GREEN)
+        draw(img, added, names, ORANGE)
+        done += 1
+        cv2.imwrite(os.path.join(a.out, f"{done:02d}_{f}"), img)
+        if done >= a.n:
+            break
+    print(f"Saved {done} pictures in {a.out} (green: the set's own boxes, orange: added).")
 
 
 if __name__ == "__main__":

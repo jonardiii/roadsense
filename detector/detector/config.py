@@ -105,6 +105,7 @@ class Config:
     config_refresh_s: float = 60.0
     outbox_dir: str = "outbox"
     jpeg_quality: int = 90
+    site_name: str = ""                    # where the camera is, written under each evidence photo ("BukSU Vehicle Entrance")
     show_preview: bool = False
     parked_after_s: float = 15.0           # a vehicle in view this long without moving is parked and ignored (0 = off)
     camera_audio_off: bool = True          # never take the sound of the RTSP camera: only the external microphone is used

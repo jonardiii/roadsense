@@ -4,6 +4,8 @@
    python horn_eval.py --dataset esc50        --root data\\ESC-50-master
    python horn_eval.py --dataset hornbase     --root data\\HornBase        (extract Dataset.zip inside it first)
    python horn_eval.py --dataset folders      --root data\\my_sounds     (one folder per sound; "horn" = the car horns)
+   python horn_eval.py --dataset hornbase     --root data\\HornBase --head models\\horn_head.npz --test-only
+                                              (the detector as it runs: with the trained layer, on clips it never saw)
 
 For every clip it asks two detectors whether it is a car horn:
   1. the frequency check alone (what the detector did before the sound model), and
@@ -89,6 +91,24 @@ def load(path):
     return data
 
 
+_TEST_FILES = {}
+
+
+def is_test_clip(path, dataset, root):
+    """Was this clip kept out of training by horn_train_head.py? (The same split it uses.)"""
+    base = os.path.basename(path)
+    if dataset == "urbansound8k":
+        return os.path.basename(os.path.dirname(path)).lower() == "fold10"
+    if dataset == "esc50":
+        return base.split("-")[0] == "5"
+    if dataset == "hornbase":
+        if root not in _TEST_FILES:
+            with open(find_file(root, "hornbase_test.csv"), encoding="utf-8") as fh:
+                _TEST_FILES[root] = {r["file"] for r in csv.DictReader(fh)}
+        return base in _TEST_FILES[root]
+    return True
+
+
 def frequency_check(wave, cfg):
     """Would the frequency check alone call it a horn? The clip is placed after 3 s of quiet background."""
     det = HornDetector(SAMPLE_RATE, min_excess_db=cfg["excess"], min_tonal=cfg["tonal"],
@@ -113,6 +133,9 @@ def main():
     ap.add_argument("--normalize", action="store_true", help="bring every clip to the same loudness before the model")
     ap.add_argument("--max-per-class", type=int, default=0, help="test at most this many clips of each sound (0 = all)")
     ap.add_argument("--csv", default="", help="save the result of every clip here")
+    ap.add_argument("--test-only", action="store_true",
+                    help="only the clips horn_train_head.py kept for testing (HornBase's test list, UrbanSound8K fold 10, "
+                         "ESC-50 fold 5): with --head, a fair test of the trained layer on clips it never learned from")
     args = ap.parse_args()
     rows = []
     if args.min_score is None and args.from_csv:
@@ -133,6 +156,11 @@ def main():
             args.min_score = clf.default_min_score or 0.3
         cfg = {"excess": 10.0, "tonal": 0.6, "similarity": 0.85, "duration": 0.2}
         clips = list_clips(args.dataset, args.root)
+        if args.test_only:
+            clips = [c for c in clips if is_test_clip(c[0], args.dataset, args.root)]
+            print(f"Testing clips only: {len(clips)}")
+            if not clips:
+                sys.exit("No testing clips found (HornBase: hornbase_test.csv must be in the folder).")
         if args.max_per_class:
             seen = collections.Counter()
             kept = []
@@ -154,7 +182,10 @@ def main():
                          "freq": freq, "horn": v.horn, "voice": v.voice, "alarm": v.alarm, "heard": v.note(),
                          # the detector's whole verdict at the chosen score, with and without "only honking"
                          "strict": v.accepted(args.min_score, 0.15, True), "loose": v.accepted(args.min_score, 0.15, False),
-                         "why": v.why_not(args.min_score, 0.15, True)})
+                         "why": v.why_not(args.min_score, 0.15, True),
+                         # the scores the rules look at, so a change to the rules can be tried on this file
+                         "horn_raw": v.horn_raw, "horn_like": v.horn_like, "music": v.music, "animal": v.animal,
+                         "other": v.other, "other_name": v.other_name})
             if n % 100 == 0:
                 print(f"  {n}/{len(clips)} clips", flush=True)
     if not rows:

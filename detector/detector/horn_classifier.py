@@ -38,7 +38,18 @@ ROAD_CLASSES = (294, 300, 301, 305, 306, 307, 308, 310, 311, 315, 320, 321, 335,
                 337, 338, 342, 343, 344, 345, 346, 347)
 BACKGROUND_CLASSES = (494, 495, 496, 498, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511,
                       513, 514, 515, 516, 517, 520)
-ALLOWED_WITH_HORN = frozenset(HORN_CLASSES + ROAD_CLASSES + BACKGROUND_CLASSES)
+# Sounds the sound model often calls a car horn: on HornBase's horns it heard Harmonica, Accordion, a wind or brass
+# instrument, a train horn or a foghorn (a horn is a reed or a tone, as they are). Heard with a horn, they are the horn.
+HORN_LIKE_CLASSES = (180, 182, 190, 203, 204, 325, 395)   # Brass instrument, Trumpet, Wind instrument, Harmonica,
+                                                          # Accordion, Train horn, Foghorn
+ALLOWED_WITH_HORN = frozenset(HORN_CLASSES + HORN_LIKE_CLASSES + ROAD_CLASSES + BACKGROUND_CLASSES)
+# A horn the sound model itself clearly hears (its own horn sounds at least this strong) is a horn even with voices or
+# music around it: a car honking beside students talking at the gate, or with its radio on. Below this, voices or music
+# heard more clearly than the horn mean it was them (on HornBase the trained layer took music and talking for a horn on
+# 12 of 162 other clips, all with horn sounds of 0.01 or less). Only the horn sounds count here, not what the model
+# often calls a horn: street music with an accordion was let through that way (UrbanSound8K), and a band practising
+# at a school must never be a violation. 0.3 and not lower: a violin piece gave horn sounds of 0.24.
+CLEAR_HORN = 0.3
 N_CLASSES = 521
 MIN_SAMPLES = 15600                    # YAMNet looks at 0.975 s at a time
 
@@ -63,6 +74,17 @@ class Judgement:
     animal: float = 0.0          # best score of animal sounds (a rooster, a dog, a goose's honk, birds)
     other: float = 0.0           # the strongest sound that is neither a horn nor the road nor the background
     other_name: str = ""         # ... and what it is, for the log ("Chicken, rooster")
+    horn_like: float = 0.0       # best score of the sounds the model often calls a horn (accordion, train horn...)
+
+    def heard_horn(self):
+        """How clearly the sound model itself hears a horn: its horn sounds, or what it often calls a horn."""
+        raw = self.horn if self.horn_raw is None else self.horn_raw
+        return max(raw, self.horn_like)
+
+    def _drowned(self, talk_floor):
+        """Voices or music heard more clearly than a horn that the sound model hears only faintly."""
+        heard = self.horn if self.horn_raw is None else self.horn_raw
+        return self.talking() >= talk_floor and self.talking() > heard and heard < CLEAR_HORN
 
     def talking(self):
         """How strongly people or music are heard in the sound."""
@@ -75,8 +97,8 @@ class Judgement:
         a dog, a door, a whistle...), at least `talk_floor` strong."""
         if self.horn < min_score or self.horn < max(self.voice, self.alarm):
             return False
-        raw = self.horn if self.horn_raw is None else self.horn_raw
-        if self.talking() >= talk_floor and self.talking() > raw:
+        raw = self.heard_horn()
+        if self._drowned(talk_floor):
             return False
         # an animal the sound model hears more clearly than a horn (a rooster crowing): not a driver honking.
         # A horn heard over a barking dog is still a horn: the horn sounds are then the stronger.
@@ -90,10 +112,11 @@ class Judgement:
             return f"the horn score {self.horn:.2f} is below the {min_score:.2f} needed"
         if self.horn < max(self.voice, self.alarm):
             return "a voice or alarm sound is louder than the horn"
-        raw = self.horn if self.horn_raw is None else self.horn_raw
-        if self.talking() >= talk_floor and self.talking() > raw:
+        raw = self.heard_horn()
+        if self._drowned(talk_floor):
             kind = "music" if self.music > self.voice else "talking"
-            return f"it is mostly {kind} ({self.talking():.2f}), and the horn sounds are only {raw:.2f}"
+            own = self.horn if self.horn_raw is None else self.horn_raw
+            return f"it is mostly {kind} ({self.talking():.2f}), and the horn sounds are only {own:.2f}"
         if self.animal >= talk_floor and self.animal > raw:
             return f"it is an animal ({self.animal:.2f}), and the horn sounds are only {raw:.2f}"
         if only_honking and self.other >= talk_floor and self.other > raw:
@@ -102,6 +125,9 @@ class Judgement:
 
     def note(self):
         return "; ".join(f"{n} {s:.2f}" for n, s in self.top)[:200]
+
+
+_PEOPLE_AND_MUSIC = frozenset(VOICE_CLASSES + MUSIC_CLASSES)
 
 
 def _sigmoid(x):
@@ -177,8 +203,11 @@ class HornClassifier:
         """What the sound is: a Judgement with the horn, voice and alarm scores and the three strongest sounds."""
         best = self.features(samples, sample_rate)    # strongest moment of each sound class
         top = [(self.names.get(int(i), f"class {int(i)}"), float(best[i])) for i in np.argsort(best)[::-1][:3]]
-        other_i = max((i for i in range(len(best)) if i not in ALLOWED_WITH_HORN), key=lambda i: best[i])
-        other = dict(other=float(best[other_i]), other_name=self.names.get(int(other_i), f"class {int(other_i)}"))
+        # voices and music have a rule of their own (a horn the model hears clearly is a horn even beside them)
+        other_i = max((i for i in range(len(best)) if i not in ALLOWED_WITH_HORN and i not in _PEOPLE_AND_MUSIC),
+                      key=lambda i: best[i])
+        other = dict(other=float(best[other_i]), other_name=self.names.get(int(other_i), f"class {int(other_i)}"),
+                     horn_like=float(best[list(HORN_LIKE_CLASSES)].max()))
         if self.head is not None:                      # the layer trained on horn recordings decides
             x = logit_features(best)
             z = float(((x - self.head["mean"]) / self.head["std"]) @ self.head["w"] + self.head["b"])

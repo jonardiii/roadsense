@@ -70,6 +70,33 @@ def heartbeat():
     return jsonify(ok=True)
 
 
+def _partner_photo(conn, vehicle_ref, vtype, data):
+    """The vehicle's other record of the same pass, sent earlier, gets its photo again, now stamped with both
+    violations in the order they happened ("SPEEDING AND HONKING"). Only that record: the same pass (vehicle_ref),
+    the other type, found by the id the detector gave it."""
+    upload = request.files.get("partner_image")
+    partner = str(data.get("partner_event_id", "")).strip().lower()
+    if not (upload and vehicle_ref and re.fullmatch(r"[0-9a-f]{8,64}", partner)):
+        return
+    row = conn.execute("SELECT id, image_path FROM violations WHERE event_id = ? AND vehicle_ref = ? AND type != ?",
+                       (partner, vehicle_ref, vtype)).fetchone()
+    raw = upload.read()
+    ext = utils.image_extension(raw)
+    if not row or not ext:
+        return
+    name = f"{uuid.uuid4().hex}.{ext}"
+    folder = current_app.config["EVIDENCE_DIR"]
+    with open(os.path.join(folder, name), "wb") as fh:
+        fh.write(raw)
+    conn.execute("UPDATE violations SET image_path = ? WHERE id = ?", (name, row["id"]))
+    conn.commit()
+    if row["image_path"]:
+        try:
+            os.remove(os.path.join(folder, row["image_path"]))
+        except OSError:
+            pass
+
+
 @bp.route("/violations", methods=["POST"])
 def create_violation():
     # Accepts multipart form data (with an image) or JSON (without one).
@@ -213,6 +240,7 @@ def create_violation():
     record_id = f"RS-{detected_at[:10].replace('-', '')}-{vid:05d}"
     conn.execute("UPDATE violations SET record_id = ? WHERE id = ?", (record_id, vid))
     conn.commit()
+    _partner_photo(conn, vehicle_ref, vtype, data)
 
     sms_status = email_status = "not_registered"
     # Sent at once when the detector was sure; held for an administrator when it might be wrong (notify.review_reasons)

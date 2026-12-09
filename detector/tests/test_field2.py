@@ -443,10 +443,68 @@ class LiveFeedWithSound(unittest.TestCase):
             self.assertTrue(3 <= len(segments) <= 8, segments)             # old pieces are deleted
             import subprocess
             from detector.clips import ffmpeg_path
-            probe = subprocess.run([ffmpeg_path(), "-hide_banner", "-i", os.path.join(d, sorted(segments)[-1])],
+            # (the one before the last: the last can be cut short when the feed is stopped on a busy computer)
+            probe = subprocess.run([ffmpeg_path(), "-hide_banner", "-i", os.path.join(d, sorted(segments)[-2])],
                                    capture_output=True, text=True).stderr
             self.assertIn("Video: h264", probe)
             self.assertIn("Audio: aac", probe)
+
+    def test_the_sound_waits_for_the_camera_and_starts_with_the_picture(self):
+        # The camera's picture of a clap arrives 1.5 s after the microphone heard it. With video_lag_s 1.5 the feed
+        # has them together, and its sound track starts with the picture (Chrome refused a feed whose sound started
+        # seconds after its picture, and then the page showed the picture without sound).
+        import subprocess
+        from detector.livestream import LiveStream
+        from detector.clips import ffmpeg_path
+        lag, claps = 1.5, (2.5, 4.5)
+        with tempfile.TemporaryDirectory() as d:
+            ls = LiveStream(folder=d, fps=12, size=(320, 180), audio_lag_s=lag, dvr_minutes=0.5, segment_s=1, encoder="cpu")
+            if not ls.ready:
+                self.skipTest("ffmpeg not available")
+            t0, w0, n, rate, blk = time.monotonic(), time.time(), 0, 16000, 512
+            ls.start()
+            while time.monotonic() - t0 < 9.0:
+                el = time.monotonic() - t0
+                white = any(c <= el - lag < c + 0.25 for c in claps)
+                ls.add_frame(np.full((180, 320, 3), 255 if white else 0, np.uint8), time.monotonic())
+                while (n + blk) / rate <= el:
+                    s = np.zeros(blk, np.float32)
+                    for c in claps:
+                        a, b = max(int(c * rate) - n, 0), min(int((c + 0.1) * rate) - n, blk)
+                        if a < b:
+                            s[a:b] = 0.8
+                    ls.add_audio(s, w0 + n / rate)
+                    n += blk
+                time.sleep(1 / 30)
+            ls.stop()
+            segs = sorted((f for f in os.listdir(d) if f.endswith(".ts")), key=lambda f: int(f[4:-3]))
+            whole = os.path.join(d, "whole.ts")
+            with open(whole, "wb") as out:
+                for f in segs:
+                    with open(os.path.join(d, f), "rb") as fh:
+                        out.write(fh.read())
+            exe = ffmpeg_path()
+            info = subprocess.run([exe, "-hide_banner", "-i", whole], capture_output=True, text=True).stderr
+            start = float(info.split("start: ")[1].split(",")[0])
+            pic = np.frombuffer(subprocess.run([exe, "-v", "error", "-i", whole, "-f", "rawvideo", "-pix_fmt", "gray",
+                                                "-s", "32x18", "-"], capture_output=True).stdout, np.uint8)
+            bright = pic.reshape(-1, 32 * 18).mean(1) > 128
+            fps = len(bright) / (len(bright) / 12.0)
+            flashes = [i / fps for i in range(1, len(bright)) if bright[i] and not bright[i - 1]]
+            snd = np.abs(np.frombuffer(subprocess.run([exe, "-v", "error", "-i", whole, "-map", "0:a", "-f", "s16le",
+                                                       "-ac", "1", "-ar", "16000", "-"], capture_output=True).stdout,
+                                       np.int16).astype(float))
+            loud = np.where(snd > 8000)[0] / 16000.0
+            clicks = [x for i, x in enumerate(loud) if i == 0 or x - loud[i - 1] > 1.0]
+            self.assertEqual(len(flashes), 2, (flashes, clicks))
+            self.assertEqual(len(clicks), 2, (flashes, clicks))
+            for f, c in zip(flashes, clicks):
+                self.assertLess(abs(f - c), 0.2, (flashes, clicks))       # the clap heard as it is seen
+            streams = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time",
+                                      "-of", "csv=p=0", whole], capture_output=True, text=True)
+            if streams.returncode == 0:
+                times = [float(x.split(",")[1]) for x in streams.stdout.split() if x.count(",") == 1]
+                self.assertLess(max(times) - min(times), 0.2, (start, streams.stdout))   # sound starts with picture
 
     def test_a_camera_that_is_away_shows_a_card_and_the_sound_never_stops(self):
         from detector.livestream import LiveStream

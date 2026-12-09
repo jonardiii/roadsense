@@ -76,6 +76,32 @@ class AppTest(unittest.TestCase):
                            headers={"X-API-Key": self.key}, content_type="multipart/form-data")
 
     # ---- tests ----
+    def test_the_second_record_of_a_pass_restamps_the_firsts_photo(self):
+        import io
+        from roadsense import db as rdb
+        c = self.app.test_client()
+        first = self.api(c, type="speeding", speed_kmh="30", detected_at="2026-12-09T10:00:00", vehicle_ref="ab12-3",
+                         event_id="aaaa1111", image=JPEG)
+        self.assertEqual(first.status_code, 201)
+        newer = JPEG + b"both"
+        fields = dict(type="honking", detected_at="2026-12-09T10:00:04", vehicle_ref="ab12-3", event_id="bbbb2222",
+                      partner_event_id="aaaa1111", image=(io.BytesIO(JPEG), "x.jpg"),
+                      partner_image=(io.BytesIO(newer), "p.jpg"))
+        r = c.post("/api/v1/violations", data=fields, headers={"X-API-Key": self.key},
+                   content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 201)
+        with self.app.app_context():
+            row = rdb.get_db().execute("SELECT image_path FROM violations WHERE event_id = 'aaaa1111'").fetchone()
+        with open(os.path.join(self.tmp.name, row["image_path"]), "rb") as fh:
+            self.assertEqual(fh.read(), newer)
+        # another vehicle's record can never be touched this way
+        fields = dict(type="honking", detected_at="2026-12-09T10:00:09", vehicle_ref="zz99-1", event_id="cccc3333",
+                      partner_event_id="aaaa1111", partner_image=(io.BytesIO(JPEG + b"other"), "p.jpg"))
+        c.post("/api/v1/violations", data=fields, headers={"X-API-Key": self.key}, content_type="multipart/form-data")
+        with self.app.app_context():
+            again = rdb.get_db().execute("SELECT image_path FROM violations WHERE event_id = 'aaaa1111'").fetchone()
+        self.assertEqual(again["image_path"], row["image_path"])
+
     def test_a_vehicle_that_sped_and_honked_shows_both(self):
         c = self.app.test_client()
         # the same pass (the detector's vehicle_ref), no plate read; and another vehicle on its own

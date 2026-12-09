@@ -35,7 +35,24 @@ def draw_preview(image, pipeline, calibration, tracks=None, focus=None, show_zon
         if speed is None:
             speed = pipeline.estimator.live_speed(d.track_id)
         fast = speed is not None and speed > pipeline.flag_above_kmh
-        color = (0, 0, 255) if (fast or focus is not None) else (0, 255, 0)
+        if focus is not None:
+            # the evidence photo: the vehicle in red with its type and speed on a capsule, its plate boxed, in the
+            # same style as the data strip under the photo (stamp.py)
+            from detector import stamp
+            cv2.rectangle(out, (x1, y1), (x2, y2), stamp.RED, max(3, out.shape[1] // 600), cv2.LINE_AA)
+            text = d.name.capitalize() + (f" \u00b7 {speed:.0f} km/h" if speed is not None else "")
+            stamp.box_tag(out, d.box, text, stamp.RED)
+            shown_plate = pipeline.plates.visible(d.track_id)
+            if shown_plate and shown_plate[0] is not None:
+                (px1, py1, px2, py2), plate, conf = shown_plate
+                cv2.rectangle(out, (px1, py1), (px2, py2), stamp.YELLOW, max(2, out.shape[1] // 800), cv2.LINE_AA)
+                pw, ph = stamp.tag_size(plate, max(14, int(out.shape[1] / 80)))
+                below = py2 + 6 + ph <= out.shape[0]
+                stamp.tag(out, f"{plate} \u00b7 {conf:.0%}", px1, py2 + 6 if below else py1 - 6,
+                          px=max(14, int(out.shape[1] / 80)), fg=stamp.LABEL, bg=stamp.YELLOW, alpha=0.95,
+                          anchor="tl" if below else "bl")
+            continue
+        color = (0, 0, 255) if fast else (0, 255, 0)
         thick = 3 if focus is not None else 2
         cv2.rectangle(out, (x1, y1), (x2, y2), color, thick)
         shown_plate = pipeline.plates.visible(d.track_id)
@@ -220,6 +237,7 @@ def main():
     if platecam:
         pipeline.plate_view = platecam.picture_near     # the plate camera's picture on every evidence photo
     pipeline.speed_tolerance_pct = cfg.speed_tolerance_pct
+    pipeline.site_name = cfg.site_name.strip()
     pipeline.photo_drawer = lambda image, tracks, focus: draw_preview(image, pipeline, calibration, tracks, focus, cfg.show_zone)
     listener = None
     if cfg.horn_enabled:

@@ -5,6 +5,9 @@ import uuid
 from datetime import datetime
 
 import cv2
+import numpy as np
+
+from . import stamp as ev
 
 log = logging.getLogger("roadsense.pipeline")
 
@@ -75,6 +78,8 @@ class Pipeline:
         self._plate_frame = {}   # track_id -> (image, vehicle box, all tracks) of the frame its plate box was last found in
         self._plate_seen = {}
         self.photo_drawer = None   # function(image, tracks, focus_track_id) -> picture, set by the program
+        self.site_name = ""        # where the camera is, written on the evidence photos ("BukSU Vehicle Entrance")
+        self._passes = {}          # vehicle_ref -> its records' photos (without the strip), for "SPEEDING AND HONKING"
         self._best = {}   # track_id -> (box area, image, box): the closest, sharpest view so far
         self._kinds = {}  # track_id -> how often each vehicle kind was seen (car, motorcycle, bus, truck)
         # this run of the detector, so that "<run>-<track>" names one vehicle's one pass: a speeding and a honking
@@ -303,7 +308,7 @@ class Pipeline:
         else:
             note = None
         try:
-            jpeg = self._evidence(reading, note)
+            jpeg = self._evidence(reading, note, ref=fields["vehicle_ref"])
         except Exception:  # noqa: BLE001 - the violation is sent even if its photo could not be made
             log.exception("Could not make the evidence photo for track %s", reading.track_id)
             jpeg = None
@@ -364,8 +369,8 @@ class Pipeline:
         jpeg = None
         if pic is not None and abs(pic[0] - at) <= 1.5:
             img = pic[1].copy()
-            self._label(img, 12, 44, f"HORN {horn.duration_s:.1f} s  no vehicle in view", (0, 140, 255))
-            img = self._close_up(img, None, pic[0])
+            img = self._stamped(img, None, pic[0], "HONKING", ev.ORANGE,
+                                self._horn_headline(horn, "No vehicle in view"), horn.start)
             ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
             jpeg = buf.tobytes() if ok else None
         fields = {"type": "honking", "horn_source": "none",
@@ -463,17 +468,33 @@ class Pipeline:
         jpeg = None
         try:
             # the frame where the vehicles were largest shows them best
-            stamp, image, near = max(frames, key=lambda f: max((d.box[2] - d.box[0]) for d in f[2]))
+            shot, image, near = max(frames, key=lambda f: max((d.box[2] - d.box[0]) for d in f[2]))
             img = image.copy()
-            colour = (0, 0, 255) if track_id is not None else (0, 140, 255)
+            colour = ev.RED if track_id is not None else ev.ORANGE
+            thick = max(3, img.shape[1] // 600)
             for d in near:
                 x1, y1, x2, y2 = (int(v) for v in d.box)
-                cv2.rectangle(img, (x1, y1), (x2, y2), colour, 3)
-            x1, y1 = int(min(d.box[0] for d in near)), int(min(d.box[1] for d in near))
-            self._label(img, x1, y1, note, colour)
-            img = self._close_up(img, track_id, stamp)
-            ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
-            jpeg = buf.tobytes() if ok else None
+                cv2.rectangle(img, (x1, y1), (x2, y2), colour, thick, cv2.LINE_AA)
+                ev.box_tag(img, d.box, str(getattr(d, "name", "vehicle")).capitalize(), colour,
+                              dark_text=colour == ev.ORANGE)
+            if track_id is not None:
+                detail = "Honked before coming into view" if entering else \
+                    str(fields.get("vehicle_class", "vehicle")).capitalize()
+            else:
+                detail = f"{len(ids)} vehicles in view, source unknown"
+                if fields.get("nearest_plate"):
+                    detail += f" \u00b7 nearest {fields['nearest_plate']}"
+            plate = fields.get("plate")
+            guess = None if plate or track_id is None else self.plates.guess(track_id)[0]
+            img = self._stamped(img, track_id, shot, "HONKING", ev.ORANGE, self._horn_headline(horn, detail),
+                                horn.start, plate or (f"{guess}?" if guess else None),
+                                "Plate" if plate else "Plate unclear", ref=fields.get("vehicle_ref"),
+                                order_t=horn.start)
+            if callable(img):
+                jpeg = img
+            else:
+                ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
+                jpeg = buf.tobytes() if ok else None
         except Exception:  # noqa: BLE001 - the horn is reported even if its photo could not be made
             log.exception("Could not make the horn photo")
         status = self._deliver(fields, jpeg, horn.start + self.video_lag_s + shift)
@@ -482,13 +503,30 @@ class Pipeline:
                     f"track {track_id}" if track_id is not None else f"{len(ids)} vehicles in view", status)
         return dict(fields, status=status, track_id=track_id)
 
+    def _send(self, fields, jpeg, **media):
+        """Send now. A photo kept with its pass (_pass_photo) is finished at this moment, named with every violation
+        of the pass known by now; the other record's photo, if it was sent before, goes along to be replaced."""
+        partner = None
+        if callable(jpeg):
+            try:
+                jpeg, partner = jpeg()
+            except Exception:  # noqa: BLE001 - the record goes out without its photo rather than not at all
+                log.exception("Could not finish the evidence photo")
+                jpeg, partner = None, None
+        if partner:
+            fields = dict(fields, partner_event_id=partner[0])
+            media["partner"] = partner[1]
+        return self.sender.send_violation(fields, jpeg, **media)
+
     def _deliver(self, fields, jpeg, event_stamp):
         """Send a violation. With clips on, it goes out once its video is cut (a few seconds later)."""
+        if callable(jpeg):
+            fields["event_id"] = jpeg.event_id               # (the id the other record of the pass will name)
         if self.clips is None or not (self.clips.ready or self.clips.audio_on):
-            return self.sender.send_violation(fields, jpeg)
+            return self._send(fields, jpeg)
 
         def go(video, audio):
-            status = self.sender.send_violation(fields, jpeg, video=video, audio=audio)
+            status = self._send(fields, jpeg, video=video, audio=audio)
             parts = ([f"a {len(video) // 1024} KB clip"] if video else []) + \
                     ([f"a {len(audio) // 1024} KB sound clip"] if audio else [])
             log.info("Sent %s violation with %s: %s", fields.get("type"),
@@ -496,25 +534,99 @@ class Pipeline:
         self.clips.request(event_stamp, go, with_audio=True)
         return "recording clip"
 
+    def _horn_headline(self, horn, detail):
+        head = f"Horn {horn.duration_s:.1f} s"
+        if self.mic_offset_db is not None:
+            head += f" \u00b7 {min(200.0, max(0.0, horn.level_db + self.mic_offset_db)):.0f} dB"
+        return f"{head} \u00b7 {detail}" if detail else head
+
+    def _stamped(self, img, track_id, at, kind, colour, headline, ts, plate=None, plate_note="Plate",
+                 ref=None, order_t=None):
+        """The evidence photo as enforcement cameras make it: the camera's name on the picture, the plate camera's
+        view in the corner, and the facts in a data strip added under the picture, so nothing in it is covered.
+
+        With `ref` (the vehicle's pass) the photo is not finished here: what is returned makes it when the record is
+        sent, so a speeding and a honking of the same pass are both named on it, in the order they happened
+        ("SPEEDING AND HONKING"). `order_t` is the record's own time, which decides that order."""
+        ev.camera_tag(img, "WIDE CAMERA")
+        img = self._close_up(img, track_id, at)
+        meta = [ev.when(ts if ts else datetime.now().timestamp())]
+        if self.site_name:
+            meta.append(self.site_name)
+        meta.append("RoadSense")
+        kw = dict(colour=colour, headline=headline, meta=" \u00b7 ".join(meta), plate=plate, plate_note=plate_note,
+                  dark_kind_text=colour == ev.ORANGE)
+        if ref is None:
+            return ev.data_strip(img, kind, **kw)
+        return self._pass_photo(ref, kind, order_t if order_t is not None else ts, img, kw)
+
+    def _pass_photo(self, ref, kind, t, img, kw):
+        """Keep the photo (without its strip) with the vehicle's pass, and return what finishes it when it is sent:
+        (its photo, and the other record's photo stamped again with both names, when that one went out already)."""
+        now = datetime.now().timestamp()
+        for old in [r for r, entries in self._passes.items() if all(now - e["kept"] > 600 for e in entries)]:
+            del self._passes[old]                              # passes of vehicles long gone
+        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        entry = {"kind": kind, "t": float(t or now), "kept": now, "pre": buf.tobytes() if ok else None, "kw": kw,
+                 "event_id": uuid.uuid4().hex, "sent": False}
+        self._passes.setdefault(ref, []).append(entry)
+
+        def finish():
+            mine = self._render_pass(ref, entry)
+            partner = None
+            for other in self._passes.get(ref, []):
+                if other is not entry and other["kind"] != kind and other["sent"]:
+                    again = self._render_pass(ref, other)
+                    if again:
+                        partner = (other["event_id"], again)
+            entry["sent"] = True
+            return mine, partner
+        finish.event_id = entry["event_id"]
+        return finish
+
+    def pass_label(self, ref):
+        """The violations of one pass, in the order they happened: "SPEEDING", "HONKING AND SPEEDING"..."""
+        kinds = []
+        for e in sorted(self._passes.get(ref, []), key=lambda e: e["t"]):
+            if e["kind"] not in kinds:
+                kinds.append(e["kind"])
+        return " AND ".join(kinds)
+
+    def _render_pass(self, ref, entry):
+        if not entry["pre"]:
+            return None
+        img = cv2.imdecode(np.frombuffer(entry["pre"], np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            return None
+        out = ev.data_strip(img, self.pass_label(ref) or entry["kind"], **entry["kw"])
+        ok, buf = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
+        return buf.tobytes() if ok else None
+
     @staticmethod
     def _label(img, x, y, text, colour):
         cv2.rectangle(img, (x, max(0, y - 32)), (x + 12 * len(text), y), colour, -1)
         cv2.putText(img, text, (x + 4, max(18, y - 9)), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                     (255, 255, 255), 2, cv2.LINE_AA)
 
-    def _evidence(self, reading, note=None):
+    def _evidence(self, reading, note=None, ref=None):
         best = self._best.get(reading.track_id)
         if best is None:
             return None
         _, image, box = best[:3]
         tracks = best[3] if len(best) > 3 else None
         shot_at = best[4] if len(best) > 4 else None
-        label = f"{reading.speed_kmh:.1f} km/h (limit {self.speed_limit_kmh:g})"
+        headline = f"{reading.speed_kmh:.1f} km/h"
         if getattr(reading, "speed_low_kmh", 0.0):
-            label = (f"{reading.speed_kmh:.1f} km/h, at least {reading.speed_low_kmh:.1f} "
-                     f"(limit {self.speed_limit_kmh:g})")
-        if note:
-            label += f"  {note}"
+            headline += f" \u00b7 at least {reading.speed_low_kmh:.1f}"
+        headline += f" \u00b7 limit {self.speed_limit_kmh:g} km/h"
+        kind = self._kind(reading.track_id)
+        if kind:
+            headline += f" \u00b7 {kind.capitalize()}"
+        plate, plate_note = None, "Plate"
+        if note and note.startswith("plate unclear: "):
+            plate, plate_note = note[len("plate unclear: "):], "Plate unclear"
+        elif note and note.startswith("plate "):
+            plate = note[len("plate "):]
         drawn = None
         if self.photo_drawer is not None and tracks is not None:
             # Show the vehicle that violated, with its own plate box. The picture comes from the frame where
@@ -529,17 +641,16 @@ class Pipeline:
                 log.exception("Could not draw the evidence photo")
         if drawn is not None:
             img = drawn
-            scale = max(1.0, img.shape[1] / 1280.0)
-            (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.8 * scale, max(2, int(2 * scale)))
-            cv2.rectangle(img, (0, 0), (tw + 24, th + 24), (0, 0, 200), -1)
-            cv2.putText(img, label, (12, th + 10), cv2.FONT_HERSHEY_SIMPLEX, 0.8 * scale,
-                        (255, 255, 255), max(2, int(2 * scale)), cv2.LINE_AA)
         else:
             img = image.copy()
             x1, y1, x2, y2 = (int(v) for v in box)
-            cv2.rectangle(img, (x1, y1), (x2, y2), (0, 0, 255), 3)
-            self._label(img, x1, y1, label, (0, 0, 255))
-        img = self._close_up(img, reading.track_id, shot_at)
+            cv2.rectangle(img, (x1, y1), (x2, y2), ev.RED, max(3, img.shape[1] // 600), cv2.LINE_AA)
+            ev.box_tag(img, box, f"{(kind or 'vehicle').capitalize()} \u00b7 {reading.speed_kmh:.0f} km/h", ev.RED)
+        img = self._stamped(img, reading.track_id, shot_at, "SPEEDING", ev.RED, headline,
+                            shot_at if shot_at is not None else self._stamp or None, plate, plate_note,
+                            ref=ref, order_t=self._stamp or None)
+        if callable(img):
+            return img
         ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
         return buf.tobytes() if ok else None
 

@@ -399,22 +399,23 @@ class PlateCamera:
 
 # ---- pictures with both views ----
 def _paste(base, small, label, corner="tr"):
-    """Paste `small` in a corner of `base` (a copy), with a thin frame and a label. The top right by default: a
-    camera above a road sees the far road, trees and sky there, while the near road, where vehicles are measured,
-    is at the bottom."""
-    out = base.copy()
-    bh, bw = out.shape[:2]
+    """Lay `small` in a corner of a copy of `base`, rounded, with a thin light border and its camera's name in a
+    capsule (stamp.py). The top right by default: a camera above a road sees the far road, trees and sky there,
+    while the near road, where vehicles are measured, is at the bottom."""
+    from .stamp import picture_in_picture
+    bh, bw = base.shape[:2]
     sh, sw = small.shape[:2]
     pad = max(8, int(0.012 * bw))
     x = pad if corner.endswith("l") else bw - sw - pad
     y = pad if corner.startswith("t") else bh - sh - pad
-    border = max(2, int(0.002 * bw))
-    cv2.rectangle(out, (x - border, y - border), (x + sw + border - 1, y + sh + border - 1), (255, 255, 255), -1)
-    out[y:y + sh, x:x + sw] = small
-    scale = max(0.6, bw / 2600.0)
-    (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
-    cv2.rectangle(out, (x, y), (x + tw + 16, y + th + 14), (0, 0, 0), -1)
-    cv2.putText(out, label, (x + 8, y + th + 6), cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), 2, cv2.LINE_AA)
+    return picture_in_picture(base, small, x, y, label)
+
+
+def _named(picture, label):
+    """The big picture with its camera's name in the top left, where the corner picture's name sits on the right."""
+    from .stamp import camera_tag
+    out = picture.copy()
+    camera_tag(out, label)
     return out
 
 
@@ -425,7 +426,8 @@ def _fit(image, width, max_height):
 
 
 def compose(main, plate, layout="pip", note=None, share=0.34):
-    """The picture for the live feed and the clips: the main camera's, with the plate camera's in its top right ("pip"),
+    """The picture for the live feed and the clips: the main (wide) camera's, named in its top left, with the plate
+    camera's in its top right ("pip"),
     or the plate camera's large with the main one in the corner ("plate", handy while aiming it). "main" or no plate
     picture: the main camera's alone."""
     if plate is None or layout == "main":
@@ -434,13 +436,15 @@ def compose(main, plate, layout="pip", note=None, share=0.34):
         big = cv2.resize(plate, (main.shape[1], main.shape[0]), interpolation=cv2.INTER_AREA) \
             if plate.shape[:2] != main.shape[:2] else plate
         small = _fit(main, share * big.shape[1], 0.45 * big.shape[0])
-        return _paste(big, small, "MAIN CAMERA")
+        return _paste(_named(big, "PLATE CAMERA"), small, "WIDE CAMERA")
     small = _fit(plate, share * main.shape[1], 0.45 * main.shape[0])
     if note:
+        from .stamp import tag, tag_size
         small = (small * 0.45).astype(np.uint8)
-        cv2.putText(small, note, (12, small.shape[0] // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2,
-                    cv2.LINE_AA)
-    return _paste(main, small, "PLATE CAMERA" + (f" ({note})" if note else ""))
+        px = max(13, int(main.shape[1] / 90))
+        w, h = tag_size(note.capitalize(), px)
+        tag(small, note.capitalize(), (small.shape[1] - w) // 2, (small.shape[0] - h) // 2, px=px)
+    return _paste(_named(main, "WIDE CAMERA"), small, "PLATE CAMERA")
 
 
 def with_plate_view(photo, picture, share=0.30):

@@ -7,5 +7,6 @@
   "device": "0",
   "plate_model": "models/plate.pt",
   "horn_enabled": true,
-  "audio_device": ""
+  "audio_device": "",
+  "site_name": "BukSU Vehicle Entrance"
 }

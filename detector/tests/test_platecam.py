@@ -153,7 +153,9 @@ class TwoCamerasTogether(unittest.TestCase):
         self.assertGreater(cam.stats["linked"], 2)
         # the photo is the main camera's, with the plate camera's close-up in its top right corner
         photo = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
-        self.assertEqual(photo.shape[:2], (FRAME[1], FRAME[0]))
+        # (the picture keeps its size; the data strip with the violation's facts is added under it)
+        self.assertEqual(photo.shape[1], FRAME[0])
+        self.assertGreater(photo.shape[0], FRAME[1])
         corner = photo[60:160, -200:-40].astype(float)
         self.assertGreater(corner[..., 1].mean(), corner[..., 0].mean() + 40)
         self.assertGreater(photo[:300, :300, 1].mean(), 0)
@@ -267,6 +269,8 @@ class Pictures(unittest.TestCase):
         pip = compose(main, plate, "pip")
         self.assertGreater(pip[100:200, -300:-100].mean(), 150)          # the plate camera in the corner
         self.assertEqual(pip[-400:, :400].max(), 0)                      # the rest is the main picture
+        self.assertGreater(pip[10:60, 20:200].max(), 200)               # named "WIDE CAMERA" in its top left
+        self.assertEqual(main.max(), 0)                                  # (on a copy: the camera's picture is untouched)
         dim = compose(main, plate, "pip", note="reconnecting")
         self.assertLess(dim[100:200, -300:-100].mean(), 120)            # an old picture is dimmed
 

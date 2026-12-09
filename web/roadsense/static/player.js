@@ -140,34 +140,67 @@
      so for a moment the website itself showed at full-screen size behind it. The sheet hides that moment. Where
      the video is in view, the sheet has a hole for it, so only the page goes dark around it, as in QuickTime. */
   var fsShade = (function () {
-    var s = null, raf = 0;
+    var s = null, raf = 0, snap = null;
     function make() {
       if (!s) { s = document.createElement("div"); s.className = "fs-shade"; s.setAttribute("aria-hidden", "true"); document.body.appendChild(s); }
       return s;
     }
-    function cut(r) {                     // the hole, in window pixels (none: all black)
+    // The hole the video shows through, with the video's own rounded corners (a square hole showed the page in
+    // the four corners around a rounded video: the marks while it shrank back)
+    function cut(r, radius) {
       if (!r || !r.width) { s.style.clipPath = ""; return; }
-      s.style.clipPath = "path(evenodd, 'M-10 -10H99999V99999H-10Z M" + r.left.toFixed(1) + " " + r.top.toFixed(1) + "h" + r.width.toFixed(1) +
-                         "v" + r.height.toFixed(1) + "h" + (-r.width).toFixed(1) + "Z')";
+      var x = r.left, y = r.top, w = r.width, h = r.height, k = Math.max(0, Math.min(radius || 0, w / 2, h / 2));
+      var f = function (v) { return v.toFixed(1); };
+      var hole = k > 0.5
+        ? "M" + f(x + k) + " " + f(y) + "H" + f(x + w - k) + "A" + f(k) + " " + f(k) + " 0 0 1 " + f(x + w) + " " + f(y + k) +
+          "V" + f(y + h - k) + "A" + f(k) + " " + f(k) + " 0 0 1 " + f(x + w - k) + " " + f(y + h) +
+          "H" + f(x + k) + "A" + f(k) + " " + f(k) + " 0 0 1 " + f(x) + " " + f(y + h - k) +
+          "V" + f(y + k) + "A" + f(k) + " " + f(k) + " 0 0 1 " + f(x + k) + " " + f(y) + "Z"
+        : "M" + f(x) + " " + f(y) + "h" + f(w) + "v" + f(h) + "h" + f(-w) + "Z";
+      s.style.clipPath = "path(evenodd, 'M-10 -10H99999V99999H-10Z " + hole + "')";
+    }
+    function radiusOf(el) {                // the corner as drawn now (the element may be scaled while it moves)
+      var r = el.getBoundingClientRect(), base = el.offsetWidth || r.width;
+      return (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) * (base ? r.width / base : 1);
+    }
+    function dropSnap() { if (snap) { snap.remove(); snap = null; } }
+    // The picture of the video, held still on the black sheet while the browser makes the window the whole screen.
+    // Through a hole instead, the page showed for a moment, already laid out again at full-screen size.
+    function still(around, media) {
+      if (!media || !media.videoWidth) return false;
+      var r = around.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(r.width * dpr)); c.height = Math.max(1, Math.round(r.height * dpr));
+      var g = c.getContext("2d");
+      g.fillStyle = "#0d0f10"; g.fillRect(0, 0, c.width, c.height);
+      var k = Math.min(c.width / media.videoWidth, c.height / media.videoHeight);   // as the video fits its box
+      var w = media.videoWidth * k, h = media.videoHeight * k;
+      try { g.drawImage(media, (c.width - w) / 2, (c.height - h) / 2, w, h); } catch (e) { return false; }
+      c.className = "fs-snap";
+      c.style.cssText = "position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height +
+                        "px;border-radius:" + radiusOf(around) + "px";
+      s.appendChild(c); snap = c;
+      return true;
     }
     function closeHole() { if (s) cut(null); }   // the page changes size: the hole would show it
     return {
-      on: function (around) {
-        make(); cancelAnimationFrame(raf);
+      on: function (around, media) {
+        make(); cancelAnimationFrame(raf); dropSnap();
         s.style.opacity = "1"; s.classList.add("on");
-        cut(around ? around.getBoundingClientRect() : null);
+        if (around && still(around, media)) { cut(null); return; }
+        cut(around ? around.getBoundingClientRect() : null, around ? radiusOf(around) : 0);
         if (around) window.addEventListener("resize", closeHole, { once: true });
       },
       off: function (follow, ms) {        // fades away over ms, keeping a hole where `follow` is as it moves
         if (!s || !s.classList.contains("on")) return;
         window.removeEventListener("resize", closeHole);
-        cancelAnimationFrame(raf);
+        cancelAnimationFrame(raf); dropSnap();
         var t0 = 0;
         var step = function (now) {
           if (!t0) t0 = now;
           var k = ms ? Math.min(1, (now - t0) / ms) : 1;
           s.style.opacity = String(1 - k * k * (3 - 2 * k));
-          cut(follow ? follow.getBoundingClientRect() : null);
+          cut(follow ? follow.getBoundingClientRect() : null, follow ? radiusOf(follow) : 0);
           if (k < 1) raf = requestAnimationFrame(step);
           else { raf = 0; s.classList.remove("on"); s.style.clipPath = ""; }
         };
@@ -331,7 +364,8 @@
         was = onScreen({ left: r.left, top: r.top, width: r.width, height: r.height });
         was.radius = parseFloat(getComputedStyle(host).borderTopLeftRadius) || 0;
         host.classList.add("morphing");
-        if (!fs) fsShade.on(host);                  // the page goes dark around the video before the browser resizes it
+        // the page goes black, with the video's picture held where it was, before the browser resizes the window
+        fsShade.on(fs ? null : host, fs ? null : media);
         var p = fs ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
                    : (host.requestFullscreen || host.webkitRequestFullscreen).call(host);
         if (p && p.catch) p.catch(function () { was = null; host.classList.remove("morphing"); fsShade.off(); });
@@ -342,6 +376,10 @@
         if (!on && !inFs) { if (!was) host.classList.remove("morphing"); return; }   // another video's change
         inFs = on;
         setIcon(full, on ? "exit" : "full"); full.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+        // Coming out, the picture flies back on a sheet of its own above everything, not as the video itself: the
+        // video sits inside the page, where its frame (the Live Feed's rounded box) cut it off and the sidebar and
+        // the top bar were drawn over it, so the page showed through around it as it shrank (the marks seen there)
+        var fly = on ? null : stillFrame(media);
         if (!on) fsShade.on(null);                  // until the window has shrunk back, the page would show at full size
         if (!was && !on && fullAt) {                // left with Esc or the browser's own way: shrink back all the same
           was = fullAt; was.radius = 0; host.classList.add("morphing");
@@ -359,9 +397,12 @@
           window.removeEventListener("resize", go); clearTimeout(t);
           requestAnimationFrame(function () {
             host.style.opacity = "";
-            var anim = moving && !calmMotion();
+            if (!on) { was = null; host.classList.remove("morphing"); flyBack(fly, host); return; }
             morph();
-            if (on) fsShade.off(); else fsShade.off(host, anim ? 520 : 160);
+            // In full screen the black sheet stays up, out of sight behind the video: when full screen ends (the button,
+            // Esc, or the browser), the window is still screen-sized for a moment and the page, laid out again at that
+            // size, showed around the video until the sheet came back. Now it is already there.
+            fsShade.on(null);
           });
         };
         var full2 = window.innerWidth >= screen.width - 1 && window.innerHeight >= screen.height - 1;
@@ -422,6 +463,35 @@
     return bar;
   }
 
+  // The video's current picture, fixed over the whole window above everything (the black sheet included), shown the
+  // way the video shows it (contained, on the same dark ground). Null when there is no picture yet.
+  function stillFrame(media) {
+    if (!media || !media.videoWidth) return null;
+    var c = document.createElement("canvas"), k = Math.min(1, 1920 / media.videoWidth);
+    c.width = Math.round(media.videoWidth * k); c.height = Math.round(media.videoHeight * k);
+    try { c.getContext("2d").drawImage(media, 0, 0, c.width, c.height); } catch (e) { return null; }
+    c.className = "fs-fly"; c.setAttribute("aria-hidden", "true");
+    c.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;background:#000;" +
+                      "z-index:2147483647;pointer-events:none;border-radius:0";
+    document.body.appendChild(c);
+    return c;
+  }
+  // The picture shrinks from the whole window into the video's place on the page while the black fades away around
+  // it; at its place it is the video exactly (the same size, corners and dark ground), and is taken away.
+  function flyBack(fly, host) {
+    if (!fly) { fsShade.off(null, 200); return; }
+    var r = host.getBoundingClientRect(), to = parseFloat(getComputedStyle(host).borderTopLeftRadius) || 0;
+    var done = function () { if (fly.parentNode) fly.remove(); };
+    if (calmMotion() || !fly.animate || !r.width) { done(); fsShade.off(null, 160); return; }
+    var bg = getComputedStyle(host.querySelector("video") || host).backgroundColor || "#0d0f10";
+    var a = fly.animate([
+      { left: "0px", top: "0px", width: innerWidth + "px", height: innerHeight + "px", borderRadius: "0px", backgroundColor: "#000" },
+      { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: to + "px", backgroundColor: bg }
+    ], { duration: 520, easing: zoomEase(), fill: "forwards" });
+    fsShade.off(null, 520);
+    a.onfinish = done; a.oncancel = done;
+    setTimeout(done, 1200);
+  }
   function calmMotion() { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
   function zoomEase() { return getComputedStyle(document.documentElement).getPropertyValue("--spring-zoom").trim() || "cubic-bezier(.2, .85, .25, 1)"; }
   function seekStart(m) { return m.seekable && m.seekable.length ? m.seekable.start(0) : 0; }

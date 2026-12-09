@@ -110,6 +110,36 @@ class HornJudgementTests(unittest.TestCase):
         self.assertTrue(Judgement(horn=0.92, voice=0.03, alarm=0.02, horn_raw=0.35, other=0.12, other_name="Speech").accepted(0.8))
         self.assertTrue(Judgement(horn=0.92, voice=0.03, alarm=0.02, horn_raw=0.35, other=0.3, other_name="Clatter").accepted(0.8))
 
+    def test_a_clear_horn_counts_beside_voices_and_music(self):
+        # HornBase's test clips: the trained layer is sure (0.8 or more) in each; what the sound model heard decides
+        from detector.horn_classifier import Judgement
+        J = lambda **k: Judgement(**{"horn": 0.97, "voice": 0.0, "alarm": 0.0, **k})
+        self.assertTrue(J(voice=0.76, horn_raw=0.51).accepted(0.8))                 # a horn beside people talking
+        self.assertTrue(J(music=0.54, horn_raw=0.39).accepted(0.8))                 # a horn with a radio on
+        # street music with an accordion (UrbanSound8K) and a violin piece: never a horn, at a school least of all
+        self.assertFalse(J(music=1.0, horn_raw=0.02, horn_like=0.64).accepted(0.8))
+        self.assertFalse(J(music=1.0, horn_raw=0.24).accepted(0.8, only_honking=False))
+        self.assertFalse(J(voice=0.74, horn_raw=0.08).accepted(0.8))                # talking, a faint horn at most
+        music = J(horn=0.91, music=0.84, horn_raw=0.0)                              # music the layer took for a horn
+        self.assertFalse(music.accepted(0.8))
+        self.assertIn("music", music.why_not(0.8))
+        # the rooster and the door slam are still not horns
+        self.assertFalse(J(animal=0.86, horn_raw=0.05).accepted(0.8))
+        self.assertFalse(J(other=0.55, other_name="Slam", horn_raw=0.10).accepted(0.8))
+
+    def test_voices_and_music_are_not_counted_twice(self):
+        import numpy as np
+        from detector import horn_classifier as hc
+        clf = hc.HornClassifier.__new__(hc.HornClassifier)
+        clf.head, clf.names = None, {}
+        best = np.full(521, 0.01)
+        best[132], best[302], best[203] = 0.6, 0.35, 0.3           # music, a horn, a harmonica
+        clf.features = lambda s, sr: best
+        v = clf.judge(np.zeros(16000), 16000)
+        self.assertLess(v.other, 0.05)                              # music has its own rule, not "something else"
+        self.assertAlmostEqual(v.horn_like, 0.3)
+        self.assertTrue(v.accepted(0.3))
+
     def test_the_road_and_background_go_with_a_horn(self):
         from detector.horn_classifier import ALLOWED_WITH_HORN, ANIMAL_CLASSES, ALARM_CLASSES, VOICE_CLASSES
         for k in (294, 300, 301, 310, 315, 320, 321, 337, 347, 503, 507):   # vehicle, car, truck, bus, motorcycle,
@@ -117,6 +147,8 @@ class HornJudgementTests(unittest.TestCase):
         for k in (94, 96, 102, 348, 352, 396) + ALARM_CLASSES + VOICE_CLASSES:  # rooster, goose honk, door, slam,
             self.assertNotIn(k, ALLOWED_WITH_HORN)                          # whistle, alarms, sirens, people
         self.assertFalse(set(ANIMAL_CLASSES) & ALLOWED_WITH_HORN)
+        for k in (203, 204, 190, 325, 395):     # harmonica, accordion, wind instrument, train horn, foghorn:
+            self.assertIn(k, ALLOWED_WITH_HORN)  # what the sound model often calls a car horn
 
     def test_the_animal_sounds_are_the_animal_classes(self):
         from detector.horn_classifier import ANIMAL_CLASSES, HORN_CLASSES, ALARM_CLASSES

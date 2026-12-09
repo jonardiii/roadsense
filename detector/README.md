@@ -180,8 +180,13 @@ It saves `platecam_check.jpg`: the main picture with the plate camera's view out
 camera's picture beside it. It also prints a `plate_cam_area` line. Copy that into the config: the
 detector uses it only when it cannot match the two pictures by itself (at night, for example).
 
-**What you see.** The live feed and the violation clips show the main picture with the plate camera's
-picture in the top right corner (`"live_layout": "pip"`). `"live_layout": "plate"` shows the plate camera
+**Evidence photos.** Like a traffic enforcement camera, each photo keeps the whole picture and gets a data strip
+under it: the violation (SPEEDING or HONKING), what was measured, the date and time, the place (`"site_name"` in the
+config, e.g. "BukSU Vehicle Entrance") and the plate. On the picture there are only small labels: which camera, and
+the vehicle's type at its box. The text is set in Inter (in `detector/fonts`, SIL Open Font License).
+
+**What you see.** The live feed and the violation clips show the wide camera's picture (named "WIDE CAMERA"
+in its top left) with the plate camera's picture in the top right corner (`"live_layout": "pip"`). `"live_layout": "plate"` shows the plate camera
 large, which is handy while aiming it; `"main"` shows the main camera alone. Each evidence photo gets the
 plate camera's best close-up of that vehicle, plate boxed, in its top right corner. The status line on the
 website says "plate camera offline" when its stream is lost (the main camera carries on alone).
@@ -237,7 +242,8 @@ away to count.
 
 **Set `video_lag_s`.** The camera picture runs behind the sound, usually 0.5 to 2 seconds for an RTSP
 stream. Stand next to the camera, clap once, and watch the preview: the seconds between the clap and the
-picture of it is your value.
+picture of it is your value. On the live feed: if you hear the clap before the hands meet, raise it by that
+gap (heard about 1 s early with 1.0: set about 2.0); if you hear it after, lower it.
 
 **dB level (optional).** The microphone gives a level relative to full scale, not real loudness. To send
 an estimated dB value, play a steady tone near the microphone, read a phone sound-meter app next to it,

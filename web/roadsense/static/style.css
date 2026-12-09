@@ -2230,6 +2230,16 @@ a.banner:active { scale: .975; }
 @keyframes banner-in { from { transform: translateY(calc(-100% - 28px)) scale(.9); opacity: 0; } 35% { opacity: 1; } to { transform: none; opacity: 1; } }
 .banner.banner-out { animation: banner-out .36s cubic-bezier(.5, 0, .8, .4) forwards; pointer-events: none; }
 @keyframes banner-out { to { transform: translateY(calc(-100% - 36px)) scale(.92); opacity: 0; } }
+/* The banner and its icon keep a layer of their own from start to finish. Otherwise each is moved on a layer of its
+   own only while it animates, at a part of a pixel (the banner is centred, so it can sit half a pixel over), and
+   when the move ends it is drawn back into the page on the whole pixel: the icon gave a small jump, as if it put
+   itself right, just after landing. */
+.banner, .banner-sym, .banner-app .mark { will-change: transform; backface-visibility: hidden; }
+/* the tile's second wave ends its move fully lit: in a banner it stays so (a plain mark rests at .8 and only lights
+   up when pointed at), so nothing changes when the move is taken off */
+.banner-app .mark .m-a2 { opacity: 1; }
+/* a banner carried over from the last page is already in place: its drop-in and its icon's moves are over */
+.banner-kept:not(.banner-out), .banner-kept:not(.banner-out) * { animation-duration: 0s !important; animation-delay: 0s !important; }
 .banner-sym { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; }
 .banner-ok .banner-sym { background: linear-gradient(180deg, #4cd964, #28b44a); box-shadow: 0 3px 8px -2px rgba(40, 180, 74, .55); }
 .banner-error .banner-sym { background: linear-gradient(180deg, #ff5a4f, #e5352b); box-shadow: 0 3px 8px -2px rgba(229, 53, 43, .55); }

@@ -9,7 +9,7 @@ Picture and sound are kept in step on one clock (time.monotonic()): every pictur
 carries the time it arrived, and both are written at fixed positions on that clock, one picture every 1/fps
 seconds and the sound sample by sample. Pictures are written `render_delay_s` after they arrived (the detector
 needs a moment to draw them), and the camera's picture shows a moment `audio_lag_s` after the microphone heard
-it, so the sound is delayed by both to match. When the camera is away the picture says so and the sound goes on;
+it, so the sound is delayed by both to match (on that clock: the sound track starts with the picture). When the camera is away the picture says so and the sound goes on;
 when the microphone is away, silence fills in.
 """
 import collections
@@ -133,8 +133,18 @@ class LiveStream:
         start = now - len(pcm) / self.rate if t0 is None else now - (time.time() - t0)
         with self._sound_lock:
             self._sound.append((start, pcm))
-            while len(self._sound) > 1000:     # nobody is taking it (the encoder is restarting): keep it bounded
+            # each block waits `_delay()` before it is written; one nobody took by then and 10 s more (the encoder
+            # is restarting) is let go, so it stays bounded
+            while self._sound and (len(self._sound) > 20000 or self._sound[0][0] < now - self._delay() - 10.0):
                 self._sound.popleft()
+
+    def _delay(self):
+        """How long the sound waits before it is written: the camera's lag, the moment the detector takes to draw a
+        picture, and half a picture period (each picture is on screen, on average, that long after it arrived).
+        The sound is placed later on the one clock (not shifted with ffmpeg's -itsoffset): the sound track then
+        starts with the picture, with silence for those first seconds, and a browser can play the feed from its
+        very first second (with the sound starting seconds after the picture, Chrome refused the first pieces)."""
+        return self.audio_lag_s + self.render_delay_s + 0.5 / self.fps
 
     # ---- running ----
     def start(self):
@@ -174,8 +184,6 @@ class LiveStream:
         gop = max(1, int(round(self.fps * self.segment_s)))
         return [self.exe, "-hide_banner", "-loglevel", "error", "-nostdin",
                 "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{self.fps:g}", "-i", "pipe:0",
-                # each picture is on screen, on average, half a picture period after it arrived
-                "-itsoffset", f"{self.audio_lag_s + self.render_delay_s + 0.5 / self.fps:.3f}",
                 "-f", "s16le", "-ar", str(self.rate), "-ac", "1", "-i", f"tcp://127.0.0.1:{port}?listen=1",
                 "-map", "0:v", "-map", "1:a",
                 *self._video_args(gop, kind),
@@ -276,8 +284,9 @@ class LiveStream:
             sound.start()
             self.running = True
             where = {"qsv": "the built-in graphics (Quick Sync)", "nvenc": "the NVIDIA card (NVENC)"}.get(kind, "the processor")
-            log.info("Live feed with sound is on, encoded on %s (the last %.0f minutes can be rewound on the web page).",
-                     where, self.keep * self.segment_s / 60.0)
+            log.info("Live feed with sound is on, encoded on %s (the last %.0f minutes can be rewound on the web page). "
+                     "The sound waits %.1f s for the camera's picture (video_lag_s %.1f).",
+                     where, self.keep * self.segment_s / 60.0, self._delay(), self.audio_lag_s)
             try:
                 while not (self._stop.is_set() or ended.is_set()):
                     # pictures: exactly one per 1/fps since the start (catching up if ffmpeg was slow)
@@ -322,7 +331,7 @@ class LiveStream:
         slack = int(0.06 * self.rate)
         # when the pictures run behind the camera, the sound waits for them: a block is written only once its
         # place (its time plus that delay) has come, so the sound goes out at the pace of the clock, in step
-        late = int(round(self._behind * self.rate))
+        late = int(round((self._behind + self._delay()) * self.rate))
         with self._sound_lock:
             blocks = []
             while self._sound and int(round((self._sound[0][0] - start) * self.rate)) + late <= now_pos:

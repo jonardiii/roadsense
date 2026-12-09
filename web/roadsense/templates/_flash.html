@@ -14,6 +14,30 @@
   {% endfor %}
 {% endwith %}
 </div>
+{# Banners still showing when the last page was left come back on this one, where they were, without dropping in
+   again, and go on counting down from where they were: as on an iPhone, a notification stays its time whatever
+   you open meanwhile (banners.js keeps them as the page is left). Run here, before the page is first drawn. #}
+<script>
+(function () {
+  try {
+    var KEY = "roadsense-banners-kept", raw = sessionStorage.getItem(KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(KEY);
+    var st = document.getElementById("banners"), now = Date.now();
+    JSON.parse(raw).forEach(function (it) {
+      if (!it || !it.html || !(it.until - now > 700)) return;
+      var w = document.createElement("div");
+      w.className = "bwrap";
+      w.innerHTML = it.html;
+      var b = w.firstElementChild;
+      if (!b || !b.classList.contains("banner")) return;
+      b.classList.add("banner-kept");
+      b.setAttribute("data-until", String(it.until));
+      st.appendChild(w);                       // behind this page's own new messages: the newest stay in front
+    });
+  } catch (e) {}
+})();
+</script>
 {# a live alert, filled in by banners.js: the app's tile, what was seen and when, the plate and the reading #}
 <template id="banner-alert">
   <a class="banner banner-alert">

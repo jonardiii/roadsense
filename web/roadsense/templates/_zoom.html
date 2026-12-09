@@ -42,14 +42,18 @@
     s = n; if (s === 1) { x = 0; y = 0; } apply();
   }
   // the picture's size in the window: as large as fits (96% wide, 88% high), its own shape
+  // The window's room is the stage's, not innerWidth/innerHeight: those include the page's scroll bar, whose room is
+  // kept while the photo is open. Centred on innerWidth, the photo sat half a scroll bar off, so on closing it landed
+  // a few pixels beside its place on the page and slid into it.
+  function room() { return stage.getBoundingClientRect(); }
   function fit() {
     if (!item) return;
-    var w = Math.min(innerWidth * 0.96, innerHeight * 0.88 * ratio);
+    var R = room(), w = Math.min(R.width * 0.96, R.height * 0.88 * ratio);
     item.style.width = w + "px"; item.style.height = w / ratio + "px";
   }
   function rest() {                              // where the picture sits in the window, before any zoom
-    var w = parseFloat(item.style.width), h = parseFloat(item.style.height);
-    return { left: (innerWidth - w) / 2, top: (innerHeight - h) / 2, width: w, height: h };
+    var w = parseFloat(item.style.width), h = parseFloat(item.style.height), R = room();
+    return { left: R.left + (R.width - w) / 2, top: R.top + (R.height - h) / 2, width: w, height: h };
   }
   function onto(a, b) {                          // the transform that lays b (the picture at rest) over a
     return "translate(" + (a.left + a.width / 2 - b.left - b.width / 2) + "px," + (a.top + a.height / 2 - b.top - b.height / 2) +
@@ -92,8 +96,9 @@
       item.src = src;
       if (source && source.naturalWidth) ratio = source.naturalWidth / source.naturalHeight;
     }
-    stage.appendChild(item); s = 1; x = 0; y = 0; fit(); apply();
+    stage.appendChild(item); s = 1; x = 0; y = 0;
     box.classList.add("on"); lock(true); document.documentElement.classList.add("zoomed");
+    fit(); apply();                              // (measured once the window is shown and the page is held still)
     from = visible(r) ? source : null;
     void box.offsetWidth;                        // (so the backdrop and the controls fade in, not just appear)
     box.classList.add("shown");
@@ -129,8 +134,12 @@
     // the backdrop has mostly faded, the photo goes under that bar for the rest of its way back, where it sits on the page
     document.documentElement.classList.remove("zoomed");
     clearTimeout(landing);
-    landing = setTimeout(function () { if (closing) box.classList.add("landing"); }, 90);
     var now = getComputedStyle(item).transform, r = from ? from.getBoundingClientRect() : null;
+    // The photo slips under the page's top bar only where its place on the page is under that bar (the page scrolled
+    // up), and only for the last stretch of its way back. Lowered at once, the sidebar and the bar were drawn over the
+    // still-large photo for most of the closing, which read as a glitch.
+    var bar = document.querySelector(".navbar"), under = r && bar && r.top < bar.getBoundingClientRect().bottom;
+    if (under) landing = setTimeout(function () { if (closing) box.classList.add("landing"); }, MS * 0.85 * 0.72);
     item.getAnimations && item.getAnimations().forEach(function (a) { a.cancel(); });
     if (!item.animate || calm || !visible(r)) {
       if (item.animate && !calm) {

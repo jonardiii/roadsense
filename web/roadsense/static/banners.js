@@ -113,9 +113,12 @@
   }
 
   function arm(b) {
-    var stay = (parseFloat(b.getAttribute("data-stay")) || 6) * 1000, started = 0, held = false;
+    // a banner carried over from the last page goes on with the time it had left (data-until), not a fresh one
+    var until = +b.getAttribute("data-until") || 0;
+    var stay = until ? until - Date.now() : (parseFloat(b.getAttribute("data-stay")) || 6) * 1000, started = 0, held = false;
     function run() { if (b._gone || open) return; started = Date.now(); clearTimeout(b._timer); b._timer = setTimeout(function () { dismiss(b); }, Math.max(1200, stay)); }
     function pause() { if (b._gone || !b._timer) return; clearTimeout(b._timer); b._timer = 0; stay -= Date.now() - started; }
+    b._left = function () { return b._timer ? Math.max(1200, stay) - (Date.now() - started) : stay; };   // ms still to show
     b._run = run; b._pause = pause;
     b._stay = stay;
     b._extend = function (ms) { stay = Math.max(stay, ms); };
@@ -154,6 +157,8 @@
     b.addEventListener("pointerup", release);
     b.addEventListener("pointercancel", release);
     b.addEventListener("click", function (e) { if (moved) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; } b._moved = false; }, true);
+    // opened (a live alert is a link to its record): it has done its job, and is not carried to the record's page
+    b.addEventListener("click", function () { if (b.tagName === "A" && !b._moved) b._opened = true; });
     run();
   }
 
@@ -187,6 +192,34 @@
   layout();
   window.addEventListener("resize", layout);
   window.rsBanner = add;
+
+  // ---- kept across pages, as on an iPhone: a notification stays its time whatever is opened meanwhile ----
+  // As a page is left, the banners still showing are written down with the moment each is due to go; the next page
+  // puts them back in place before it is first drawn (_flash.html) and they go on counting down from there.
+  var KEPT = "roadsense-banners-kept", kept = false;
+  function keep() {
+    if (kept) return;
+    kept = true;
+    try {
+      var now = Date.now(), out = [];
+      live().forEach(function (w) {
+        var b = w.firstElementChild;
+        if (!b || b._gone || b._opened || !b._left) return;
+        var left = b._left();
+        if (left < 800) return;
+        var c = b.cloneNode(true);
+        c.classList.remove("banner-out", "banner-kept", "banner-in");
+        c.removeAttribute("style"); c.removeAttribute("data-until");
+        Array.prototype.forEach.call(c.querySelectorAll(".banner-count"), function (n) { n.remove(); });
+        Array.prototype.forEach.call(c.querySelectorAll(".brand-play"), function (n) { n.classList.remove("brand-play"); });
+        out.push({ html: c.outerHTML, until: now + left });
+      });
+      if (out.length) sessionStorage.setItem(KEPT, JSON.stringify(out)); else sessionStorage.removeItem(KEPT);
+    } catch (err) {}
+  }
+  window.addEventListener("pageswap", keep);        // (before the page is left: with or without its transition)
+  window.addEventListener("pagehide", keep);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) kept = false; });   // back again from the cache
 
   // ---- live alerts ----
   var shell = document.querySelector(".shell[data-alerts]"), tpl = document.getElementById("banner-alert");
