@@ -95,8 +95,24 @@ class HornJudgementTests(unittest.TestCase):
         self.assertIn("animal", rooster.why_not(0.8))
         # a horn over a barking dog is still a horn: the horn sounds are the stronger
         self.assertTrue(Judgement(horn=0.93, voice=0.02, alarm=0.05, horn_raw=0.62, animal=0.41).accepted(0.8))
-        # a faint bird in the background does not stop a horn
-        self.assertTrue(Judgement(horn=0.9, voice=0.0, alarm=0.0, horn_raw=0.08, animal=0.1).accepted(0.8))
+        # a faint bird in the background does not stop a horn the sound model hears
+        self.assertTrue(Judgement(horn=0.9, voice=0.0, alarm=0.0, horn_raw=0.12, animal=0.1).accepted(0.8))
+        # but a horn fainter than the bird is the bird
+        self.assertFalse(Judgement(horn=0.9, voice=0.0, alarm=0.0, horn_raw=0.06, animal=0.1).accepted(0.8))
+
+    def test_the_gates_false_alarms(self):
+        # At the gate the trained layer said "horn" about quiet talking and a radio: the sound model heard
+        # "Someone talking 0.14; music 0.06; motor vehicle 0.04" and "Music 0.14; talking 0.13; television 0.11",
+        # all under the 0.15 floor, and no horn among them. Not horns.
+        from detector.horn_classifier import Judgement
+        talk = Judgement(horn=0.92, voice=0.14, alarm=0.0, music=0.06, horn_raw=0.03)
+        self.assertFalse(talk.accepted(0.8))
+        self.assertIn("hardly hears a horn", talk.why_not(0.8))
+        radio = Judgement(horn=0.9, voice=0.13, alarm=0.0, music=0.14, horn_raw=0.08, other=0.11, other_name="Television")
+        self.assertFalse(radio.accepted(0.8))
+        self.assertIn("faint", radio.why_not(0.8))
+        # a horn the sound model does hear, with the same quiet talking and radio around it, is still a horn
+        self.assertTrue(Judgement(horn=0.92, voice=0.14, alarm=0.0, music=0.14, horn_raw=0.2).accepted(0.8))
 
     def test_only_honking(self):
         from detector.horn_classifier import Judgement

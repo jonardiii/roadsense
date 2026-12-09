@@ -433,8 +433,13 @@ class TalkingAndMusicAreNotHorns(unittest.TestCase):
 
     def test_faint_background_voice_is_ignored(self):
         best = np.zeros(521)
-        best[302], best[0], best[132] = 0.04, 0.10, 0.12   # all below the floor
+        best[302], best[0], best[132] = 0.2, 0.10, 0.12    # voices below the floor, a horn the model hears
         self.assertTrue(self.judge_with(best).accepted(0.8))
+
+    def test_quiet_talking_with_no_horn_heard_is_not_a_horn(self):
+        best = np.zeros(521)
+        best[302], best[0], best[132] = 0.04, 0.10, 0.12    # all below the floor, but louder than the horn
+        self.assertFalse(self.judge_with(best).accepted(0.8))
 
 
 class MicrophoneStatus(unittest.TestCase):

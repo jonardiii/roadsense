@@ -50,6 +50,13 @@ ALLOWED_WITH_HORN = frozenset(HORN_CLASSES + HORN_LIKE_CLASSES + ROAD_CLASSES + 
 # often calls a horn: street music with an accordion was let through that way (UrbanSound8K), and a band practising
 # at a school must never be a violation. 0.3 and not lower: a violin piece gave horn sounds of 0.24.
 CLEAR_HORN = 0.3
+# The trained layer can say "horn" about a quiet stretch of talking or a radio (at the gate it did, twice in a
+# minute: the sound model heard "Someone talking 0.14", "Music 0.14", and no horn at all). So the sound model itself
+# must hear a horn: its horn (or horn-like) sounds at least MIN_HEARD; and a FAINT horn (below FAINT_HORN) counts only
+# when nothing else it hears (talking, music, anything that is not the road) is louder than it, however quiet that
+# is. On the 1,561 test clips this costs 2 of 29 horns and keeps the false alarms at 0.
+MIN_HEARD = 0.05
+FAINT_HORN = 0.1
 N_CLASSES = 521
 MIN_SAMPLES = 15600                    # YAMNet looks at 0.975 s at a time
 
@@ -81,6 +88,20 @@ class Judgement:
         raw = self.horn if self.horn_raw is None else self.horn_raw
         return max(raw, self.horn_like)
 
+    def _own(self):
+        return self.horn if self.horn_raw is None else self.horn_raw
+
+    def _loudest_else(self, only_honking):
+        """The strongest sound heard besides the horn and the road: (score, what it is)."""
+        options = [(self.voice, "talking"), (self.music, "music"), (self.animal, "an animal")]
+        if only_honking:
+            options.append((self.other, self.other_name or "something else"))
+        return max(options)
+
+    def _faint_and_beaten(self, only_honking):
+        own = self._own()
+        return own < FAINT_HORN and self.heard_horn() < FAINT_HORN and self._loudest_else(only_honking)[0] > own
+
     def _drowned(self, talk_floor):
         """Voices or music heard more clearly than a horn that the sound model hears only faintly."""
         heard = self.horn if self.horn_raw is None else self.horn_raw
@@ -98,6 +119,8 @@ class Judgement:
         if self.horn < min_score or self.horn < max(self.voice, self.alarm):
             return False
         raw = self.heard_horn()
+        if raw < MIN_HEARD or self._faint_and_beaten(only_honking):
+            return False
         if self._drowned(talk_floor):
             return False
         # an animal the sound model hears more clearly than a horn (a rooster crowing): not a driver honking.
@@ -113,12 +136,18 @@ class Judgement:
         if self.horn < max(self.voice, self.alarm):
             return "a voice or alarm sound is louder than the horn"
         raw = self.heard_horn()
+        # (the plainest reason first: "it is mostly music" says more than "the horn is faint")
         if self._drowned(talk_floor):
             kind = "music" if self.music > self.voice else "talking"
             own = self.horn if self.horn_raw is None else self.horn_raw
             return f"it is mostly {kind} ({self.talking():.2f}), and the horn sounds are only {own:.2f}"
         if self.animal >= talk_floor and self.animal > raw:
             return f"it is an animal ({self.animal:.2f}), and the horn sounds are only {raw:.2f}"
+        if raw < MIN_HEARD:
+            return f"the sound model hardly hears a horn ({raw:.2f}), whatever the trained layer says"
+        if self._faint_and_beaten(only_honking):
+            louder, what = self._loudest_else(only_honking)
+            return f"the horn is faint ({self._own():.2f}) and {what} ({louder:.2f}) is louder"
         if only_honking and self.other >= talk_floor and self.other > raw:
             return f"it sounds more like {self.other_name or 'something else'} ({self.other:.2f}) than a horn ({raw:.2f})"
         return "accepted"
