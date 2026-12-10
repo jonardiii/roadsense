@@ -449,6 +449,38 @@ class LiveFeedWithSound(unittest.TestCase):
             self.assertIn("Video: h264", probe)
             self.assertIn("Audio: aac", probe)
 
+    def test_the_last_runs_stream_is_never_served(self):
+        # Starting, the detector's video server is up at once but its new stream only once the models are loaded:
+        # a page opened meanwhile played the last run's minutes, came to their end and stood still, "connected".
+        import urllib.error
+        import urllib.request
+        from detector.live import LiveFeed
+        from detector.livestream import LiveStream
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("live.m3u8", "seg_100.ts"):
+                with open(os.path.join(d, name), "w") as fh:
+                    fh.write("#EXTM3U\n#EXT-X-ENDLIST\n" if name.endswith("m3u8") else "old")
+            ls = LiveStream(folder=d, size=None)
+            if not ls.ready:
+                self.skipTest("ffmpeg not available")
+            ls.start()
+            try:
+                self.assertEqual(sorted(os.listdir(d)), [], "the last run's files are taken away at once")
+                feed = LiveFeed(port=0, stream_folder=d)
+                feed.stream_ready = lambda: ls.running
+                with open(os.path.join(d, "live.m3u8"), "w") as fh:
+                    fh.write("#EXTM3U\n")
+                with self.assertRaises(urllib.error.HTTPError) as caught:   # no playlist until the stream runs
+                    urllib.request.urlopen(f"http://127.0.0.1:{feed.server.server_port}/live/live.m3u8", timeout=5)
+                self.assertEqual(caught.exception.code, 404)
+                ls.running = True
+                body = urllib.request.urlopen(f"http://127.0.0.1:{feed.server.server_port}/live/live.m3u8", timeout=5).read()
+                self.assertEqual(body, b"#EXTM3U\n")
+                feed.server.shutdown()
+            finally:
+                ls.running = False
+                ls.stop()
+
     def test_a_lighter_copy_for_online_viewers(self):
         # the laptop gets the camera's own picture in 1-second pieces; online viewers a smaller copy in 2-second
         # pieces (fewer, lighter trips through the internet), made by the same ffmpeg so both stay in step

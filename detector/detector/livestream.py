@@ -158,6 +158,10 @@ class LiveStream:
             log.warning("Live feed with sound is off: ffmpeg is missing (pip install imageio-ffmpeg).")
             return False
         os.makedirs(self.folder, exist_ok=True)
+        # The last run's playlist and pieces are taken away now, not when the new stream begins (once the models are
+        # loaded): the video server is up at once, and a web page opened meanwhile played the old minutes, came to
+        # their end and stood still there, "connected", until it was reloaded.
+        self._clear()
         self._thread = threading.Thread(target=self._run, name="roadsense-livestream", daemon=True)
         self._thread.start()
         return True

@@ -65,9 +65,17 @@
   // A last guard, checked with every status poll: the camera is online, yet no picture has come for 20 s since the
   // player started (or the picture has been stuck loading for 15 s), so start the player again, as a reload would.
   function watch() {
-    if (!stage || !video || !dev.running || !(dev.camera || dev.mic) || document.hidden || video.paused && streamOk) return;
+    if (!stage || !video || !dev.running || !(dev.camera || dev.mic) || document.hidden) return;
+    if (video.ended && !timer) { start(); return; }
+    if (video.paused && streamOk) return;
     var now = Date.now();
     if (!streamOk && !img && lastStart && now - lastStart > 20000) { start(); return; }
+    // the picture stands still while it should play (no "waiting" from the browser, just no time passing): the
+    // stream it had is over (an older detector served its last run's minutes while starting). Start again.
+    if (streamOk && hls && !video.paused && !video.seeking) {
+      if (video.currentTime !== lastTime) { lastTime = video.currentTime; movedAt = now; }
+      else if (movedAt && now - movedAt > 9000) { movedAt = 0; start(); return; }
+    } else { movedAt = now; lastTime = video.currentTime; }
     if (buffering) { if (!waitingSince) waitingSince = now; else if (now - waitingSince > 15000) { waitingSince = 0; start(); } }
     else waitingSince = 0;
   }
@@ -116,7 +124,7 @@
   // before its live stream exists. The player used to start then, find no stream, and wait for good: "connected",
   // yet "Connecting…" until the page was reloaded. Now it first asks whether the stream is there, and if not asks
   // again every few seconds, by itself, and starts the moment it is.
-  var lastStart = 0, waitingSince = 0;
+  var lastStart = 0, waitingSince = 0, lastTime = -1, movedAt = 0;
   function there(url, then) {
     fetch(url, { credentials: "same-origin", cache: "no-store" })
       .then(function (r) { then(r.ok); }).catch(function () { then(false); });
@@ -198,6 +206,9 @@
   var waitTimer = 0;
   var settled = function () { clearTimeout(waitTimer); waitTimer = 0; if (buffering) { buffering = false; render(); } };
   video.addEventListener("playing", function () { streamOk = true; settled(); render(); });
+  // A live feed has no end. An end means the stream it had stopped (the detector shut down, or while starting an
+  // older detector served its last run's minutes, which end): wait for the next stream and play it.
+  video.addEventListener("ended", function () { streamOk = false; if (hls) { hls.destroy(); hls = null; } later(2000); });
   video.addEventListener("waiting", function () {
     clearTimeout(waitTimer);
     waitTimer = setTimeout(function () { if (video.readyState < 3 && !video.paused) { buffering = true; render(); } }, 500);

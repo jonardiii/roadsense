@@ -43,6 +43,7 @@ class LiveFeed:
     def __init__(self, port=5001, host="127.0.0.1", width=960, fps=8.0, quality=70, stream_folder=None):
         self.width, self.min_gap, self.quality = width, 1.0 / max(1.0, fps), quality
         self.stream_folder = stream_folder
+        self.stream_ready = None    # function -> True while the live stream is being written (set by the program)
         self._jpeg = None
         self._lock = threading.Lock()
         self._last = 0.0
@@ -93,6 +94,10 @@ class LiveFeed:
 
             def _stream_file(self, name):
                 folder = feed.stream_folder
+                # no playlist until the stream is really being written (a stale one would be played, then freeze)
+                if name.endswith(".m3u8") and feed.stream_ready is not None and not feed.stream_ready():
+                    self.send_error(404)
+                    return
                 if not folder or not SAFE_NAME.match(name):
                     self.send_error(404)
                     return

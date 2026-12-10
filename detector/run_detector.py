@@ -332,6 +332,8 @@ def main():
                 stream = None
         try:
             live = LiveFeed(cfg.live_port, cfg.live_host, stream_folder=cfg.live_folder if stream else None)
+            if stream:
+                live.stream_ready = lambda: stream.running
         except OSError as exc:
             log.warning("Live feed is off (port %s is busy or blocked: %s).", cfg.live_port, exc)
 
