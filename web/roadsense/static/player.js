@@ -226,7 +226,13 @@
       return [a, b];
     }
     function atLive() { var r = range(); return r[1] > 0 && r[1] - media.currentTime < 4; }
+    /* As on YouTube: someone watching live stays live. Only a pause or a rewind by the person leaves it (then play
+       carries on from there, behind live, until LIVE or a drag to the right end). A stall, the detector coming
+       back after being away, a new stream: none of those is a choice to fall behind, so the player goes back to
+       live by itself, and while live the scrubber's knob sits at the right end instead of creeping along it. */
+    var followLive = true;
     function goLive() {
+      followLive = true;
       var r = range();
       if (r[1] > 0) media.currentTime = r[1];
       if (media.paused) { var p = media.play(); if (p && p.catch) p.catch(function () {}); }
@@ -238,6 +244,7 @@
       var r = range(), d = r[1] - r[0];
       if (d <= 0) return;
       if (live && v >= 995) { goLive(); return; }              /* dragged all the way right: back to live */
+      if (live) followLive = false;                             /* rewound by the person */
       media.currentTime = r[0] + v / 1000 * d; cur.textContent = label();
     }
     var seekS = slider(live ? "Rewind" : "Seek", 1000, 0, function (v) {
@@ -292,7 +299,11 @@
     function sync() {
       if (live) {
         var r = range(), d = r[1] - r[0];
-        seekS.set(d > 0 ? (media.currentTime - r[0]) / d * 1000 : 1000);
+        // fell behind without choosing to (a stall, a reconnect): back to live, as YouTube does
+        if (followLive && !media.paused && !media.seeking && media.readyState >= 3 && r[1] > 0 &&
+            r[1] - media.currentTime > 6) { media.currentTime = r[1]; r = range(); d = r[1] - r[0]; }
+        var pinned = followLive && atLive();
+        seekS.set(pinned ? 1000 : d > 0 ? Math.min(1000, (media.currentTime - r[0]) / d * 1000) : 1000);
         if (!seekS.held()) cur.textContent = label();             // while dragging, the preview time stays
         var on = atLive() && !media.paused;
         liveBtn.classList.toggle("on", on);
@@ -312,7 +323,12 @@
     /* a live feed keeps growing while it is paused, so the scrubber is redrawn even then */
     if (live) setInterval(function () { if (media.paused) sync(); }, 1000);
     function loop() { sync(); raf = media.paused ? 0 : requestAnimationFrame(loop); }
-    function toggle() { if (media.paused || media.ended) { var p = media.play(); if (p && p.catch) p.catch(function () {}); } else media.pause(); }
+    function toggle() {
+      if (media.paused || media.ended) { var p = media.play(); if (p && p.catch) p.catch(function () {}); }
+      else { if (live) followLive = false; media.pause(); }        /* paused by the person: it stays where it is */
+    }
+    /* a new stream in the player (the detector came back): live again, whatever was chosen in the old one */
+    if (live) media.addEventListener("emptied", function () { followLive = true; });
     function state() {
       var playing = !media.paused && !media.ended;
       setIcon(play, playing ? "pause" : "play"); play.setAttribute("aria-label", playing ? "Pause" : "Play");
@@ -460,6 +476,12 @@
       window.addEventListener("resize", tone);
     }
     bar.toggle = toggle;
+    /* moved by the keys: back is a choice to fall behind live; forward to the end is live again */
+    bar.stepped = function (back) {
+      if (!live) return;
+      if (back) followLive = false;
+      else if (atLive()) followLive = true;
+    };
     return bar;
   }
 
@@ -537,8 +559,8 @@
       if (e.target !== w) return;
       var k = e.key;
       if (k === " " || k === "k") { e.preventDefault(); bar.toggle(); }
-      else if (k === "ArrowRight") media.currentTime = Math.min(isFinite(media.duration) ? media.duration : seekEnd(media), media.currentTime + 5);
-      else if (k === "ArrowLeft") media.currentTime = Math.max(seekStart(media), media.currentTime - 5);
+      else if (k === "ArrowRight") { media.currentTime = Math.min(isFinite(media.duration) ? media.duration : seekEnd(media), media.currentTime + 5); bar.stepped(false); }
+      else if (k === "ArrowLeft") { media.currentTime = Math.max(seekStart(media), media.currentTime - 5); bar.stepped(true); }
       else if (k === "m") media.muted = !media.muted;
     });
     return w;
