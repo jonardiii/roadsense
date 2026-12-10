@@ -20,7 +20,8 @@ from urllib.parse import urlsplit
 import cv2
 
 log = logging.getLogger("roadsense.live")
-SAFE_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.(m3u8|ts)$")
+# a piece or playlist of the feed, or of its lighter copy for online viewers (online/...)
+SAFE_NAME = re.compile(r"^(online/)?[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(m3u8|ts)$")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
 
 

@@ -8,7 +8,7 @@
 <section class="panel">
   {% if stream_url %}
     {% set mode = 'offline' if not dev.camera and not dev.mic else ('reconnecting' if not dev.camera else 'loading') %}
-    <div class="live-frame live-stage" id="live-stage" data-mode="{{ mode }}" data-hls="{{ hls_url }}"
+    <div class="live-frame live-stage" id="live-stage" data-mode="{{ mode }}" data-hls="{{ hls_url }}" data-hls-online="{{ online_url or '' }}"
          data-mjpeg="{{ mjpeg_url }}" data-status="{{ url_for('admin.live_status') }}"
          data-running="{{ 1 if dev.running else 0 }}" data-camera="{{ 1 if dev.camera else 0 }}" data-mic="{{ 1 if dev.mic else 0 }}">
       <video id="live-video" class="live-video" data-live playsinline muted autoplay controls
@@ -47,5 +47,5 @@
   </div>
 </section>
 <script src="{{ url_for('static', filename='hls.light.min.js') }}?v=1.6.13"></script>
-<script src="{{ url_for('static', filename='live.js') }}?v=5"></script>
+<script src="{{ url_for('static', filename='live.js') }}?v=8"></script>
 {% endblock %}

@@ -161,8 +161,9 @@ class AppTest(unittest.TestCase):
             self.assertIn("/login", r.headers["Location"])
         driver = self.app.test_client()
         self.signup(driver)
-        for url in ("/admin/", "/admin/settings", "/admin/vehicles", "/admin/reports.csv"):
-            self.assertEqual(driver.get(url).status_code, 403, url)
+        for url in ("/admin/", "/admin/settings", "/admin/vehicles", "/admin/reports.csv", "/admin/live",
+                    "/admin/live/stream/live/live.m3u8", "/admin/live/stream/live/seg_1.ts", "/admin/live/stream/video_feed"):
+            self.assertEqual(driver.get(url).status_code, 403, url)     # (the live feed is for admins only)
         admin = self.app.test_client()
         self.login(admin, "admin@example.com", "adminpass1")
         self.assertEqual(admin.get("/admin/").status_code, 200)
@@ -771,14 +772,74 @@ class AppTest(unittest.TestCase):
         self.assertIn("Camera and microphone.", html)
         self.assertNotIn("Live camera", html)
         self.assertNotIn("Detector says", html)
-        self.assertIn('data-hls="http://localhost:5001/live/live.m3u8"', html)
-        self.assertIn('data-mjpeg="http://localhost:5001/video_feed"', html)
+        # through the website, so it plays online too (Tailscale Funnel), not from the detector's own address
+        self.assertIn('data-hls="/admin/live/stream/live/live.m3u8"', html)
+        self.assertIn('data-mjpeg="/admin/live/stream/video_feed"', html)
+        self.assertIn('data-hls-online="/admin/live/stream/live/online/live.m3u8"', html)   # (the lighter copy)
+        self.assertNotIn("localhost:5001", html.split('id="live-stage"')[1].split(">")[0])
         self.assertIn("data-live", html)
         with self.app.app_context():
             db.set_setting("stream_url", "http://localhost:5001")
         html = admin.get("/admin/live").get_data(as_text=True)
-        self.assertIn('data-hls="http://localhost:5001/live/live.m3u8"', html)
+        self.assertIn('data-hls="/admin/live/stream/live/live.m3u8"', html)
         self.assertEqual(self.app.test_client().get("/admin/live/status").status_code, 302)   # admins only
+
+    def test_the_live_feed_goes_through_the_website(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        class Detector(BaseHTTPRequestHandler):
+            def do_GET(self):
+                files = {"/live/live.m3u8": (b"#EXTM3U\n#EXTINF:1.0,\nseg_7.ts\n", "application/vnd.apple.mpegurl"),
+                         "/live/seg_7.ts": (b"\x47" * 188 * 3, "video/mp2t"),
+                         "/live/online/live.m3u8": (b"#EXTM3U\n#EXTINF:2.0,\nseg_8.ts\n", "application/vnd.apple.mpegurl"),
+                         "/live/online/seg_8.ts": (b"\x47" * 188, "video/mp2t"),
+                         "/video_feed": (b"--frame\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8\xff\xd9\r\n",
+                                         "multipart/x-mixed-replace; boundary=frame")}
+                if self.path not in files:
+                    self.send_error(404)
+                    return
+                body, ctype = files[self.path]
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Detector)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with self.app.app_context():
+                db.set_setting("stream_url", f"http://127.0.0.1:{srv.server_address[1]}")
+            self.assertEqual(self.app.test_client().get("/admin/live/stream/live/live.m3u8").status_code, 302)  # signed in only
+            admin = self.app.test_client()
+            self.login(admin, "admin@example.com", "adminpass1")
+            r = admin.get("/admin/live/stream/live/live.m3u8")
+            self.assertEqual(r.status_code, 200)
+            self.assertIn(b"seg_7.ts", r.get_data())
+            self.assertIn("no-cache", r.headers["Cache-Control"])
+            r = admin.get("/admin/live/stream/live/seg_7.ts")            # (the playlist's pieces, relative to it)
+            self.assertEqual(r.get_data(), b"\x47" * 188 * 3)
+            self.assertEqual(r.content_type, "video/mp2t")
+            r = admin.get("/admin/live/stream/live/online/live.m3u8")      # the lighter copy, for online viewers
+            self.assertIn(b"seg_8.ts", r.get_data())
+            self.assertEqual(admin.get("/admin/live/stream/live/online/seg_8.ts").get_data(), b"\x47" * 188)
+            r = admin.get("/admin/live/stream/video_feed")
+            self.assertTrue(r.content_type.startswith("multipart/x-mixed-replace"))
+            self.assertIn(b"\xff\xd8", r.get_data())
+            # only the feed's own files: nothing else of the detector, and nowhere else
+            for bad in ("live/../secret", "live/x.json", "status", "live/sub/seg_7.ts", "live/online/../seg_7.ts",
+                        "live/online/online/seg_8.ts"):
+                self.assertEqual(admin.get("/admin/live/stream/" + bad).status_code, 404, bad)
+            self.assertEqual(admin.get("/admin/live/stream/live/gone.ts").status_code, 404)
+        finally:
+            srv.shutdown()
+        with self.app.app_context():
+            db.set_setting("stream_url", "http://127.0.0.1:9")          # the detector is not running
+        self.assertEqual(admin.get("/admin/live/stream/live/live.m3u8").status_code, 502)
 
     def test_record_pills_have_no_arrow(self):
         c = self.app.test_client()

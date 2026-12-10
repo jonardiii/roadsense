@@ -132,6 +132,9 @@ class Config:
                                            # skipped, so it (and the live feed) stays live; 0 = never skip
     live_segment_s: float = 1.0            # the live feed is cut into pieces this long: the web player stays about
                                            # two pieces behind the newest, so shorter pieces mean less delay (was 2)
+    live_online_width: int = 960           # online viewers get a lighter copy of the live feed this wide (0: none),
+    live_online_crf: int = 30              # this compressed, in pieces this long, so it plays without stopping to
+    live_online_segment_s: float = 2.0     # load over the internet; the laptop keeps the full picture
     live_dvr_minutes: float = 30.0         # how far back the live feed can be rewound (about 2 to 4 MB per minute)
     live_folder: str = "live"              # where the last minutes of the live feed are kept
 

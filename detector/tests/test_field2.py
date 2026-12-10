@@ -449,6 +449,41 @@ class LiveFeedWithSound(unittest.TestCase):
             self.assertIn("Video: h264", probe)
             self.assertIn("Audio: aac", probe)
 
+    def test_a_lighter_copy_for_online_viewers(self):
+        # the laptop gets the camera's own picture in 1-second pieces; online viewers a smaller copy in 2-second
+        # pieces (fewer, lighter trips through the internet), made by the same ffmpeg so both stay in step
+        import glob
+        import subprocess
+        from detector.livestream import LiveStream
+        with tempfile.TemporaryDirectory() as d:
+            ls = LiveStream(folder=d, fps=12, size=(640, 360), dvr_minutes=0.5, segment_s=1, encoder="cpu",
+                            online_width=320, online_crf=30, online_segment_s=2)
+            if not ls.ready:
+                self.skipTest("ffmpeg not available")
+            ls.start()
+            t0, w0, n = time.monotonic(), time.time(), 0
+            rng = np.random.default_rng(1)
+            while time.monotonic() - t0 < 6.5:
+                ls.add_frame(rng.integers(0, 255, (360, 640, 3), dtype=np.uint8), time.monotonic())
+                while n / 16000 < time.monotonic() - t0:
+                    ls.add_audio(np.zeros(512, np.float32), w0 + n / 16000)
+                    n += 512
+                time.sleep(1 / 15)
+            ls.stop()
+            for sub, width, piece in (("", 640, 1.0), ("online", 320, 2.0)):
+                folder = os.path.join(d, sub)
+                self.assertTrue(os.path.exists(os.path.join(folder, "live.m3u8")), sub)
+                segs = sorted(glob.glob(os.path.join(folder, "seg_*.ts")))
+                self.assertGreaterEqual(len(segs), 2, sub)
+                probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+                                        "stream=width:format=duration", "-of", "csv=p=0", segs[0]],
+                                       capture_output=True, text=True)
+                if probe.returncode:
+                    continue
+                vals = probe.stdout.split()
+                self.assertEqual(int(vals[0]), width, sub)
+                self.assertAlmostEqual(float(vals[-1]), piece, delta=0.2)
+
     def test_the_sound_waits_for_the_camera_and_starts_with_the_picture(self):
         # The camera's picture of a clap arrives 1.5 s after the microphone heard it. With video_lag_s 1.5 the feed
         # has them together, and its sound track starts with the picture (Chrome refused a feed whose sound started

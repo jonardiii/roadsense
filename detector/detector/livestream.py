@@ -73,7 +73,8 @@ def _free_port():
 
 class LiveStream:
     def __init__(self, folder="live", fps=12.0, size=(1280, 720), audio_rate=16000, audio_lag_s=1.0,
-                 dvr_minutes=30.0, segment_s=1.0, crf=28, render_delay_s=0.5, exe=None, encoder="auto"):
+                 dvr_minutes=30.0, segment_s=1.0, crf=28, render_delay_s=0.5, exe=None, encoder="auto",
+                 online_width=0, online_crf=30, online_segment_s=2.0):
         from .clips import ffmpeg_path
         self.folder = folder
         # size None: the camera's own size, taken from the first picture (the feed starts once it has one)
@@ -86,6 +87,11 @@ class LiveStream:
         # who encodes the picture (live_encoder in the settings): "auto" = Intel Quick Sync when it works, else the
         # processor; or "qsv", "nvenc" or "cpu" to choose
         self.encoder = str(encoder or "auto").strip().lower()
+        # A second, lighter copy of the feed for watching online (the website plays it to anyone not on this
+        # laptop), as YouTube sends a smaller stream over a slower line: the camera's own picture stays for the
+        # laptop, and online it plays a little further behind, without stopping to load. 0: no second copy.
+        self.online_width = int(online_width or 0) // 2 * 2
+        self.online_crf, self.online_segment_s = int(online_crf), float(online_segment_s)
         self._failed = set()                 # encoders that stopped mid-run: not tried again until a restart
         self._frames = collections.deque()   # (arrival time, picture at the stream's size), oldest first
         self._frames_lock = threading.Lock()
@@ -162,7 +168,7 @@ class LiveStream:
             self._thread.join(10)
 
     def _clear(self):
-        for path in glob.glob(os.path.join(self.folder, "*")):
+        for path in glob.glob(os.path.join(self.folder, "*")) + glob.glob(os.path.join(self.folder, "online", "*")):
             if path.endswith((".ts", ".m3u8", ".tmp")):
                 try:
                     os.remove(path)
@@ -179,20 +185,38 @@ class LiveStream:
             if self._stop.wait(5.0):
                 break
 
+    def online(self):
+        """Whether the lighter copy for online viewers is made (it is smaller than the main one)."""
+        return 0 < self.online_width < (self.size[0] if self.size else 1 << 30)
+
+    def _hls(self, folder, segment_s):
+        keep = max(3, int(round(self.keep * self.segment_s / segment_s)))
+        return ["-f", "hls", "-hls_time", f"{segment_s:g}", "-hls_list_size", str(keep),
+                "-hls_flags", "delete_segments+program_date_time+independent_segments+temp_file",
+                "-hls_start_number_source", "epoch",
+                "-hls_segment_filename", os.path.join(folder, "seg_%d.ts"),
+                os.path.join(folder, "live.m3u8")]
+
     def _command(self, port, kind=None):
         w, h = self.size
         gop = max(1, int(round(self.fps * self.segment_s)))
-        return [self.exe, "-hide_banner", "-loglevel", "error", "-nostdin",
-                "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{self.fps:g}", "-i", "pipe:0",
-                "-f", "s16le", "-ar", str(self.rate), "-ac", "1", "-i", f"tcp://127.0.0.1:{port}?listen=1",
-                "-map", "0:v", "-map", "1:a",
-                *self._video_args(gop, kind),
-                "-c:a", "aac", "-b:a", "64k", "-ar", "48000",
-                "-f", "hls", "-hls_time", f"{self.segment_s:g}", "-hls_list_size", str(self.keep),
-                "-hls_flags", "delete_segments+program_date_time+independent_segments+temp_file",
-                "-hls_start_number_source", "epoch",
-                "-hls_segment_filename", os.path.join(self.folder, "seg_%d.ts"),
-                os.path.join(self.folder, "live.m3u8")]
+        cmd = [self.exe, "-hide_banner", "-loglevel", "error", "-nostdin",
+               "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{self.fps:g}", "-i", "pipe:0",
+               "-f", "s16le", "-ar", str(self.rate), "-ac", "1", "-i", f"tcp://127.0.0.1:{port}?listen=1",
+               "-map", "0:v", "-map", "1:a",
+               *self._video_args(gop, kind),
+               "-c:a", "aac", "-b:a", "64k", "-ar", "48000",
+               *self._hls(self.folder, self.segment_s)]
+        if self.online():
+            # the same pictures and sound, made smaller, a little more compressed, in longer pieces (fewer trips
+            # through the internet): the second output of the same ffmpeg, so both stay exactly in step
+            folder = os.path.join(self.folder, "online")
+            os.makedirs(folder, exist_ok=True)
+            ogop = max(1, int(round(self.fps * self.online_segment_s)))
+            vargs = self._video_args(ogop, kind, crf=self.online_crf)
+            cmd += ["-map", "0:v", "-map", "1:a", "-vf", f"scale={self.online_width}:-2", *vargs,
+                    "-c:a", "aac", "-b:a", "48k", "-ar", "48000", *self._hls(folder, self.online_segment_s)]
+        return cmd
 
     def behind_s(self):
         """How far the detector's picture runs behind the camera, in seconds (smoothed): beyond the short moment
@@ -218,18 +242,19 @@ class LiveStream:
     def use_nvenc(self):
         return self.codec() == "nvenc"
 
-    def _video_args(self, gop, kind=None):
+    def _video_args(self, gop, kind=None, crf=None):
         kind = kind or self.codec()
+        crf = self.crf if crf is None else int(crf)
         if kind == "qsv":
             # the same look as the processor's (-global_quality is Quick Sync's crf), no pictures held back, and
             # a key picture at the start of every piece
-            return ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", str(self.crf), "-look_ahead", "0",
+            return ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", str(crf), "-look_ahead", "0",
                     "-pix_fmt", "nv12", "-g", str(gop), "-bf", "0", "-forced_idr", "1", "-idr_interval", "0"]
         if kind == "nvenc":
-            return ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "vbr", "-cq", str(self.crf),
+            return ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "vbr", "-cq", str(crf),
                     "-b:v", "0", "-pix_fmt", "yuv420p", "-g", str(gop), "-bf", "0", "-no-scenecut", "1",
                     "-forced-idr", "1", "-strict_gop", "1"]
-        return ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-crf", str(self.crf),
+        return ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-crf", str(crf),
                 "-pix_fmt", "yuv420p", "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0"]
 
     def _session(self):
@@ -287,6 +312,10 @@ class LiveStream:
             log.info("Live feed with sound is on, encoded on %s (the last %.0f minutes can be rewound on the web page). "
                      "The sound waits %.1f s for the camera's picture (video_lag_s %.1f).",
                      where, self.keep * self.segment_s / 60.0, self._delay(), self.audio_lag_s)
+            if self.online():
+                log.info("Live feed online: a lighter copy, %d wide in %g-second pieces, for anyone watching from "
+                         "outside this laptop; this laptop gets the full %dx%d picture.", self.online_width,
+                         self.online_segment_s, self.size[0], self.size[1])
             try:
                 while not (self._stop.is_set() or ended.is_set()):
                     # pictures: exactly one per 1/fps since the start (catching up if ffmpeg was slow)

@@ -57,13 +57,29 @@
       render();
       // the detector came back: connect now instead of waiting for the next retry
       if (wasOff && dev.running && (dev.camera || dev.mic) && !streamOk) { failures = 0; clearTimeout(timer); start(); }
+      watch();
     }).catch(function () {});
   }
   if (pill) { setInterval(poll, 5000); document.addEventListener("visibilitychange", poll); }
 
+  // A last guard, checked with every status poll: the camera is online, yet no picture has come for 20 s since the
+  // player started (or the picture has been stuck loading for 15 s), so start the player again, as a reload would.
+  function watch() {
+    if (!stage || !video || !dev.running || !(dev.camera || dev.mic) || document.hidden || video.paused && streamOk) return;
+    var now = Date.now();
+    if (!streamOk && !img && lastStart && now - lastStart > 20000) { start(); return; }
+    if (buffering) { if (!waitingSince) waitingSince = now; else if (now - waitingSince > 15000) { waitingSince = 0; start(); } }
+    else waitingSince = 0;
+  }
+
   if (!stage) return;
   var video = document.getElementById("live-video");
   var hlsUrl = stage.getAttribute("data-hls"), mjpegUrl = stage.getAttribute("data-mjpeg");
+  // Watched from outside this laptop (online through Tailscale Funnel, a phone...), the player takes the detector's
+  // lighter copy, as YouTube sends a smaller stream over a slower line; this laptop keeps the camera's own picture.
+  var away = !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
+  var onlineUrl = away ? stage.getAttribute("data-hls-online") : "";
+  function source() { return onlineUrl || hlsUrl; }
   var hls = null, img = null, failures = 0, timer = 0;
 
   function play() {
@@ -96,12 +112,47 @@
     timer = setTimeout(start, Math.min(15000, 3000 * failures));
   }
 
+  // The detector says its camera and microphone are connected while it is still getting ready (loading its models),
+  // before its live stream exists. The player used to start then, find no stream, and wait for good: "connected",
+  // yet "Connecting…" until the page was reloaded. Now it first asks whether the stream is there, and if not asks
+  // again every few seconds, by itself, and starts the moment it is.
+  var lastStart = 0, waitingSince = 0;
+  function there(url, then) {
+    fetch(url, { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { then(r.ok); }).catch(function () { then(false); });
+  }
+  function later(ms) {
+    clearTimeout(timer);
+    render();
+    if (dev.running && (dev.camera || dev.mic)) timer = setTimeout(start, ms || 3000);
+  }
   function start() {
+    clearTimeout(timer);
+    lastStart = Date.now();
+    if (hls) { hls.destroy(); hls = null; }
+    if (!dev.running || (!dev.camera && !dev.mic)) { render(); return; }   // poll() starts it when the detector is back
+    if (!(window.Hls && window.Hls.isSupported()) && !video.canPlayType("application/vnd.apple.mpegurl")) {
+      pictureOnly(); return;
+    }
+    there(source(), function (ok) {
+      if (ok) { attach(); return; }
+      if (!onlineUrl) { later(); return; }
+      // no lighter copy: an older detector, or one without it (live_online_width 0), if the full feed is there
+      there(hlsUrl, function (full) { if (full) { onlineUrl = ""; attach(); } else later(); });
+    });
+  }
+
+  function attach() {
     if (hls) { hls.destroy(); hls = null; }
     if (window.Hls && window.Hls.isSupported()) {
+      // Watched online (through Tailscale Funnel, from a phone...), each piece crosses the internet twice, through a
+      // relay: a 2-second cushion ran dry at every small delay and the feed kept stopping to load. Online it plays
+      // further behind (about 5 s) with more pieces in hand; on the laptop itself it stays about 2 s behind.
       hls = new window.Hls({
-        liveSyncDurationCount: 2,          // two pieces behind the newest: about 2 s, as the detector cuts the
-                                           // feed into 1-second pieces (it was 2-second pieces: about 4 s)
+        // pieces behind the newest: online the copy's pieces are 2 s (about 6 s behind), here 1 s (about 2 s)
+        liveSyncDurationCount: away ? 3 : 2,
+        maxBufferLength: away ? 20 : 30,       // seconds kept ready ahead (at most)
+        fragLoadingTimeOut: away ? 20000 : 10000, manifestLoadingTimeOut: away ? 15000 : 10000,
         // no liveMaxLatency: a rewound or paused feed stays where it was put until LIVE is pressed
         backBufferLength: 90,              // older minutes are fetched again when rewound, not kept in memory
         // a busy laptop or Wi-Fi can be late with a piece for a few seconds: wait and ask again before
@@ -114,6 +165,13 @@
       hls.on(window.Hls.Events.FRAG_LOADED, function () { soft = 0; });
       hls.on(window.Hls.Events.ERROR, function (_e, data) {
         if (!data.fatal) return;
+        // the playlist itself went away (the detector restarted its stream): start over, which waits for it to be
+        // back ("carry on" with startLoad would wait for good: there is nothing to carry on from)
+        var D = window.Hls.ErrorDetails;
+        if ([D.MANIFEST_LOAD_ERROR, D.MANIFEST_LOAD_TIMEOUT, D.MANIFEST_PARSING_ERROR, D.LEVEL_LOAD_ERROR,
+             D.LEVEL_LOAD_TIMEOUT, D.LEVEL_EMPTY_ERROR].indexOf(data.details) >= 0) {
+          hls.destroy(); hls = null; streamOk = false; later(2000); return;
+        }
         if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) { hls.recoverMediaError(); return; }
         // a network hiccup: carry on with the same stream, quietly, twice before starting it again
         if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && soft < 2 && dev.running && dev.camera) {
@@ -123,10 +181,10 @@
       });
       video.rsClock = function () { return hls ? hls.playingDate : null; };
       video.rsLiveEdge = function () { return hls ? hls.liveSyncPosition : null; };
-      hls.loadSource(hlsUrl);
+      hls.loadSource(source());
       hls.attachMedia(video);
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = hlsUrl;                  // Safari plays HLS by itself
+      video.src = source();                // Safari plays HLS by itself
       video.addEventListener("loadedmetadata", play, { once: true });
       video.addEventListener("error", retry, { once: true });
     } else {

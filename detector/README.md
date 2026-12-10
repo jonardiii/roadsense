@@ -180,6 +180,12 @@ It saves `platecam_check.jpg`: the main picture with the plate camera's view out
 camera's picture beside it. It also prints a `plate_cam_area` line. Copy that into the config: the
 detector uses it only when it cannot match the two pictures by itself (at night, for example).
 
+**Live feed online.** The live feed is made twice by the same ffmpeg: the camera's own picture for this laptop,
+and a lighter copy for anyone watching from outside it (online through Tailscale Funnel, a phone), 960 wide, more
+compressed and in 2-second pieces (`live_online_width`, `live_online_crf`, `live_online_segment_s`; 0 for no copy).
+The website picks the copy by itself for online viewers, who see the feed a few seconds later, without it stopping
+to load; this laptop sees the full picture about 2 s behind.
+
 **Evidence photos.** Like a traffic enforcement camera, each photo keeps the whole picture and gets a data strip
 under it: the violation (SPEEDING or HONKING), what was measured, the date and time, the place (`"site_name"` in the
 config, e.g. "BukSU Vehicle Entrance") and the plate. On the picture there are only small labels: which camera, and

@@ -7,7 +7,11 @@ import secrets
 import re
 from datetime import datetime, timedelta
 
+import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect,
                    render_template, request, send_from_directory, session, url_for)
@@ -147,14 +151,83 @@ def _system_status():
             "email": email_mode == "live" and mailer.enabled()}
 
 
-def _stream_urls(stream_url):
-    """From the feed address in Settings (http://localhost:5001, or the older .../video_feed form): the live feed
-    with sound (HLS playlist) and the picture-only feed (motion-JPEG)."""
+def _stream_base(stream_url):
     u = (stream_url or "").strip().rstrip("/")
     if not u:
+        return None
+    return u[:-len("/video_feed")] if u.endswith("/video_feed") else u
+
+
+def _direct(url):
+    """The address with "localhost" written as 127.0.0.1. Python asks for localhost's IPv6 address first, where the
+    detector does not listen, and Windows tries a refused connection again before giving up: about a second lost
+    on every piece of the live feed, which kept it stopping to load. (A browser tries both at once.)"""
+    p = urllib.parse.urlsplit(url)
+    if (p.hostname or "").lower() == "localhost":
+        p = p._replace(netloc=p.netloc.lower().replace("localhost", "127.0.0.1", 1))
+    return urllib.parse.urlunsplit(p)
+
+
+def _stream_urls(stream_url):
+    """The live feed with sound (HLS playlist) and the picture-only feed (motion-JPEG), both through this website
+    (live_stream below). The feed address in Settings (http://localhost:5001) is the detector's, on this laptop:
+    a browser elsewhere (the website online through Tailscale Funnel, a phone) cannot reach it, and an https page
+    may not load from an http one, so the live feed stayed black online. Through the website it works anywhere the
+    website does, and only for someone signed in."""
+    if not _stream_base(stream_url):
         return None, None
-    base = u[:-len("/video_feed")] if u.endswith("/video_feed") else u
-    return base + "/live/live.m3u8", base + "/video_feed"
+    return (url_for("admin.live_stream", name="live/live.m3u8"), url_for("admin.live_stream", name="video_feed"))
+
+
+_LIVE_FILE = re.compile(r"[A-Za-z0-9_.-]{1,80}\.(m3u8|ts|m4s|mp4|aac)")
+_MJPEG_ROOM = threading.BoundedSemaphore(4)     # picture-only feeds open at once (each holds a server thread)
+
+
+@bp.route("/live/stream/<path:name>")
+def live_stream(name):
+    """The detector's live feed, passed through: its playlist and pieces, or its picture-only feed."""
+    base = _stream_base(db.get_setting("stream_url"))
+    if not base:
+        abort(404)
+    if name == "video_feed":
+        upstream = base + "/video_feed"
+    elif name.startswith("live/") and (_LIVE_FILE.fullmatch(name[5:]) or
+                                       (name.startswith("live/online/") and _LIVE_FILE.fullmatch(name[12:]))):
+        upstream = base + "/" + name
+    else:
+        abort(404)
+    mjpeg = name == "video_feed"
+    if mjpeg and not _MJPEG_ROOM.acquire(blocking=False):
+        abort(503)
+    try:
+        r = urllib.request.urlopen(_direct(upstream), timeout=6)
+    except urllib.error.HTTPError as exc:
+        if mjpeg:
+            _MJPEG_ROOM.release()
+        abort(exc.code if exc.code in (404, 503) else 502)
+    except (urllib.error.URLError, OSError, ValueError):
+        if mjpeg:
+            _MJPEG_ROOM.release()
+        abort(502)                                   # the detector is not running
+
+    def gen():
+        try:
+            while True:
+                chunk = r.read(64 * 1024) if not mjpeg else r.read1(64 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            r.close()
+            if mjpeg:
+                _MJPEG_ROOM.release()
+
+    headers = {"Cache-Control": "no-cache, no-store" if name.endswith(".m3u8") or mjpeg else "private, max-age=60",
+               "X-Accel-Buffering": "no"}
+    if not mjpeg and r.headers.get("Content-Length"):
+        headers["Content-Length"] = r.headers["Content-Length"]   # (the player knows each piece's size at once)
+    return Response(gen(), status=200, headers=headers,
+                    content_type=r.headers.get("Content-Type", "application/octet-stream"), direct_passthrough=True)
 
 
 # ---------- dashboard ----------
@@ -650,8 +723,10 @@ def sound(vid):
 @bp.route("/live")
 def live():
     hls_url, mjpeg_url = _stream_urls(db.get_setting("stream_url"))
+    # the detector's lighter copy, for watching from outside the laptop (live.js picks it there, when it exists)
+    online_url = url_for("admin.live_stream", name="live/online/live.m3u8") if hls_url else None
     return render_template("admin/live.html", stream_url=db.get_setting("stream_url"), hls_url=hls_url,
-                           mjpeg_url=mjpeg_url, status=_system_status(), dev=_device_status())
+                           online_url=online_url, mjpeg_url=mjpeg_url, status=_system_status(), dev=_device_status())
 
 
 @bp.route("/live/status")

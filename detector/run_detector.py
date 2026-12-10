@@ -322,7 +322,9 @@ def main():
             stream = LiveStream(cfg.live_folder, fps=cfg.clip_fps,
                                 size=(cfg.live_width, cfg.live_width * 9 // 16) if cfg.live_width > 0 else None,
                                 audio_rate=cfg.audio_rate, audio_lag_s=cfg.video_lag_s, dvr_minutes=cfg.live_dvr_minutes,
-                                crf=cfg.live_crf, encoder=cfg.live_encoder, segment_s=cfg.live_segment_s)
+                                crf=cfg.live_crf, encoder=cfg.live_encoder, segment_s=cfg.live_segment_s,
+                                online_width=cfg.live_online_width, online_crf=cfg.live_online_crf,
+                                online_segment_s=cfg.live_online_segment_s)
             if stream.start():
                 if listener:
                     taps.append(stream.add_audio)
