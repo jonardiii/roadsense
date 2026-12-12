@@ -21,11 +21,38 @@ from detector.tracker import TrackVetter, YoloTracker
 from detector.video import FrameSource
 
 
+def draw_raw(out, pipeline):
+    """Test mode (show_raw_boxes): everything the model sees that is not a confirmed vehicle, as a thin orange box
+    with what it is, how sure the model is, and why it does not count (yet). Confirmed vehicles get their normal
+    green box. Never on evidence photos or clips of violations (those are drawn with `tracks`)."""
+    tracker = getattr(pipeline, "tracker", None)
+    raw = getattr(tracker, "last_raw", None) or []
+    if not raw:
+        return
+    confirmed = {d.track_id for d in pipeline.last_tracks}
+    reasons = getattr(getattr(tracker, "vetter", None), "reasons", {}) or {}
+    px = max(1, out.shape[1] // 1200)
+    scale = max(0.5, out.shape[1] / 2600)
+    for d in raw:
+        if d.track_id in confirmed:
+            continue
+        why = reasons.get(d.track_id) or "parked"
+        x1, y1, x2, y2 = (int(v) for v in d.box)
+        cv2.rectangle(out, (x1, y1), (x2, y2), (0, 165, 255), px, cv2.LINE_AA)
+        text = f"{d.name} {d.conf:.0%} - {why}"
+        (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, px)
+        ty = y1 - 6 if y1 - th - 10 > 0 else y2 + th + 8
+        cv2.rectangle(out, (x1, ty - th - 5), (x1 + tw + 8, ty + 5), (0, 165, 255), -1)
+        cv2.putText(out, text, (x1 + 4, ty), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), px, cv2.LINE_AA)
+
+
 def draw_preview(image, pipeline, calibration, tracks=None, focus=None, show_zone=False):
     """The picture with boxes, speeds and plates. With `focus` (a track number) only that vehicle is
     labelled, in red with its own plate box; the others are thin outlines. Used for the evidence photo."""
     out = calibration.draw(image) if show_zone else image.copy()
     big = getattr(pipeline.plates, "min_vehicle_width", 120)
+    if focus is None and tracks is None and getattr(pipeline, "show_raw", False):
+        draw_raw(out, pipeline)
     for d in (pipeline.last_tracks if tracks is None else tracks):
         x1, y1, x2, y2 = (int(v) for v in d.box)
         if focus is not None and d.track_id != focus:
@@ -118,8 +145,8 @@ def main():
         cfg.source = args.source
     if args.plate_source:
         cfg.plate_source = args.plate_source
-    if cfg.live_layout not in ("pip", "plate", "main"):
-        config_error(f'live_layout must be "pip", "plate" or "main", not "{cfg.live_layout}".')
+    if cfg.live_layout not in ("pip", "plate", "main", "stack"):
+        config_error(f'live_layout must be "pip", "plate", "main" or "stack", not "{cfg.live_layout}".')
     if cfg.plate_cam_area and (len(cfg.plate_cam_area) != 4 or not all(0 <= float(v) <= 1 for v in cfg.plate_cam_area)
                                or cfg.plate_cam_area[0] >= cfg.plate_cam_area[2] or cfg.plate_cam_area[1] >= cfg.plate_cam_area[3]):
         config_error("plate_cam_area must be [x1, y1, x2, y2] as shares of the main picture, between 0 and 1, "
@@ -238,6 +265,12 @@ def main():
         pipeline.plate_view = platecam.picture_near     # the plate camera's picture on every evidence photo
     pipeline.speed_tolerance_pct = cfg.speed_tolerance_pct
     pipeline.site_name = cfg.site_name.strip()
+    pipeline.show_raw = cfg.show_raw_boxes
+    pipeline.horn_once_per_pass = cfg.horn_once_per_pass
+    pipeline.photo_layout = cfg.live_layout if platecam else "pip"
+    if cfg.show_raw_boxes:
+        log.warning("Test mode: the live feed shows every raw detection in orange with why it does not count "
+                    "(show_raw_boxes). Turn it off when you are done.")
     pipeline.photo_drawer = lambda image, tracks, focus: draw_preview(image, pipeline, calibration, tracks, focus, cfg.show_zone)
     listener = None
     if cfg.horn_enabled:
@@ -475,7 +508,7 @@ def main():
                     # both views in one picture: the plate camera's in a corner (live_layout)
                     from detector.platecam import compose
                     plate_pic, note = platecam.live_picture()
-                    shown = compose(shown, plate_pic, cfg.live_layout, note)
+                    shown = compose(shown, plate_pic, cfg.live_layout, note, width=cfg.stack_width)
                 if live and live.wanted():
                     live.update(shown)
                 if stream:

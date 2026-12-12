@@ -269,10 +269,64 @@ class Pictures(unittest.TestCase):
         pip = compose(main, plate, "pip")
         self.assertGreater(pip[100:200, -300:-100].mean(), 150)          # the plate camera in the corner
         self.assertEqual(pip[-400:, :400].max(), 0)                      # the rest is the main picture
-        self.assertGreater(pip[10:60, 20:200].max(), 200)               # named "WIDE CAMERA" in its top left
+        self.assertGreater(pip[10:60, 20:200].max(), 200)               # named "SPEED AND VEHICLE CAMERA" in its top left
         self.assertEqual(main.max(), 0)                                  # (on a copy: the camera's picture is untouched)
         dim = compose(main, plate, "pip", note="reconnecting")
         self.assertLess(dim[100:200, -300:-100].mean(), 120)            # an old picture is dimmed
+
+    def test_stacked_like_facetime_nothing_covered(self):
+        main = np.zeros((1296, 2304, 3), np.uint8)
+        main[400:900, 800:1500] = (0, 0, 255)                             # something red in the middle of the wide view
+        plate = np.zeros((1296, 2304, 3), np.uint8)
+        plate[..., 1] = 200                                               # the plate camera: green
+        out = compose(main, plate, "stack", width=1600)
+        th, gap = 900, max(8, 1600 // 90) // 2 * 2
+        self.assertEqual(out.shape, (2 * th + 3 * gap, 1600 + 2 * gap, 3))
+        top = out[gap:gap + th, gap:gap + 1600]
+        bottom = out[2 * gap + th:2 * gap + 2 * th, gap:gap + 1600]
+        self.assertGreater(top[100:800, 100:1500, 1].mean(), 190)        # the plate camera on top, the same size
+        self.assertGreater(bottom[300:600, 600:1000, 2].mean(), 250)     # the wide view below, its middle uncovered
+        self.assertEqual(int(bottom[300:600, 1100:1500].max()), 0)       # no corner picture over the wide view
+        self.assertGreater(int(out[gap + 15:gap + 50, gap + 15:gap + 150].max()), 200)            # "PLATE CAMERA"
+        self.assertGreater(int(out[2 * gap + th + 15:2 * gap + th + 50, gap + 15:gap + 150].max()), 200)  # "SPEED AND VEHICLE CAMERA"
+        self.assertEqual(tuple(int(v) for v in out[1, 1]), (16, 15, 13))  # the tiles sit on the player's black
+        self.assertEqual(tuple(int(v) for v in out[gap, gap]), (16, 15, 13))   # rounded corners
+        self.assertEqual(int(main[:, :, 1].max()), 0)                     # the camera's picture is untouched
+        # while the plate camera has no picture yet: the same size (a live stream cannot change size), and it says so
+        waiting = compose(main, None, "stack", width=1600)
+        self.assertEqual(waiting.shape, out.shape)
+        self.assertGreater(int(waiting[gap + th // 2 - 20:gap + th // 2 + 20, gap + 600:gap + 1000].max()), 200)
+        dim = compose(main, plate, "stack", note="reconnecting", width=1600)
+        self.assertLess(dim[gap + 100:gap + 300, gap + 100:gap + 500, 1].mean(), 120)   # an old picture is dimmed
+        a, b = compose(main, plate, "stack", width=1600), compose(main, plate, "stack", width=1600)
+        self.assertFalse(np.shares_memory(a, b))                          # a new picture each time (the stream keeps them)
+
+    def test_a_close_up_of_another_shape_fills_its_tile(self):
+        from detector.stamp import fill_tile
+        crop = np.full((500, 300, 3), 220, np.uint8)                      # a tall close-up of one vehicle
+        tile = fill_tile(crop, 1600, 900)
+        self.assertEqual(tile.shape, (900, 1600, 3))
+        self.assertGreater(tile[450, 800].min(), 200)                     # the close-up whole, in the middle
+        self.assertLess(tile[450, 50].max(), 120)                         # on a dimmed, blurred copy of itself
+        tiny = fill_tile(np.full((40, 60, 3), 220, np.uint8), 1600, 900)
+        self.assertLess(tiny[450, 400].max(), 120)                        # at most twice enlarged: not blown up soft
+
+    def test_the_photo_stacked_too(self):
+        from detector.pipeline import Pipeline as P
+        green = np.zeros((1296, 2304, 3), np.uint8)
+        green[..., 1] = 255
+        me = SimpleNamespace(plates=SimpleNamespace(close_view=lambda t: None), photo_layout="stack",
+                             plate_view=lambda at: green if abs(at - 100.0) < 1 else None)
+        me._stacked_photo = lambda img, view, at: P._stacked_photo(me, img, view, at)
+        photo = np.zeros((1296, 2304, 3), np.uint8)
+        out = P._close_up(me, photo, None, 100.0)
+        self.assertEqual(out.shape[1], 2304 + 2 * (max(8, 2304 // 90) // 2 * 2))   # the photo keeps its full width
+        self.assertGreater(out.shape[0], 2 * 1296)                                  # the plate camera above it
+        self.assertGreater(out[200:1000, 200:2000, 1].mean(), 200)
+        self.assertLess(out[-1000:-200, 200:2000, 1].mean(), 30)
+        alone = P._close_up(me, photo.copy(), None, 500.0)                # nothing from the plate camera then
+        self.assertEqual(alone.shape, photo.shape)
+        self.assertGreater(int(alone[10:80, 10:300].max()), 200)          # the wide photo alone, named
 
     def test_close_up_on_the_photo(self):
         photo = np.zeros((720, 1280, 3), np.uint8)

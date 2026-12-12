@@ -46,6 +46,7 @@
       return r.ok ? r.json() : null;
     }).then(function (st) {
       if (!st) return;
+      if (window.roadsenseStatus) window.roadsenseStatus(st);   // the Online/Offline pill at the top (status.js)
       if (pill) {
         pillText.textContent = st.sentence;
         pill.classList.remove("ok", "warn", "bad");
@@ -82,6 +83,26 @@
 
   if (!stage) return;
   var video = document.getElementById("live-video");
+
+  /* ---- the frame takes the picture's shape ----
+     The detector can send one camera (16:9), or both cameras stacked as FaceTime shows two people (live_layout
+     "stack", taller than wide). A 16:9 frame would show the stack small between black bars, so the frame takes the
+     picture's own shape, as wide as the page allows while the whole picture still fits in the window. The shape is
+     remembered, so on the next visit the frame has it before the first picture comes (no jump). */
+  var SHAPE_KEY = "roadsense-live-shape";
+  function shape(r) {
+    if (!r || !isFinite(r) || r <= 0) return;
+    if (Math.abs(r - 16 / 9) < 0.02) { stage.style.aspectRatio = ""; stage.style.width = ""; }
+    else {
+      stage.style.aspectRatio = String(r);
+      stage.style.width = "min(100%, calc(max(320px, 100svh - 300px) * " + r.toFixed(4) + "))";
+    }
+    try { localStorage.setItem(SHAPE_KEY, String(r)); } catch (e) {}
+  }
+  try { shape(parseFloat(localStorage.getItem(SHAPE_KEY))); } catch (e) {}
+  function fromVideo() { if (video.videoWidth && video.videoHeight) shape(video.videoWidth / video.videoHeight); }
+  video.addEventListener("loadedmetadata", fromVideo);
+  video.addEventListener("resize", fromVideo);          // the detector switched layout while the page was open
   var hlsUrl = stage.getAttribute("data-hls"), mjpegUrl = stage.getAttribute("data-mjpeg");
   // Watched from outside this laptop (online through Tailscale Funnel, a phone...), the player takes the detector's
   // lighter copy, as YouTube sends a smaller stream over a slower line; this laptop keeps the camera's own picture.
@@ -103,7 +124,10 @@
     img = new Image();
     img.className = "live-img";
     img.alt = "Live feed (no sound)";
-    img.onload = function () { streamOk = true; stage.classList.add("picture-only"); render(); };
+    img.onload = function () {
+      streamOk = true; stage.classList.add("picture-only"); render();
+      if (img && img.naturalWidth) shape(img.naturalWidth / img.naturalHeight);
+    };
     img.onerror = function () { if (img) img.remove(); img = null; };
     img.src = mjpegUrl;
     stage.appendChild(img);

@@ -116,7 +116,32 @@ class HornDetection(unittest.TestCase):
         x = self.s.ambient(14)
         for at in (5.0, 5.5, 6.0):
             x = self.s.mix(x, self.s.horn(0.25), at, 18)
-        self.assertEqual(len(detect_in_samples(x, SR)), 1)
+        events = detect_in_samples(x, SR)
+        self.assertEqual(len(events), 1)
+        # "peep peep peep": one honking of three beeps, timed from the first beep to the last
+        self.assertEqual(events[0].beeps, 3)
+        self.assertAlmostEqual(events[0].duration_s, 1.25, delta=0.15)
+        self.assertLess(events[0].sound_s, events[0].duration_s)       # the gaps between the beeps left out
+
+    def test_quick_taps_after_the_first_beep_count_too(self):
+        x = self.s.ambient(14)
+        x = self.s.mix(x, self.s.horn(0.3), 5.0, 18)
+        for at in (5.6, 6.0, 6.4):                                       # taps of 0.12 s
+            x = self.s.mix(x, self.s.horn(0.12), at, 18)
+        events = detect_in_samples(x, SR)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].beeps, 4)
+
+    def test_a_long_horn_is_timed_whole(self):
+        x = self.s.mix(self.s.ambient(14), self.s.horn(3.0), 5.0, 16)
+        ev = detect_in_samples(x, SR)[0]
+        self.assertAlmostEqual(ev.duration_s, 3.0, delta=0.25)          # not the 0.2 s it took to be sure
+        self.assertEqual(ev.beeps, 1)
+
+    def test_honking_again_after_a_pause_is_a_new_event(self):
+        x = self.s.mix(self.s.ambient(20), self.s.horn(0.4), 5.0, 16)
+        x = self.s.mix(x, self.s.horn(0.4), 8.0, 16)                    # 2.6 s of quiet in between
+        self.assertEqual(len(detect_in_samples(x, SR)), 2)
 
     def test_two_horns_far_apart_are_two_events(self):
         x = self.s.mix(self.s.ambient(20), self.s.horn(0.5), 5.0, 16)
@@ -171,8 +196,17 @@ class HornDetection(unittest.TestCase):
         # microphone dropped out for 5 s, then a horn arrives
         x = self.s.mix(self.s.ambient(6), self.s.horn(0.6), 4.0, 16)
         events = det.feed(x, 8.0)
+        self.assertEqual(events, [])                  # (reported once the honking is over: 2 s of quiet)
+        events = det.feed(self.s.ambient(2), 14.0)
         self.assertEqual(len(events), 1)
         self.assertAlmostEqual(events[0].start, 12.0, delta=0.15)
+
+    def test_a_horn_before_a_gap_is_not_lost(self):
+        det = HornDetector(SR)
+        det.feed(self.s.mix(self.s.ambient(5), self.s.horn(0.6), 3.0, 16), 0.0)   # quiet only 1.4 s after it
+        events = det.feed(self.s.ambient(1), 20.0)                                  # then the microphone dropped out
+        self.assertEqual(len(events), 1)
+        self.assertAlmostEqual(events[0].start, 3.0, delta=0.15)
 
     def test_wav_round_trip(self):
         x = self.s.mix(self.s.ambient(6), self.s.horn(0.6), 3.0, 16)
@@ -221,25 +255,29 @@ class HornInThePipeline(unittest.TestCase):
     FPS = 10.0
     T0 = 1_800_000_000.0
 
-    def run_scene(self, vehicles_by_frame, horn_start, lag=1.0, seconds=8.0, **pipe_kwargs):
+    def run_scene(self, vehicles_by_frame, horn_start, lag=1.0, seconds=8.0, again_at=None, beeps=1, **pipe_kwargs):
         """vehicles_by_frame(frame_index) -> list of Detection. Horn heard at horn_start s after T0.
         The camera picture runs `lag` seconds behind the sound, as with a real stream."""
         cal = Calibration.from_rectangle([(300, 650), (980, 650), (800, 300), (480, 300)], 3.0, 8.0, (1280, 720))
         n = int(seconds * self.FPS)
         sender = FakeSender()
+        once_off = pipe_kwargs.pop("horn_once_per_pass_off", False)
         pipe = Pipeline(FakeTracker([vehicles_by_frame(i) for i in range(n)]), SpeedEstimator(cal), sender,
                         10.0, 0.0, plate_reader=FakePlates(), video_lag_s=lag, mic_offset_db=100.0, **pipe_kwargs)
+        pipe.horn_once_per_pass = not once_off
         from detector.audio import HornEvent
-        horn = HornEvent(start=self.T0 + horn_start, end=self.T0 + horn_start + 0.4, duration_s=0.4,
-                         peak_hz=420.0, level_db=-12.0, excess_db=20.0, tonal=0.95)
+        horns = [(at, HornEvent(start=self.T0 + at, end=self.T0 + at + 0.4, duration_s=0.4, peak_hz=420.0,
+                                level_db=-12.0, excess_db=20.0, tonal=0.95, beeps=beeps))
+                 for at in [horn_start] + ([again_at] if again_at is not None else [])]
         image = np.full((720, 1280, 3), 60, np.uint8)
         events = []
         for i in range(n):
             t = i / self.FPS
             wall = datetime.fromtimestamp(self.T0 + t, TZ)
             # the picture received at wall time W shows what happened `lag` seconds earlier
-            if abs(t - (horn_start + 0.4)) < 0.5 / self.FPS:
-                pipe.add_horn(horn)
+            for at, horn in horns:
+                if abs(t - (at + 0.4)) < 0.5 / self.FPS:
+                    pipe.add_horn(horn)
             events += pipe.process(image, t, wall)
         events += pipe.flush(datetime.fromtimestamp(self.T0 + seconds, TZ))
         return sender, events
@@ -247,6 +285,22 @@ class HornInThePipeline(unittest.TestCase):
     @staticmethod
     def car(track_id, x=600, w=200):
         return Detection(track_id, (x, 300, x + w, 500), 0.9, 2, "car")
+
+    def test_a_vehicle_that_honks_again_on_the_same_pass_gets_one_record(self):
+        scene = lambda i: [self.car(1)] if 5 <= i <= 75 else []
+        sender, _ = self.run_scene(scene, 1.5, seconds=9.0, again_at=4.5)
+        self.assertEqual(len(sender.sent), 1)
+        self.assertEqual(sender.sent[0][0]["plate"], "ABC1234")
+        sender, _ = self.run_scene(scene, 1.5, seconds=9.0, again_at=4.5, horn_once_per_pass_off=True)
+        self.assertEqual(len(sender.sent), 2)                           # (with horn_once_per_pass off: each honk)
+
+    def test_the_photo_says_how_many_beeps(self):
+        from detector.audio import HornEvent
+        from detector.pipeline import Pipeline as P
+        h = HornEvent(start=0, end=1.3, duration_s=1.3, peak_hz=420, level_db=-10, excess_db=20, tonal=0.9, beeps=3)
+        self.assertEqual(P._horn_text(h), "Horn 1.3 s \u00b7 3 beeps")
+        h.beeps = 1
+        self.assertEqual(P._horn_text(h), "Horn 1.3 s")
 
     def test_horn_gates_loudness_duration_and_zone(self):
         scene = lambda i: [self.car(1)] if 10 <= i <= 40 else []

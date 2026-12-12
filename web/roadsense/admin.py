@@ -145,10 +145,42 @@ def _system_status():
     mode = db.get_setting("sms_mode", "log")
     sms_on = mode == "live" and bool(db.get_setting("semaphore_api_key"))
     email_mode = db.get_setting("email_mode", "log")
-    return {"online": dev["camera"] and dev["mic"] and sms_on, "camera": dev["camera"], "mic": dev["mic"],
-            "mic_known": dev["mic_known"], "mic_state": dev["mic_state"], "sms": sms_on, "sms_mode": mode, "beat": dev["beat"],
-            "running": dev["running"], "email_mode": email_mode,
-            "email": email_mode == "live" and mailer.enabled()}
+    st = {"online": dev["camera"] and dev["mic"] and sms_on, "camera": dev["camera"], "mic": dev["mic"],
+          "mic_known": dev["mic_known"], "mic_state": dev["mic_state"], "sms": sms_on, "sms_mode": mode, "beat": dev["beat"],
+          "running": dev["running"], "email_mode": email_mode,
+          "email": email_mode == "live" and mailer.enabled()}
+    st["detail"] = _status_detail(st)
+    return st
+
+
+def _status_detail(st):
+    """The tooltip of the Online/Offline pill: what each part is doing, and what is missing. Written here (not in the
+    template) so the page and the live check every few seconds (live_status) say exactly the same thing."""
+    if st["camera"]:
+        cam = "Camera connected"
+    elif st["running"]:
+        cam = "Camera reconnecting"
+    else:
+        cam = ("Camera last seen " + utils.fmt_dt(st["beat"])) if st["beat"] else "Camera not connected yet"
+    if st["mic"]:
+        mic = "Microphone connected"
+    elif st["mic_state"] == "off":
+        mic = "Microphone off"
+    elif st["mic_known"] or not st["running"]:
+        mic = "Microphone offline"
+    else:
+        mic = "Microphone unknown (update the detector)"
+    if st["sms"]:
+        txt = "Texts on"
+    else:
+        txt = {"log": "Texts in test mode", "live": "Texts need an API key"}.get(st["sms_mode"], "Texts off")
+    if st["email"]:
+        mail = "Email on"
+    else:
+        mail = {"log": "Email in test mode", "live": "Email needs Gmail"}.get(st["email_mode"], "Email off")
+    missing = [name for name, ok in (("camera", st["camera"]), ("microphone", st["mic"]), ("texts", st["sms"])) if not ok]
+    why = "" if st["online"] else " Not ready: " + ", ".join(missing) + "."
+    return f"{cam}. {mic}. {txt}. {mail}.{why}"
 
 
 def _stream_base(stream_url):
@@ -733,8 +765,9 @@ def live():
 def live_status():
     """The camera and microphone status for the live page, which asks every few seconds."""
     dev = _device_status()
+    st = _system_status()
     resp = jsonify(sentence=dev["sentence"], level=dev["level"], details=dev["details"], running=dev["running"],
-                   camera=dev["camera"], mic=dev["mic"], online=_system_status()["online"])
+                   camera=dev["camera"], mic=dev["mic"], online=st["online"], online_detail=st["detail"])
     resp.headers["Cache-Control"] = "no-store"
     return resp
 

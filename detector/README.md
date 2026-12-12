@@ -191,10 +191,14 @@ under it: the violation (SPEEDING or HONKING), what was measured, the date and t
 config, e.g. "BukSU Vehicle Entrance") and the plate. On the picture there are only small labels: which camera, and
 the vehicle's type at its box. The text is set in Inter (in `detector/fonts`, SIL Open Font License).
 
-**What you see.** The live feed and the violation clips show the wide camera's picture (named "WIDE CAMERA"
-in its top left) with the plate camera's picture in the top right corner (`"live_layout": "pip"`). `"live_layout": "plate"` shows the plate camera
-large, which is handy while aiming it; `"main"` shows the main camera alone. Each evidence photo gets the
-plate camera's best close-up of that vehicle, plate boxed, in its top right corner. The status line on the
+**What you see.** The live feed and the violation clips show the wide camera's picture (named "SPEED AND VEHICLE
+CAMERA" in its top left: it finds the vehicles and measures their speed) with the plate camera's picture in the top right corner (`"live_layout": "pip"`). `"live_layout": "plate"` shows the plate camera
+large, which is handy while aiming it; `"main"` shows the main camera alone. `"stack"` shows both the same size,
+the plate camera above the wide camera, as rounded tiles on black the way FaceTime shows two people, so nothing
+of the wide view is covered; the website's Live Feed takes that taller shape by itself. Each tile is
+`stack_width` wide in the live feed and clips (1600, about the same work as one 2304 picture). Each evidence photo gets the
+plate camera's best close-up of that vehicle, plate boxed, in its top right corner (with `"stack"`: above the
+photo, at the photo's full width, the close-up whole on a blurred copy of itself). The status line on the
 website says "plate camera offline" when its stream is lost (the main camera carries on alone).
 
 **Testing with recordings.** Record both streams at the same time (for example with VLC or ffmpeg), then:

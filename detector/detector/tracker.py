@@ -59,6 +59,13 @@ class TrackVetter:
     # gate its average confidence is often 0.4 to 0.5, so with the car's 0.5 it was never confirmed. It still has to
     # last the frames and move like a vehicle, which is what keeps bushes and shadows out.
     MOTORCYCLE_CONF = 0.38
+    # A vehicle the model is very sure of is confirmed sooner. A motorcycle crossing close to the camera is in view
+    # for well under a second, about 8 frames at 11 fps; needing 4 to 6 of them in a row (and the tracker sometimes
+    # numbering it anew while it moves fast up close) meant it was confirmed as it left, or never. A detection this
+    # sure, that also moves like a vehicle, is no shadow or bush: three frames are enough (two were not: a ghost
+    # "car" can be that sure for two frames before it vanishes, see FalseDetectionFilter in the tests).
+    SURE_CONF = 0.7
+    SURE_FRAMES = 3
 
     def __init__(self, min_conf=0.5, min_frames=4, min_move=0.25, min_box_px=30, max_aspect=5.0, forget_s=5.0,
                  window_s=1.5):
@@ -66,6 +73,7 @@ class TrackVetter:
         self.min_box_px, self.max_aspect, self.forget_s = min_box_px, max_aspect, forget_s
         self.window_s = window_s
         self._tracks = {}
+        self.reasons = {}
 
     def _sane(self, box):
         w, h = box[2] - box[0], box[3] - box[1]
@@ -77,8 +85,14 @@ class TrackVetter:
         """The detections that belong to confirmed vehicles."""
         now = time.monotonic() if now is None else now
         kept = []
+        # why each detection of this frame is not (yet) a confirmed vehicle, for the test boxes on the live feed
+        # (show_raw_boxes); a confirmed one is not listed
+        self.reasons = {}
         for d in detections:
             if not self._sane(d.box):
+                w, h = d.box[2] - d.box[0], d.box[3] - d.box[1]
+                self.reasons[d.track_id] = (f"too small ({min(w, h):.0f} px)" if min(w, h) < self.min_box_px
+                                            else "odd shape")
                 continue
             cx, cy = (d.box[0] + d.box[2]) / 2.0, (d.box[1] + d.box[3]) / 2.0
             st = self._tracks.get(d.track_id)
@@ -93,12 +107,20 @@ class TrackVetter:
                 while recent[0][0] < now - self.window_s:
                     recent.pop(0)
                 need = min(self.min_conf, self.MOTORCYCLE_CONF) if d.name == "motorcycle" else self.min_conf
-                if st["n"] >= self.min_frames and st["conf"] / st["n"] >= need:
+                avg = st["conf"] / st["n"]
+                frames = min(self.min_frames, self.SURE_FRAMES) if avg >= self.SURE_CONF else self.min_frames
+                if st["n"] < frames:
+                    self.reasons[d.track_id] = f"seen {st['n']} of {frames} frames"
+                elif avg < need:
+                    self.reasons[d.track_id] = f"unsure ({avg:.0%}, needs {need:.0%})"
+                else:
                     xs, ys = [r[1] for r in recent], [r[2] for r in recent]
                     spread = max(max(xs) - min(xs), max(ys) - min(ys))
                     st["ok"] = spread >= self.min_move * (d.box[2] - d.box[0])
                     if st["ok"]:
                         st["recent"] = []
+                    else:
+                        self.reasons[d.track_id] = "not moving"
             if st["ok"]:
                 kept.append(d)
         for k in [k for k, st in self._tracks.items() if now - st["seen"] > self.forget_s]:
@@ -128,6 +150,7 @@ class YoloTracker:
                     "Vehicle classes taken by name from the model: %s (the numbers in the settings, %s, are not used)",
                     ", ".join(f"{i} {names[i]}" for i in by_name), list(classes))
             classes = by_name
+        self.last_raw = []
         self.vetter = vetter       # TrackVetter: keeps false detections out; None = trust every detection
         # an empty list means every class of the model (a model trained on RoadSense vehicle classes)
         # agnostic_nms: one vehicle seen as both "car" and "truck" in the same frame is one box, not two. Without it
@@ -147,6 +170,7 @@ class YoloTracker:
     def track(self, frame):
         result = self.model.track(enhance_for_detection(frame, self.low_light_luma), **self.kw)[0]
         boxes = result.boxes
+        self.last_raw = []
         if boxes is None or boxes.id is None:
             if self.vetter:
                 self.vetter.filter([])         # lets tracks that disappeared be forgotten
@@ -161,4 +185,5 @@ class YoloTracker:
             label = label_for(names.get(k, str(k)))
             if label is not None:          # drop anything the model sees that is not a vehicle type
                 found.append(Detection(i, tuple(b), c, k, label))
+        self.last_raw = found          # everything the model saw this frame, before the checks (show_raw_boxes)
         return self.vetter.filter(found) if self.vetter else found

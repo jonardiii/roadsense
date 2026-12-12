@@ -756,6 +756,20 @@ class AppTest(unittest.TestCase):
         self.assertIn('aria-label="Offline.', admin.get("/admin/").get_data(as_text=True))
         beat("online", "online")
         self.assertIn('aria-label="Online.', admin.get("/admin/").get_data(as_text=True))
+        # the Online/Offline pill changes by itself (status.js asks this every 5 s): the check says the same as the page
+        st = beat("offline", "online")
+        self.assertIs(st["online"], False)
+        self.assertIn("Camera reconnecting", st["online_detail"])
+        self.assertIn("Not ready: camera.", st["online_detail"])
+        st = beat("online", "online")
+        self.assertIs(st["online"], True)
+        self.assertEqual(st["online_detail"], "Camera connected. Microphone connected. Texts on. Email in test mode.")
+        for page in ("/admin/", "/admin/live"):
+            html = admin.get(page).get_data(as_text=True)
+            self.assertIn('id="sysstat"', html)
+            self.assertIn('data-status="/admin/live/status"', html)
+            self.assertIn('title="' + st["online_detail"] + '"', html)
+            self.assertIn("status.js", html)
         # unknown values from a detector are ignored
         beat("broken", "<script>")
         with self.app.app_context():

@@ -65,6 +65,7 @@ class Pipeline:
         self.clips = clips      # ClipRecorder or None: a short video is sent with each violation
         self._stamp = 0.0
         self.parked_after_s = parked_after_s   # 0 = never treat a vehicle as parked
+        self.photo_layout = "pip"              # live_layout: "stack" puts the plate camera's view above the photo
         self._stills = []   # places where a vehicle has stayed: {box, first seen, last seen}
         self._stills_pruned = 0.0
         self.speed_limit_kmh = speed_limit_kmh
@@ -108,6 +109,10 @@ class Pipeline:
         # about to appear in it).
         self.horn_lookahead_s = horn_lookahead_s
         self.report_unseen_horns = report_unseen_horns
+        # One honking violation per vehicle per pass: a driver who honks, waits and honks again in front of the gate
+        # gets one record (and one text), not one per honk. The later honks are logged. (horn_once_per_pass)
+        self.horn_once_per_pass = True
+        self._honked = {}                      # vehicle_ref -> when its honking was reported
         self._history = collections.deque()   # (frame time, image, detections) of frames with vehicles
         # Full camera frames are big (a 2304 x 1296 Tapo picture is 9 MB). Matching a horn to a vehicle needs only
         # a few frames a second, so at most one frame every `history_step_s` is kept: about 70 frames, not 200.
@@ -422,11 +427,21 @@ class Pipeline:
         if self._horn_score(horn) is not None:
             fields["horn_score"] = self._horn_score(horn)
         track_id = ids[0] if len(ids) == 1 else None
+        if track_id is not None and self.horn_once_per_pass:
+            ref = self.vehicle_ref(track_id)
+            now = horn.start
+            for old in [r for r, at in self._honked.items() if now - at > 900]:
+                del self._honked[old]
+            if ref in self._honked:
+                log.info("%s again (vehicle %s): its honking on this pass is already reported. Not reported twice.",
+                         self._horn_text(horn), track_id)
+                return None
+            self._honked[ref] = now
         if track_id is None:
             fields["horn_source"] = "several"          # the source is one of several: the administrator decides
         elif entering:
             fields["horn_source"] = "entering"         # it honked before it came into view
-        note = f"HORN {horn.duration_s:.1f} s"
+        note = self._horn_text(horn).upper()
         if track_id is not None:
             fields["vehicle_ref"] = self.vehicle_ref(track_id)
             kinds = collections.Counter(d.name for _, _, near_ in frames for d in near_ if d.track_id == track_id)
@@ -534,8 +549,15 @@ class Pipeline:
         self.clips.request(event_stamp, go, with_audio=True)
         return "recording clip"
 
+    @staticmethod
+    def _horn_text(horn):
+        """'Horn 2.4 s', or 'Horn 1.3 s · 3 beeps' for "peep peep peep" (from the first beep to the last)."""
+        text = f"Horn {horn.duration_s:.1f} s"
+        beeps = getattr(horn, "beeps", 1) or 1
+        return text + (f" \u00b7 {beeps} beeps" if beeps > 1 else "")
+
     def _horn_headline(self, horn, detail):
-        head = f"Horn {horn.duration_s:.1f} s"
+        head = self._horn_text(horn)
         if self.mic_offset_db is not None:
             head += f" \u00b7 {min(200.0, max(0.0, horn.level_db + self.mic_offset_db)):.0f} dB"
         return f"{head} \u00b7 {detail}" if detail else head
@@ -548,7 +570,8 @@ class Pipeline:
         With `ref` (the vehicle's pass) the photo is not finished here: what is returned makes it when the record is
         sent, so a speeding and a honking of the same pass are both named on it, in the order they happened
         ("SPEEDING AND HONKING"). `order_t` is the record's own time, which decides that order."""
-        ev.camera_tag(img, "WIDE CAMERA")
+        if getattr(self, "photo_layout", "pip") != "stack":
+            ev.camera_tag(img, ev.MAIN_CAMERA)
         img = self._close_up(img, track_id, at)
         meta = [ev.when(ts if ts else datetime.now().timestamp())]
         if self.site_name:
@@ -658,6 +681,8 @@ class Pipeline:
         """With a plate camera: its best close-up of the vehicle in a corner of the photo; without one (a horn with
         no vehicle, or a vehicle it did not see), its whole picture from the same moment `at`."""
         view = getattr(self.plates, "close_view", lambda _t: None)(track_id) if track_id is not None else None
+        if getattr(self, "photo_layout", "pip") == "stack":
+            return self._stacked_photo(img, view, at)
         try:
             if view is not None:
                 from .platecam import with_close_up
@@ -671,6 +696,22 @@ class Pipeline:
         except Exception:  # noqa: BLE001 - the photo without the close-up
             log.exception("Could not add the plate camera's close-up to the photo")
             return img
+
+    def _stacked_photo(self, img, view, at):
+        """live_layout "stack": the plate camera's close-up of the vehicle (or its whole picture from that moment)
+        above the wide camera's photo, the same size, nothing covered, as on the live feed. Kept at the photo's full
+        width: it is evidence. With nothing from the plate camera, the wide photo alone, named."""
+        try:
+            from .platecam import close_up_shot
+            top = close_up_shot(view)
+            if top is None and self.plate_view is not None and at is not None:
+                top = self.plate_view(at)
+            if top is not None:
+                return ev.stack(top, img, img.shape[1], ev.PLATE_CAMERA, ev.MAIN_CAMERA)
+        except Exception:  # noqa: BLE001 - the wide photo alone
+            log.exception("Could not put the plate camera's picture above the photo")
+        ev.camera_tag(img, ev.MAIN_CAMERA)
+        return img
 
     def _kind(self, track_id):
         seen = self._kinds.get(track_id)

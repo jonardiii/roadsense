@@ -131,7 +131,7 @@ def margin(img):
 
 
 def camera_tag(img, name, corner="tl"):
-    """The camera's name in a top corner, as on the live feed ("WIDE CAMERA", "PLATE CAMERA")."""
+    """The camera's name in a top corner, as on the live feed (MAIN_CAMERA, PLATE_CAMERA)."""
     m = margin(img)
     px = max(13, int(img.shape[1] / 88))
     if corner == "tr":
@@ -196,6 +196,100 @@ def picture_in_picture(base, small, x, y, label=None, radius=None):
     if label:
         inset = max(6, int(r * 0.6))
         tag(out, label, x + inset, y + inset, px=max(12, int(W / 96)))
+    return out
+
+
+# The cameras' names on the live feed, the clips and the photos. The main camera is named for what it does there
+# (it finds the vehicles and measures their speed), the other for what it reads.
+MAIN_CAMERA = "SPEED AND VEHICLE CAMERA"
+PLATE_CAMERA = "PLATE CAMERA"
+
+STACK_BG = (16, 15, 13)        # #0D0F10, the live player's own black, so the tiles sit on it seamlessly
+
+
+def fill_tile(picture, w, h, max_up=2.0):
+    """`picture` made exactly w x h. The same shape: simply resized. Another shape (a close-up of one vehicle):
+    shown whole, at most `max_up` times enlarged so it does not turn soft, on a deeply blurred and dimmed copy of
+    itself, as FaceTime fills a tile around a picture of another shape."""
+    ph, pw = picture.shape[:2]
+    if abs(pw / float(ph) - w / float(h)) < 0.02:
+        if (pw, ph) == (w, h):
+            return picture
+        # linear, not area: down to 1600 from 2304 it looks the same and is about seven times quicker, which counts
+        # on every frame of the live feed; area only when shrinking more than twofold, where linear would shimmer
+        fast = cv2.INTER_LINEAR if pw < 2 * w else cv2.INTER_AREA
+        return cv2.resize(picture, (w, h), interpolation=fast)
+    cover = max(w / float(pw), h / float(ph))
+    bg = cv2.resize(picture, (max(2, int(pw * cover / 16)), max(2, int(ph * cover / 16))), interpolation=cv2.INTER_AREA)
+    bg = cv2.GaussianBlur(bg, (0, 0), 3)
+    bg = cv2.resize(bg, (int(pw * cover) + 2, int(ph * cover) + 2), interpolation=cv2.INTER_LINEAR)
+    oy, ox = (bg.shape[0] - h) // 2, (bg.shape[1] - w) // 2
+    out = (bg[oy:oy + h, ox:ox + w] * 0.45).astype(np.uint8)
+    k = min(w / float(pw), h / float(ph), max_up)
+    fw, fh = max(2, int(pw * k)), max(2, int(ph * k))
+    front = cv2.resize(picture, (fw, fh), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR)
+    x, y = (w - fw) // 2, (h - fh) // 2
+    out[y:y + fh, x:x + fw] = front
+    return out
+
+
+@functools.lru_cache(maxsize=8)
+def _corner_masks(r):
+    """The four r x r corner masks of a rounded tile (top left, top right, bottom left, bottom right)."""
+    m = _round_mask(2 * r + 2, 2 * r + 2, r)
+    return m[:r, :r], m[:r, -r:], m[-r:, :r], m[-r:, -r:]
+
+
+@functools.lru_cache(maxsize=4)
+def _canvas(h, w, bg):
+    blank = np.empty((h, w, 3), np.uint8)
+    blank[:] = bg
+    return blank
+
+
+def _round_corners(out, x, y, w, h, r, bg):
+    """Round the corners of the tile at (x, y) onto the plain background colour. Only the four corners are touched,
+    so this costs next to nothing on every frame of the live feed."""
+    if r <= 0:
+        return
+    colour = np.array(bg, np.float32)
+    for (cy, cx), cm in zip(((y, x), (y, x + w - r), (y + h - r, x), (y + h - r, x + w - r)), _corner_masks(r)):
+        roi = out[cy:cy + r, cx:cx + r]
+        roi[:] = (roi * cm + colour * (1 - cm)).astype(np.uint8)
+
+
+def stack(top, bottom, width, top_label=None, bottom_label=None, top_note=None, bg=STACK_BG):
+    """Two cameras as FaceTime shows two people: the same size, one above the other, as rounded tiles with a small
+    gap on black, each named in a capsule, and nothing of either picture covered. `top` may be None (the plate
+    camera has no picture yet): its tile then says so, and the picture keeps its size, which a live stream needs.
+    `width` is each tile's width; the tiles take the bottom picture's shape."""
+    bh, bw = bottom.shape[:2]
+    tw = int(width) // 2 * 2
+    th = int(round(tw * bh / float(bw))) // 2 * 2
+    gap = max(8, tw // 90) // 2 * 2
+    W, H = tw + 2 * gap, 2 * th + 3 * gap
+    out = _canvas(H, W, tuple(bg)).copy()   # a new picture each time: the live stream keeps the frames it is given
+    r = max(8, int(tw * 0.022))
+    # larger than on one picture: each tile shows at about half the height there, so the names would be tiny
+    px = max(14, int(W / 58))
+    inset = max(8, int(r * 0.7))
+    if top is None:
+        tile = np.empty((th, tw, 3), np.uint8)
+        tile[:] = (30, 28, 28)
+        top_note = top_note or "connecting\u2026"
+    else:
+        tile = fill_tile(top, tw, th)
+    if top_note:
+        if top is not None:
+            tile = (tile * 0.45).astype(np.uint8)
+        text = top_note[:1].upper() + top_note[1:]
+        nw, nh = tag_size(text, px)
+        tag(tile, text, (tw - nw) // 2, (th - nh) // 2, px=px)
+    for y, pic, label in ((gap, tile, top_label), (2 * gap + th, fill_tile(bottom, tw, th), bottom_label)):
+        out[y:y + th, gap:gap + tw] = pic
+        _round_corners(out, gap, y, tw, th, r, bg)
+        if label:
+            tag(out, label, gap + inset, y + inset, px=px)
     return out
 
 

@@ -1,12 +1,7 @@
 {# One word on the page; the detail is in the tooltip (hover, or long-press on a phone).
-   Online needs the camera, the microphone and the text messages all active at the same time. #}
-{% set cam = 'Camera connected' if status.camera else ('Camera reconnecting' if status.running else ('Camera last seen ' ~ (status.beat | dt) if status.beat else 'Camera not connected yet')) %}
-{% set mic = 'Microphone connected' if status.mic else ('Microphone off' if status.mic_state == 'off' else ('Microphone offline' if status.mic_known else ('Microphone unknown (update the detector)' if status.running else 'Microphone offline'))) %}
-{% set txt = 'Texts on' if status.sms else ('Texts in test mode' if status.sms_mode == 'log' else ('Texts need an API key' if status.sms_mode == 'live' else 'Texts off')) %}
-{% set mail = 'Email on' if status.email else ('Email in test mode' if status.email_mode == 'log' else ('Email needs Gmail' if status.email_mode == 'live' else 'Email off')) %}
-{% set missing = [] %}
-{% if not status.camera %}{% set _ = missing.append('camera') %}{% endif %}
-{% if not status.mic %}{% set _ = missing.append('microphone') %}{% endif %}
-{% if not status.sms %}{% set _ = missing.append('texts') %}{% endif %}
-{% set why = '' if status.online else ' Not ready: ' ~ missing | join(', ') ~ '.' %}
-<div class="status {{ 'on' if status.online else 'off' }}" role="status" title="{{ cam }}. {{ mic }}. {{ txt }}. {{ mail }}.{{ why }}" aria-label="{{ 'Online' if status.online else 'Offline' }}. {{ cam }}. {{ mic }}. {{ txt }}. {{ mail }}.{{ why }}"><span class="dot {{ 'on' if status.online else 'off' }}"></span>{{ 'Online' if status.online else 'Offline' }}</div>
+   Online needs the camera, the microphone and the text messages all active at the same time.
+   The words are written in admin._status_detail. status.js asks again every 5 seconds and changes the pill by itself,
+   so it turns Online (or Offline) without reloading the page. #}
+<div class="status {{ 'on' if status.online else 'off' }}" id="sysstat" role="status" aria-live="polite"
+     data-status="{{ url_for('admin.live_status') }}"
+     title="{{ status.detail }}" aria-label="{{ 'Online' if status.online else 'Offline' }}. {{ status.detail }}"><span class="dot {{ 'on' if status.online else 'off' }}"></span><span class="status-word">{{ 'Online' if status.online else 'Offline' }}</span></div>

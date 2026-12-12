@@ -9,8 +9,10 @@ are not like that. So a frame of sound counts as "horn-like" only if all of thes
   2. Most of its energy sits in a few narrow spectral peaks (tonal), not spread out like noise.
   3. Its spectrum looks like the previous horn-like frame (steady). Speech and music keep changing.
 
-A burst of such frames lasting `min_duration_s` is one horn event. Beeps within `cooldown_s` of each
-other are one event, so a driver tapping the horn three times is reported once.
+A burst of such frames lasting `min_duration_s` starts a horn event. Beeps within `cooldown_s` of each
+other are the same event, so a driver tapping the horn three times ("peep peep peep") is reported once. The event
+is reported when the honking has stopped (`cooldown_s` of quiet), with how long it lasted from the first beep to
+the last and how many beeps it had: the shortest honk that counts (website settings) is judged on that.
 
 The thresholds are starting values. Tune them with your own microphone using horn_tool.py.
 """
@@ -34,14 +36,16 @@ EPS = 1e-12
 @dataclass
 class HornEvent:
     start: float          # wall-clock time (seconds since 1970) of the first horn-like frame
-    end: float            # wall-clock time when the horn was confirmed
-    duration_s: float     # how long it had lasted when confirmed
+    end: float            # wall-clock time when the honking ended (its last beep)
+    duration_s: float     # how long the honking lasted, from the start of the first beep to the end of the last
     peak_hz: float        # strongest frequency
     level_db: float       # loudest frame, dB relative to full scale (negative numbers)
     excess_db: float      # how far above the background that was
     tonal: float          # 0 to 1, how concentrated in narrow peaks (1 = a pure tone)
     classifier_score: float = None   # YAMNet's horn score, when the horn model is used
     sound_note: str = None           # what the sound model heard, for the administrator, e.g. 'Vehicle horn 0.82; Engine 0.30'
+    beeps: int = 1                   # separate beeps in it ("peep peep peep" is 3)
+    sound_s: float = None            # how long the horn actually sounded, the gaps between beeps left out
 
 
 @dataclass
@@ -61,7 +65,7 @@ class HornDetector:
     def __init__(self, sample_rate=16000, frame_s=0.064, hop_s=0.032, band=(250.0, 3500.0),
                  min_excess_db=10.0, min_tonal=0.6, min_similarity=0.85,
                  min_duration_s=0.2, max_gap_s=0.10, cooldown_s=2.0, baseline_s=20.0,
-                 peak_range=(200.0, 2500.0), max_run_s=6.0, warmup_s=1.0):
+                 peak_range=(200.0, 2500.0), max_run_s=6.0, warmup_s=1.0, max_honking_s=30.0):
         self.sr = int(sample_rate)
         self.n = int(round(frame_s * self.sr))
         self.hop = int(round(hop_s * self.sr))
@@ -77,6 +81,7 @@ class HornDetector:
         self.max_gap_s = max_gap_s
         self.cooldown_s = cooldown_s
         self.max_run_s = max_run_s
+        self.max_honking_s = max_honking_s   # honking that goes on longer is reported in parts, so none waits forever
         self.warmup_frames = int(warmup_s / hop_s)
         self.levels = collections.deque(maxlen=max(10, int(baseline_s / hop_s)))
         self.reset()
@@ -86,7 +91,7 @@ class HornDetector:
         self._buf_t0 = None
         self._prev_spec = None       # spectrum of the previous frame
         self._run = None             # the horn-like burst being followed
-        self._cooldown_until = -1e18
+        self._honking = None         # the horn event being followed: its first beep was confirmed, it has not ended
         self.last = None
 
     # -- input -------------------------------------------------------------------------------
@@ -101,12 +106,16 @@ class HornDetector:
             expected = self._buf_t0 + len(self._buf) / self.sr
             gap = t_start - expected
             if abs(gap) > 1.0:           # the audio stream was interrupted: start over
+                ended = self.flush()     # (a horn heard before the gap is still reported)
                 self.reset()
                 self._buf_t0 = t_start
+                if ended:
+                    self._carry = [ended]
             elif abs(gap) > 0.1:         # sound card clock drifting against the wall clock
                 self._buf_t0 += gap
         self._buf = np.concatenate([self._buf, samples])
-        events = []
+        events = getattr(self, "_carry", None) or []
+        self._carry = None
         pos = 0
         while pos + self.n <= len(self._buf):
             frame = self._buf[pos:pos + self.n]
@@ -143,28 +152,48 @@ class HornDetector:
 
         event = None
         in_run = self._run is not None and t - self._run["last_hot"] <= self.max_gap_s + 1e-9
+        frame_end = t + self.n / self.sr
         if hot:
             if not in_run:
                 self._run = {"start": t, "last_hot": t, "emitted": False, "specs": [], "peak": [],
-                             "level": level_db, "excess": excess, "tonal": []}
+                             "level": level_db, "excess": excess, "tonal": [], "hot": 0}
             run = self._run
             run["last_hot"] = t
+            run["hot"] += 1
             run["specs"].append(power)
             run["peak"].append(peak_hz)
             run["level"] = max(run["level"], level_db)
             run["excess"] = max(run["excess"], excess)
             run["tonal"].append(tonal)
-            length = t - run["start"] + self.n / self.sr
-            if not run["emitted"] and length >= self.min_duration_s and self._steady(run):
-                run["emitted"] = True       # a burst inside the cooldown is part of the last event
-                if t >= self._cooldown_until:
-                    event = HornEvent(start=run["start"], end=t + self.n / self.sr, duration_s=length,
-                                      peak_hz=float(np.median(run["peak"])), level_db=float(run["level"]),
-                                      excess_db=float(run["excess"]), tonal=float(np.mean(run["tonal"])))
-            if run["emitted"]:
-                self._cooldown_until = max(self._cooldown_until, t + self.cooldown_s)
+            length = frame_end - run["start"]
+            hon = self._honking
+            if not run["emitted"]:
+                if hon is None:
+                    # the first beep must prove it is a horn: long enough and holding one sound
+                    if length >= self.min_duration_s and self._steady(run):
+                        run["emitted"] = True
+                        self._honking = hon = {"start": run["start"], "end": frame_end, "beeps": 1,
+                                               "sound": length, "peak": list(run["peak"]), "tonal": list(run["tonal"]),
+                                               "level": run["level"], "excess": run["excess"]}
+                elif run["hot"] >= 3:
+                    # another beep of the same honking: a tap of a tenth of a second counts, the honking is proven
+                    run["emitted"] = True
+                    hon["beeps"] += 1
+                    hon["sound"] += length
+                    hon["peak"].extend(run["peak"]); hon["tonal"].extend(run["tonal"])
+            elif hon is not None:
+                hon["sound"] += self.hop / self.sr
+                hon["peak"].append(peak_hz); hon["tonal"].append(tonal)
+            if run["emitted"] and hon is not None:
+                hon["end"] = frame_end
+                hon["level"] = max(hon["level"], level_db)
+                hon["excess"] = max(hon["excess"], excess)
         elif self._run is not None and t - self._run["last_hot"] > self.max_gap_s:
             self._run = None
+        # the honking is over after cooldown_s of quiet (more beeps may still come until then)
+        hon = self._honking
+        if hon is not None and (t - hon["end"] > self.cooldown_s or t - hon["start"] > self.max_honking_s):
+            event = self.flush()
 
         # The background baseline learns from everything that is not a horn-like frame. A tone that
         # lasts longer than max_run_s (a siren, a generator) is treated as background from then on.
@@ -172,6 +201,17 @@ class HornDetector:
         if not hot or long_run:
             self.levels.append(level_db)
         return event
+
+    def flush(self):
+        """The horn event being followed, as finished now (the sound has ended, or the stream was interrupted), or
+        None. Afterwards the next beep starts a new event."""
+        hon, self._honking = self._honking, None
+        if hon is None:
+            return None
+        return HornEvent(start=hon["start"], end=hon["end"], duration_s=hon["end"] - hon["start"],
+                         peak_hz=float(np.median(hon["peak"])), level_db=float(hon["level"]),
+                         excess_db=float(hon["excess"]), tonal=float(np.mean(hon["tonal"])),
+                         beeps=hon["beeps"], sound_s=round(hon["sound"], 2))
 
     def _steady(self, run):
         """A horn holds the same sound. Compare each frame of the burst with the burst's typical
@@ -417,7 +457,7 @@ class AudioListener:
             if now < ev.end + 0.8:
                 keep.append(ev)
                 continue
-            sound = self._sound(ev.start - 0.3, ev.end + 0.8)
+            sound = self._sound(ev.start - 0.3, min(ev.end, ev.start + 8.0) + 0.8)   # a long honking: its start
             try:
                 verdict = self.classifier.judge(sound, self.detector.sr)
             except Exception:  # noqa: BLE001 - if the model fails, keep the event: the frequency check passed
@@ -580,6 +620,12 @@ class FileAudioListener(AudioListener):
             return
         sr = self.detector.sr
         self._feed_until(len(self.samples) / sr)
+        last = self.detector.flush()                 # honking still going at the very end of the video
+        if last is not None:
+            if self.classifier:
+                self._pending.append(last)
+            else:
+                self.events.put(last)
         quiet = np.zeros(int(sr * 0.032), np.float32)
         for i in range(int(1.2 / 0.032)):
             self._handle(quiet, self._base + (len(self.samples) + i * len(quiet)) / sr)
@@ -651,4 +697,5 @@ def detect_in_samples(samples, sample_rate, chunk_s=0.1, **kw):
     events = []
     for i in range(0, len(samples), step):
         events.extend(det.feed(samples[i:i + step], i / sample_rate))
-    return events
+    last = det.flush()                               # honking still going when the recording ends
+    return events + ([last] if last else [])

@@ -32,6 +32,9 @@ class Config:
     min_track_frames: int = 4              # frames a track must last before it counts
     min_track_move: float = 0.25           # how far it must have moved, as a share of its own width
     min_box_px: int = 30                   # boxes smaller than this are noise
+    show_raw_boxes: bool = False           # test mode: the live feed also shows, in orange, everything the model sees
+                                           # that does not count, with how sure it is and why (seen too few frames,
+                                           # unsure, too small, not moving, parked). Only for testing.
 
     # Speed. A vehicle is flagged above (speed limit + margin). Choose the margin from the
     # measured error of your own validation runs, not by guessing.
@@ -74,7 +77,11 @@ class Config:
     plate_cam_only_when_needed: bool = True   # only while the main camera has a vehicle where the plate camera looks
     plate_cam_lag_s: float = 0.0           # if the plate camera's picture runs behind the main one, by this much
     live_layout: str = "pip"               # live feed and clips: "pip" main camera with the plate camera in a corner,
-                                           # "plate" the plate camera large (handy while aiming it), "main" main only
+                                           # "plate" the plate camera large (handy while aiming it), "main" main only,
+                                           # "stack" both the same size, plate camera on top, nothing covered (as
+                                           # FaceTime shows two people), and the evidence photos the same way
+    stack_width: int = 1600                # "stack": each camera's width in the live feed and clips (the photos keep
+                                           # the camera's full width). 1600 costs about what one 2304 picture did
 
     # Horn detection from the microphone (off until horn_enabled is true)
     horn_enabled: bool = False
@@ -85,7 +92,9 @@ class Config:
     horn_min_tonal: float = 0.6
     horn_min_similarity: float = 0.85
     horn_min_duration_s: float = 0.2
-    horn_cooldown_s: float = 2.0           # beeps this close together count as one horn
+    horn_cooldown_s: float = 2.0           # beeps this close together count as one horn ("peep peep peep"); the horn
+                                           # is reported once this much quiet follows, timed from first beep to last
+    horn_once_per_pass: bool = True        # a vehicle that honks again on the same pass gets no second record
     video_lag_s: float = 1.0               # how far the camera picture runs behind the sound (see README)
     horn_model: str = "models/yamnet.onnx"    # pre-trained sound model that tells a horn from shouting (optional; see README)
     horn_head: str = "models/horn_head.npz"   # layer fine-tuned on horn recordings (made by horn_train_head.py)

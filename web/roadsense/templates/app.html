@@ -518,6 +518,11 @@
       var size = { w: 0, h: 0 };          /* the size of the item the lens is heading for */
       var seat = { x: 0, y: 0 };          /* where that item was when we last looked */
       var whoAt = null;                   /* where your name sits in the overlay (the lens fades into it: paint) */
+      /* Only while your name is a glass button of its own does the lens fade into it (no glass on glass). In the
+         sidebar it is a plain row now, as a tab is: the lens lands on it and stays, as on a tab. (Fading there, the
+         glass vanished and came back a moment later: nothing else was left to hand over to.) */
+      var whoGlass = false;
+      function glassy() { try { whoGlass = !!who && getComputedStyle(who).backgroundImage !== 'none'; } catch (e) { whoGlass = false; } }
       var leavingWho = false;             /* a tab was pressed on your account's page: the lens shows on your name */
       var goal = cur, dragging = false, pressed = null, start = null, swallowClick = false, raf = 0, last = 0;
 
@@ -536,7 +541,7 @@
         // steps back as it does), as the highlight of a sidebar moves from one row to another; fading in on the way
         // out, it appeared from nowhere an inch above your name
         var op = 1;
-        if (whoAt && goal === who && !leavingWho) {
+        if (whoAt && whoGlass && goal === who && !leavingWho) {
           var dw = Math.sqrt(Math.pow(X.v - whoAt.x, 2) + Math.pow(Y.v - whoAt.y, 2));
           op = Math.max(0, Math.min(1, (dw - 6) / 70));
         }
@@ -578,10 +583,12 @@
       /* ---- start: carry on from the last page, or simply sit on the current item ---- */
       fit();
       if (who && !sideways()) { try { whoAt = box(who); } catch (e) { whoAt = null; } }
+      glassy();
       var from = null;
       try { from = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) {}
       nav.classList.add('has-pill');
       if (!cur) { pill.hidden = true; return; }
+      document.documentElement.classList.add('lens-ready');   /* the lens shows the chosen row, your name too (style.css) */
       var b0 = box(cur); seat = b0;
       size.w = b0.w; size.h = b0.h; X.v = X.to = b0.x; Y.v = Y.to = b0.y; lens(b0.w, b0.h);
       var fresh = !!from && Date.now() - from.t < 5000 && !calm;
@@ -672,7 +679,7 @@
         if (sideways()) { layer.style.width = nav.offsetWidth + 'px'; layer.style.height = nav.offsetHeight + 'px'; }
         else { layer.style.width = ''; layer.style.height = ''; }
       }
-      window.addEventListener('resize', function () { fit(); if (who && !sideways()) whoAt = box(who); else whoAt = null; var b = box(goal || cur); seat = b; size.w = b.w; size.h = b.h; X.v = X.to = b.x; Y.v = Y.to = b.y; SX.v = SY.v = 1; lens(b.w, b.h); paint(); });
+      window.addEventListener('resize', function () { fit(); glassy(); if (who && !sideways()) whoAt = box(who); else whoAt = null; var b = box(goal || cur); seat = b; size.w = b.w; size.h = b.h; X.v = X.to = b.x; Y.v = Y.to = b.y; SX.v = SY.v = 1; lens(b.w, b.h); paint(); });
     })();
   </script>
   <script>

@@ -425,18 +425,24 @@ def _fit(image, width, max_height):
     return cv2.resize(image, (max(1, int(w * s)), max(1, int(h * s))), interpolation=cv2.INTER_AREA)
 
 
-def compose(main, plate, layout="pip", note=None, share=0.34):
+def compose(main, plate, layout="pip", note=None, share=0.34, width=1600):
+    from .stamp import MAIN_CAMERA, PLATE_CAMERA
     """The picture for the live feed and the clips: the main (wide) camera's, named in its top left, with the plate
     camera's in its top right ("pip"),
-    or the plate camera's large with the main one in the corner ("plate", handy while aiming it). "main" or no plate
-    picture: the main camera's alone."""
+    or the plate camera's large with the main one in the corner ("plate", handy while aiming it),
+    or both the same size, the plate camera's above the wide one, nothing covered, as FaceTime shows two people
+    ("stack", each `width` wide; while the plate camera has no picture its tile says so, so the size stays).
+    "main" or no plate picture: the main camera's alone."""
+    if layout == "stack":
+        from .stamp import stack
+        return stack(plate, main, width, PLATE_CAMERA, MAIN_CAMERA, top_note=note)
     if plate is None or layout == "main":
         return main
     if layout == "plate":
         big = cv2.resize(plate, (main.shape[1], main.shape[0]), interpolation=cv2.INTER_AREA) \
             if plate.shape[:2] != main.shape[:2] else plate
         small = _fit(main, share * big.shape[1], 0.45 * big.shape[0])
-        return _paste(_named(big, "PLATE CAMERA"), small, "WIDE CAMERA")
+        return _paste(_named(big, PLATE_CAMERA), small, MAIN_CAMERA)
     small = _fit(plate, share * main.shape[1], 0.45 * main.shape[0])
     if note:
         from .stamp import tag, tag_size
@@ -444,7 +450,7 @@ def compose(main, plate, layout="pip", note=None, share=0.34):
         px = max(13, int(main.shape[1] / 90))
         w, h = tag_size(note.capitalize(), px)
         tag(small, note.capitalize(), (small.shape[1] - w) // 2, (small.shape[0] - h) // 2, px=px)
-    return _paste(_named(main, "WIDE CAMERA"), small, "PLATE CAMERA")
+    return _paste(_named(main, MAIN_CAMERA), small, PLATE_CAMERA)
 
 
 def with_plate_view(photo, picture, share=0.30):
@@ -460,11 +466,21 @@ def with_close_up(photo, view, share=0.30):
     `view` is PlateReader.close_view(): (picture around the vehicle, vehicle box, plate box)."""
     if view is None:
         return photo
+    shot = close_up_shot(view)
+    if shot is None:
+        return photo
+    small = _fit(shot, share * photo.shape[1], 0.55 * photo.shape[0])
+    return _paste(photo, small, "PLATE CAMERA")
+
+
+def close_up_shot(view):
+    """The plate camera's close-up of the vehicle with its plate boxed, or None."""
+    if view is None:
+        return None
     crop, _vbox, pbox = view
     if crop is None or crop.size == 0:
-        return photo
+        return None
     shot = crop.copy()
     x1, y1, x2, y2 = (int(v) for v in pbox)
     cv2.rectangle(shot, (x1, y1), (x2, y2), (255, 200, 0), max(2, shot.shape[1] // 300))
-    small = _fit(shot, share * photo.shape[1], 0.55 * photo.shape[0])
-    return _paste(photo, small, "PLATE CAMERA")
+    return shot
