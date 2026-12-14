@@ -69,3 +69,35 @@ class PassTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GlassPill(unittest.TestCase):
+    """The cameras' names are Liquid Glass pills: made from the picture behind them, readable on any picture."""
+
+    def body(self, img, x, y, w, h):
+        return img[y + h // 2 - 2:y + h // 2 + 2, x + 3:x + 10].reshape(-1, 3).mean(axis=0)   # glass, left of the text
+
+    def test_it_takes_its_colour_from_the_picture_behind_it(self):
+        from detector import stamp
+        green = np.zeros((400, 1200, 3), np.uint8); green[..., 1] = 160
+        red = np.zeros((400, 1200, 3), np.uint8); red[..., 2] = 160
+        x, y, w, h = stamp.glass_tag(green, "PLATE CAMERA", 20, 20, px=24)
+        g = self.body(green, x, y, w, h)
+        stamp.glass_tag(red, "PLATE CAMERA", 20, 20, px=24)
+        r = self.body(red, x, y, w, h)
+        self.assertGreater(g[1], g[2] + 30)                     # green behind: greenish glass
+        self.assertGreater(r[2], r[1] + 30)                     # red behind: reddish glass
+
+    def test_white_text_reads_over_a_bright_picture(self):
+        from detector import stamp
+        white = np.full((400, 1200, 3), 250, np.uint8)
+        x, y, w, h = stamp.glass_tag(white, stamp.MAIN_CAMERA, 20, 20, px=24)
+        self.assertLess(self.body(white, x, y, w, h).mean(), 140)   # the glass darkens itself over a bright picture
+        self.assertEqual(int(white[y + h // 2, x + w // 2:x + w // 2 + 60].max()), 255)   # the white text
+        self.assertLess(int(white[y + h + 4, x + w // 2].max()), 250)   # a soft shadow under the pill
+        self.assertEqual(int(white[150:, :].min()), 250)            # nothing else touched
+
+    def test_near_the_edge_a_plain_capsule(self):
+        from detector import stamp
+        img = np.full((60, 200, 3), 100, np.uint8)
+        stamp.glass_tag(img, stamp.MAIN_CAMERA, 0, 0, px=24)        # too big to fit: no error

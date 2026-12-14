@@ -121,6 +121,114 @@ def tag(img, text, x, y, px=None, fg=WHITE, bg=(0, 0, 0), alpha=0.55, weight="se
     return int(x), int(y), w, h
 
 
+@functools.lru_cache(maxsize=64)
+def _glass_parts(text, px, weight):
+    """What a glass pill is made of, worked out once per name and size: its shape (0..1), its rim (blue-green-red
+    and 0..1), its text with a soft shadow (blue-green-red-alpha) and its drop shadow (0..1, larger than the pill).
+    Only the glass itself, which shows the picture behind it, is made on every frame (glass_tag)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    tw, cap = _text_size(text, weight, px)
+    padx, pady = int(px * 0.72), int(px * 0.5)
+    w, h = tw + 2 * padx, cap + 2 * pady
+    k = 4                                                    # drawn large and scaled down: smooth round ends
+    def capsule(width=0):
+        big = Image.new("L", (w * k, h * k), 0)
+        d = ImageDraw.Draw(big)
+        if width:
+            d.rounded_rectangle((0, 0, w * k - 1, h * k - 1), radius=h * k // 2, outline=255, width=width * k)
+        else:
+            d.rounded_rectangle((0, 0, w * k - 1, h * k - 1), radius=h * k // 2, fill=255)
+        return np.asarray(big.resize((w, h), Image.LANCZOS)).astype(np.float32) / 255.0
+    shape = capsule()
+    lw = max(1, int(round(h / 26)))
+    ring = capsule(lw)
+    inner = capsule(lw * 3) - ring                           # a softer glow just inside the rim
+    ys = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    xs = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    # the rim: bright along the top (light from above), fainter along the bottom; a breath of blue at the left end
+    # and of pink at the right, as the glass buttons on the website have
+    rim_a = ring * (0.95 - 0.6 * ys) + np.clip(inner, 0, 1) * (0.22 - 0.18 * ys)
+    left, right = np.clip(1 - xs / 0.22, 0, 1), np.clip((xs - 0.78) / 0.22, 0, 1)
+    white = np.ones((h, w, 3), np.float32) * 255
+    blue, pink = np.array((255, 190, 120), np.float32), np.array((190, 150, 255), np.float32)
+    rim_c = white * (1 - left - right)[..., None] + blue * left[..., None] + pink * right[..., None]
+    # the text: white, with a soft shadow so it reads over any glass
+    f = font(weight, px)
+    txt = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    top = f.getbbox("H")[1] if f is not None else 0
+    x0 = f.getbbox(text)[0] if f is not None else 0
+    shadow = Image.new("L", (w, h), 0)
+    if f is not None:
+        ImageDraw.Draw(shadow).text((padx - x0, pady - top + max(1, px // 14)), text, font=f, fill=150)
+        shadow = shadow.filter(ImageFilter.GaussianBlur(max(1.0, px / 10)))
+        ImageDraw.Draw(txt).text((padx - x0, pady - top), text, font=f, fill=(255, 255, 255, 255))
+    t = np.asarray(txt).astype(np.float32)
+    sa = np.asarray(shadow).astype(np.float32) / 255.0
+    ta = t[..., 3] / 255.0
+    text_a = ta + sa * (1 - ta)
+    text_c = np.where(text_a[..., None] > 0, (t[..., :3] * ta[..., None]) / np.maximum(text_a[..., None], 1e-6), 0)
+    # the drop shadow: the pill's shape, blurred, a little lower, so the glass floats above the picture
+    s_pad = max(4, h // 3)
+    drop = np.zeros((h + 2 * s_pad, w + 2 * s_pad), np.float32)
+    off = max(1, h // 12)
+    drop[s_pad + off:s_pad + off + h, s_pad:s_pad + w] = shape
+    drop = cv2.GaussianBlur(drop, (0, 0), max(1.0, h / 6)) * 0.38
+    return w, h, shape, rim_c, rim_a, text_c, text_a, drop, s_pad
+
+
+def glass_tag(img, text, x, y, px=None, weight="semibold", anchor="tl"):
+    """A Liquid Glass pill with white text, drawn on the picture (in place), as Apple lays a label over video: the
+    picture behind it blurred, its colours deepened, dimmed just enough for white text, lit from above, with a
+    bright rim and a soft shadow. Made from the picture under it on every frame, so it is never a flat patch.
+    anchor as for tag. Returns its (x, y, width, height)."""
+    px = int(px or max(14, img.shape[1] / 90))
+    w, h, shape, rim_c, rim_a, text_c, text_a, drop, s_pad = _glass_parts(str(text), px, weight)
+    if anchor[1] == "r":
+        x -= w
+    if anchor[0] == "b":
+        y -= h
+    x, y = int(x), int(y)
+    H, W = img.shape[:2]
+    if x < 0 or y < 0 or x + w > W or y + h > H:              # (would be cut off: a plain capsule instead)
+        return tag(img, text, x, y, px=px, weight=weight)
+    # the shadow under the glass
+    sx0, sy0 = max(0, x - s_pad), max(0, y - s_pad)
+    sx1, sy1 = min(W, x + w + s_pad), min(H, y + h + s_pad)
+    dm = drop[sy0 - (y - s_pad):sy1 - (y - s_pad), sx0 - (x - s_pad):sx1 - (x - s_pad)][..., None]
+    roi = img[sy0:sy1, sx0:sx1]
+    roi[:] = (roi * (1 - dm)).astype(np.uint8)
+    # the glass: what is behind it, deeply blurred (taken from a little around it, so its edges blur naturally)
+    m = h
+    gx0, gy0, gx1, gy1 = max(0, x - m), max(0, y - m), min(W, x + w + m), min(H, y + h + m)
+    around = img[gy0:gy1, gx0:gx1]
+    small = cv2.resize(around, (max(2, around.shape[1] // 6), max(2, around.shape[0] // 6)), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), 1.6)
+    g = cv2.resize(small, (around.shape[1], around.shape[0]), interpolation=cv2.INTER_LINEAR)
+    g = g[y - gy0:y - gy0 + h, x - gx0:x - gx0 + w].astype(np.float32)
+    lum = g.mean(axis=2, keepdims=True)
+    g = lum + (g - lum) * 1.35                                # glass deepens the colours behind it
+    g = g * 0.6 + 12.0                                        # a little dimmed, so the white text reads
+    level = float(g.mean())
+    if level > 110.0:                                         # over sky or a bright wall: darker glass, as Apple's
+        g *= 110.0 / level                                    # adapts, so the name always reads
+    ys = np.linspace(0, 1, h, dtype=np.float32)[:, None, None]
+    g = g * (1.14 - 0.24 * ys) + np.clip(1 - ys / 0.45, 0, 1) * 24.0   # lit from above, a soft sheen at the top
+    roi = img[y:y + h, x:x + w]
+    a = shape[..., None]
+    out = roi * (1 - a) + np.clip(g, 0, 255) * a
+    ra = rim_a[..., None]
+    out = out * (1 - ra) + rim_c * ra
+    ta = text_a[..., None]
+    out = out * (1 - ta) + text_c * ta
+    roi[:] = np.clip(out, 0, 255).astype(np.uint8)
+    return x, y, w, h
+
+
+def glass_size(text, px, weight="semibold"):
+    w, h = _glass_parts(str(text), int(px), weight)[:2]
+    return w, h
+
+
 def tag_size(text, px, weight="semibold"):
     tw, cap = _text_size(text, weight, px)
     return tw + 2 * int(px * 0.62), cap + 2 * int(px * 0.42)
@@ -135,8 +243,8 @@ def camera_tag(img, name, corner="tl"):
     m = margin(img)
     px = max(13, int(img.shape[1] / 88))
     if corner == "tr":
-        return tag(img, name, img.shape[1] - m, m, px=px, anchor="tr")
-    return tag(img, name, m, m, px=px)
+        return glass_tag(img, name, img.shape[1] - m, m, px=px, anchor="tr")
+    return glass_tag(img, name, m, m, px=px)
 
 
 def box_tag(img, box, text, colour, dark_text=False):
@@ -195,7 +303,7 @@ def picture_in_picture(base, small, x, y, label=None, radius=None):
             roi[cy:cy + r, cx:cx + r] = (roi[cy:cy + r, cx:cx + r] * cm + under[cy:cy + r, cx:cx + r] * (1 - cm)).astype(np.uint8)
     if label:
         inset = max(6, int(r * 0.6))
-        tag(out, label, x + inset, y + inset, px=max(12, int(W / 96)))
+        glass_tag(out, label, x + inset, y + inset, px=max(12, int(W / 96)))
     return out
 
 
@@ -289,7 +397,7 @@ def stack(top, bottom, width, top_label=None, bottom_label=None, top_note=None, 
         out[y:y + th, gap:gap + tw] = pic
         _round_corners(out, gap, y, tw, th, r, bg)
         if label:
-            tag(out, label, gap + inset, y + inset, px=px)
+            glass_tag(out, label, gap + inset, y + inset, px=px)
     return out
 
 
