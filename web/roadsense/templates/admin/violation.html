@@ -19,11 +19,14 @@ Needs Review
 {{ back(url_for('admin.violations'), 'Violations') }}
 <div class="page-head">
   {% set o = also(v) %}{% set mine_too = o %}
-  <div><h1>{{ kind(v, o, mine=False) }} Violation</h1><p class="num"><span class="rec-id">{{ v.record_id }}</span> &middot; {{ v.detected_at | dt }}</p>{% if mine_too %}
+  <div><h1>{{ kind(v, o, mine=False) }} Violation</h1><p class="head-meta num"><span class="chip"><span class="rec-id">{{ v.record_id }}</span>&nbsp;&middot; {{ v.detected_at | dt }}</span></p>{% if mine_too %}
     <a class="btn btn-sm also-link" href="{{ url_for('admin.violation_detail', vid=o.id) }}">{{ o.type | label }} Record <span class="rec-id">{{ o.record_id }}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.2 5.2 16 12l-6.8 6.8"/></svg></a>{% endif %}</div>
   <span class="chip chip-{{ v.status }}">{{ v.status | label }}</span>
 </div>
 
+{# a clip of both cameras side by side is about 3.5 times as wide as tall: in the photo's column each camera would be
+   small, so it gets the page's whole width, under the photo and the details (media.py reads its size from the file) #}
+{% set wide_clip = clip_wide(v.video_path) %}
 <div class="detail">
   <section class="panel evidence">
     <h2>Photo</h2>
@@ -32,7 +35,7 @@ Needs Review
     {% else %}
       <div class="noimg">{% if v.evidence_removed_at %}Photo and clips deleted on {{ v.evidence_removed_at | dt }} (older than the keep time).{% else %}No photo.{% endif %}</div>
     {% endif %}
-    {% if v.video_path %}
+    {% if v.video_path and not wide_clip %}
       <h2 style="margin-top:1rem">Video</h2>
       <video id="clip" controls preload="metadata" playsinline style="width:100%" src="{{ url_for('admin.clip', vid=v.id) }}"></video>
       <p class="muted">10 seconds around the event.</p>
@@ -64,10 +67,17 @@ Needs Review
     </dl>
   </section>
 </div>
+{% if wide_clip %}
+<section class="panel evidence clip-wide">
+  <h2>Video</h2>
+  <video id="clip" controls preload="metadata" playsinline style="width:100%" src="{{ url_for('admin.clip', vid=v.id) }}"></video>
+  <p class="muted">10 seconds around the event, from both cameras.</p>
+</section>
+{% endif %}
 
 <section class="panel">
   <h2>{{ 'Correct Plate' if v.plate else 'Identify Vehicle' }}</h2>
-  <p class="muted">{% if v.horn_source == 'none' and not v.plate %}If the clip shows who honked, enter the plate. Otherwise, dismiss this record.{% elif v.plate %}If the plate is wrong, enter the right one from the photo or video.{% else %}If you can see the plate in the photo or video, enter it.{% endif %}</p>
+  <p class="muted">{% if v.horn_source == 'none' and not v.plate %}Clip shows who honked? Enter the plate. If not, dismiss.{% elif v.plate %}Wrong plate? Enter the right one from the photo or clip.{% else %}Plate visible in the photo or clip? Enter it.{% endif %}</p>
   <form method="post" action="{{ url_for('admin.set_plate', vid=v.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="field"><label for="plate">Plate Number</label>
@@ -98,21 +108,21 @@ Needs Review
     <div class="review-why"><strong>Why it needs review</strong><p>{{ v.review_reason }}</p></div>
   {% endif %}
   {% if awaiting and v.horn_source == 'none' %}
-    <p class="muted">It won't count against anyone unless you identify the vehicle.</p>
+    <p class="muted">It counts against no one until you identify the vehicle.</p>
   {% elif awaiting and v.type == 'honking' %}
-    <p class="muted">Watch the clip with sound. If the marked vehicle honked, confirm. If not, dismiss.</p>
+    <p class="muted">Play the clip with sound. Confirm if the marked vehicle honked; if not, dismiss.</p>
     <form method="post" action="{{ url_for('admin.confirm_horn', vid=v.id) }}" style="margin-bottom:1rem">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-primary" type="submit">Confirm Horn{% if v.user_id %} and Notify Driver{% endif %}</button>
     </form>
   {% elif awaiting %}
-    <p class="muted">Check that the marked vehicle, the speed{% if v.plate %} and the plate{% endif %} are right, then confirm. Wrong plate? Correct it first.</p>
+    <p class="muted">Check the vehicle, speed{% if v.plate %} and plate{% endif %}, then confirm. Wrong plate? Correct it first.</p>
     <form method="post" action="{{ url_for('admin.confirm_horn', vid=v.id) }}" style="margin-bottom:1rem">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-primary" type="submit">Confirm {{ 'Speed and Plate' if v.type == 'speeding' and v.plate else 'Speed' if v.type == 'speeding' else 'Plate' }}{% if v.user_id %} and Notify Driver{% endif %}</button>
     </form>
   {% endif %}
-  <p class="muted">{% if v.status == 'dismissed' %}Dismissed. It doesn't count, and nothing is sent.{% else %}Wrong detection? Dismiss it. It won't count, and nothing is sent.{% endif %}</p>
+  <p class="muted">{% if v.status == 'dismissed' %}Dismissed. It doesn't count, and nothing is sent.{% else %}Wrong detection? Dismiss it: it won't count, and nothing is sent.{% endif %}</p>
   <form method="post" action="{{ url_for('admin.decide', vid=v.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if v.status != 'dismissed' %}
@@ -165,7 +175,7 @@ Needs Review
 {% endif %}
 <section class="panel">
   <h2>Delete Record</h2>
-  <p class="muted">Deletes the violation, its photo, appeals and message logs. You can undo for {{ undo_seconds }} seconds.</p>
+  <p class="muted">Deletes it with its photo, appeals and messages. You can undo for {{ undo_seconds }} seconds.</p>
   <form method="post" action="{{ url_for('admin.delete_violation', vid=v.id) }}" data-confirm="You can undo for {{ undo_seconds }} seconds." data-confirm-title="Delete {{ v.record_id or v.id }}?" data-confirm-ok="Delete" data-confirm-tone="danger">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-danger" type="submit">{{ trash() }}Delete Violation</button>

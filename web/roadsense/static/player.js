@@ -94,12 +94,12 @@
     var groove = el("div", "gtrack"); groove.appendChild(el("div", "gfillbar"));
     var knob = el("div", "gknob");
     root.appendChild(groove); root.appendChild(knob);
-    var val = 0, held = false, text = null;
-    function show(v) {
+    var val = 0, held = false, text = null, shownV = null, shownT = null;
+    function show(v) {                    /* only what changed is written: the page is not restyled for nothing */
       val = Math.min(max, Math.max(0, v));
-      root.style.setProperty("--v", (val / max).toFixed(4));
-      root.setAttribute("aria-valuenow", String(Math.round(val)));
-      if (text) root.setAttribute("aria-valuetext", text(val));
+      var k = (val / max).toFixed(4);
+      if (k !== shownV) { shownV = k; root.style.setProperty("--v", k); root.setAttribute("aria-valuenow", String(Math.round(val))); }
+      if (text) { var t = text(val); if (t !== shownT) { shownT = t; root.setAttribute("aria-valuetext", t); } }
     }
     function fromPointer(e) {
       var r = root.getBoundingClientRect(), inset = 13, w = r.width - inset * 2;
@@ -139,6 +139,26 @@
      whole page to the screen and only then hands the screen to the video (and on the way out the other way round),
      so for a moment the website itself showed at full-screen size behind it. The sheet hides that moment. Where
      the video is in view, the sheet has a hole for it, so only the page goes dark around it, as in QuickTime. */
+  // The part of the video's picture that is on screen, in the video's own pixels: all of it, or with object-view-box
+  // only a part (the Live Feed's All in One and Plate show one camera of the two side by side). The pictures drawn
+  // from the video (the still held while the window changes size, the one that flies back out of full screen, the
+  // tone sampled under the controls) take that part: with the whole frame, both cameras showed for a moment going
+  // into full screen and coming out, before the video itself was back.
+  function shownPart(media) {
+    var W = media.videoWidth || media.naturalWidth || 0, H = media.videoHeight || media.naturalHeight || 0;
+    var whole = { x: 0, y: 0, w: W, h: H }, v = "";
+    try { v = String(getComputedStyle(media).objectViewBox || media.style.objectViewBox || ""); } catch (e) { return whole; }
+    var m = /^\s*inset\(([^)]*)\)/.exec(v);
+    if (!m || !W || !H) return whole;
+    var p = m[1].split(/\s+round\s+/)[0].trim().split(/\s+/);
+    if (!p.length || p.length > 4) return whole;
+    var q = [p[0], p[1] || p[0], p[2] || p[0], p[3] || p[1] || p[0]];          // top, right, bottom, left
+    var at = function (t, ref) { var n = parseFloat(t) || 0; return /%$/.test(t) ? n * ref / 100 : n; };
+    var top = at(q[0], H), right = at(q[1], W), bottom = at(q[2], H), left = at(q[3], W);
+    var w = W - left - right, h = H - top - bottom;
+    return w > 1 && h > 1 ? { x: left, y: top, w: w, h: h } : whole;
+  }
+
   var fsShade = (function () {
     var s = null, raf = 0, snap = null;
     function make() {
@@ -173,9 +193,10 @@
       c.width = Math.max(1, Math.round(r.width * dpr)); c.height = Math.max(1, Math.round(r.height * dpr));
       var g = c.getContext("2d");
       g.fillStyle = "#0d0f10"; g.fillRect(0, 0, c.width, c.height);
-      var k = Math.min(c.width / media.videoWidth, c.height / media.videoHeight);   // as the video fits its box
-      var w = media.videoWidth * k, h = media.videoHeight * k;
-      try { g.drawImage(media, (c.width - w) / 2, (c.height - h) / 2, w, h); } catch (e) { return false; }
+      var part = shownPart(media);                                               // what is on screen of it
+      var k = Math.min(c.width / part.w, c.height / part.h);                     // as the video fits its box
+      var w = part.w * k, h = part.h * k;
+      try { g.drawImage(media, part.x, part.y, part.w, part.h, (c.width - w) / 2, (c.height - h) / 2, w, h); } catch (e) { return false; }
       c.className = "fs-snap";
       c.style.cssText = "position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height +
                         "px;border-radius:" + radiusOf(around) + "px";
@@ -294,7 +315,7 @@
         return when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
       }
       var r = range();
-      return at === undefined && atLive() ? "Live" : "\u2212" + fmt(r[1] - t);
+      return at === undefined && (followLive || atLive()) ? "Live" : "\u2212" + fmt(r[1] - t);
     }
     function sync() {
       if (live) {
@@ -302,27 +323,41 @@
         // fell behind without choosing to (a stall, a reconnect): back to live, as YouTube does
         if (followLive && !media.paused && !media.seeking && media.readyState >= 3 && r[1] > 0 &&
             r[1] - media.currentTime > 6) { media.currentTime = r[1]; r = range(); d = r[1] - r[0]; }
-        var pinned = followLive && atLive();
-        seekS.set(pinned ? 1000 : d > 0 ? Math.min(1000, (media.currentTime - r[0]) / d * 1000) : 1000);
-        if (!seekS.held()) cur.textContent = label();             // while dragging, the preview time stays
-        var on = atLive() && !media.paused;
-        liveBtn.classList.toggle("on", on);
-        liveBtn.setAttribute("aria-label", on ? "Watching live" : "Go to live");
-        liveBtn.title = on ? "Watching live" : "Go to live";
+        /* Live, as on YouTube: while the person has not paused or rewound, they are watching live, whatever a
+           stall or the stream's pieces arriving a second at a time do to the exact gap (the player catches up by
+           itself past 6 s). It used to need playback within 4 s of hls.js's target, which moves a whole piece at
+           a time: a small stall left it 4 to 6 s behind, still following live but with the dot grey. */
+        var on = !media.paused && (followLive || atLive());
+        seekS.set(on || followLive ? 1000 : d > 0 ? Math.min(1000, (media.currentTime - r[0]) / d * 1000) : 1000);
+        if (!seekS.held()) put(cur, label());                     // while dragging, the preview time stays
+        if (on !== wasOn) {
+          wasOn = on;
+          liveBtn.classList.toggle("on", on);
+          liveBtn.setAttribute("aria-label", on ? "Watching live" : "Go to live");
+          liveBtn.title = on ? "Watching live" : "Go to live";
+        }
         return;
       }
       var dd = duration();
       seekS.set(dd ? media.currentTime / dd * 1000 : 0);
-      cur.textContent = fmt(media.currentTime); dur.textContent = fmt(dd);
+      put(cur, fmt(media.currentTime)); put(dur, fmt(dd));
     }
+    var wasOn = null;
+    function put(node, text) { if (node.textContent !== text) node.textContent = text; }
     seekS.describe(function () {
       if (!live) return fmt(media.currentTime) + " of " + fmt(duration());
       var r = range();
-      return atLive() ? "Live" : fmt(r[1] - media.currentTime) + " behind live";
+      return (followLive || atLive()) ? "Live" : fmt(r[1] - media.currentTime) + " behind live";
     });
     /* a live feed keeps growing while it is paused, so the scrubber is redrawn even then */
     if (live) setInterval(function () { if (media.paused) sync(); }, 1000);
-    function loop() { sync(); raf = media.paused ? 0 : requestAnimationFrame(loop); }
+    /* A clip's scrubber moves on every frame of the screen; a live feed's shows the clock to the second and its
+       knob stays at the end, so four times a second is plenty (on a 165 Hz screen, every frame was 40 times that) */
+    function loop() {
+      sync();
+      if (media.paused) { raf = 0; return; }
+      raf = live ? setTimeout(function () { requestAnimationFrame(loop); }, 250) : requestAnimationFrame(loop);
+    }
     function toggle() {
       if (media.paused || media.ended) { var p = media.play(); if (p && p.catch) p.catch(function () {}); }
       else { if (live) followLive = false; media.pause(); }        /* paused by the person: it stays where it is */
@@ -453,7 +488,8 @@
         if (now < quietUntil) return;
         var vr = media.getBoundingClientRect(), br = bar.getBoundingClientRect();
         if (!vr.width || !vr.height) return;
-        try { cx.drawImage(media, 0, 0, 64, 36); } catch (e) { return; }
+        var part = shownPart(media);                // the picture behind the controls is the part on screen
+        try { cx.drawImage(media, part.x, part.y, part.w, part.h, 0, 0, 64, 36); } catch (e) { return; }
         var y0 = Math.max(0, Math.floor((br.top - vr.top) / vr.height * 36)), y1 = Math.min(36, Math.ceil((br.bottom - vr.top) / vr.height * 36));
         var x0 = Math.max(0, Math.floor((br.left - vr.left) / vr.width * 64)), x1 = Math.min(64, Math.ceil((br.right - vr.left) / vr.width * 64));
         if (x1 <= x0 || y1 <= y0) return;
@@ -485,13 +521,14 @@
     return bar;
   }
 
-  // The video's current picture, fixed over the whole window above everything (the black sheet included), shown the
-  // way the video shows it (contained, on the same dark ground). Null when there is no picture yet.
+  // The video's current picture (the part of it on screen), fixed over the whole window above everything (the black
+  // sheet included), shown the way the video shows it (contained, on the same dark ground). Null when there is no
+  // picture yet.
   function stillFrame(media) {
     if (!media || !media.videoWidth) return null;
-    var c = document.createElement("canvas"), k = Math.min(1, 1920 / media.videoWidth);
-    c.width = Math.round(media.videoWidth * k); c.height = Math.round(media.videoHeight * k);
-    try { c.getContext("2d").drawImage(media, 0, 0, c.width, c.height); } catch (e) { return null; }
+    var part = shownPart(media), c = document.createElement("canvas"), k = Math.min(1, 1920 / part.w);
+    c.width = Math.max(1, Math.round(part.w * k)); c.height = Math.max(1, Math.round(part.h * k));
+    try { c.getContext("2d").drawImage(media, part.x, part.y, part.w, part.h, 0, 0, c.width, c.height); } catch (e) { return null; }
     c.className = "fs-fly"; c.setAttribute("aria-hidden", "true");
     c.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;background:#000;" +
                       "z-index:2147483647;pointer-events:none;border-radius:0";

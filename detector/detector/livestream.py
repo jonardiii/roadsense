@@ -125,7 +125,10 @@ class LiveStream:
         if self.size is None:
             ih, iw = image.shape[:2]
             self.size = (iw // 2 * 2, ih // 2 * 2)
-        small = self._fit(image)
+        # kept as YUV 4:2:0, the encoder's own format: half the memory of BGR (the few seconds kept of a 1636 x 1854
+        # live picture took about 600 MB, on a laptop with 8 GB) and half the bytes through the pipe, and ffmpeg
+        # no longer converts every picture itself (a third less of its processor time, measured)
+        small = cv2.cvtColor(self._fit(image), cv2.COLOR_BGR2YUV_I420)
         with self._frames_lock:
             self._frames.append((t, small))
             keep_s = self.render_delay_s + 4.0
@@ -205,7 +208,7 @@ class LiveStream:
         w, h = self.size
         gop = max(1, int(round(self.fps * self.segment_s)))
         cmd = [self.exe, "-hide_banner", "-loglevel", "error", "-nostdin",
-               "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{self.fps:g}", "-i", "pipe:0",
+               "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", f"{self.fps:g}", "-i", "pipe:0",
                "-f", "s16le", "-ar", str(self.rate), "-ac", "1", "-i", f"tcp://127.0.0.1:{port}?listen=1",
                "-map", "0:v", "-map", "1:a",
                *self._video_args(gop, kind),
@@ -405,12 +408,31 @@ class LiveStream:
         if img is None and frames:
             img = frames[0]
         if img is None or away:
-            card = np.full((h, w, 3), 18, np.uint8)
-            if img is not None:
-                card = (img[1].astype(np.float32) * 0.25).astype(np.uint8)
             # no words in the picture: the web page shows its own "Camera reconnecting" indicator over it
-            return card.tobytes()
+            return (self._dark_card() if img is None else self._dimmed(img[1])).tobytes()
         return img[1].tobytes()
+
+    # A quarter of the light (the pictures are kept as YUV 4:2:0, TV range: black is 16, grey colour is 128)
+    _DIM_Y = np.clip(16 + (np.arange(256) - 16) * 0.25, 0, 255).astype(np.uint8)
+    _DIM_UV = np.clip(128 + (np.arange(256) - 128) * 0.25, 0, 255).astype(np.uint8)
+
+    def _dimmed(self, yuv):
+        h = self.size[1]
+        out = np.empty_like(yuv)
+        out[:h] = cv2.LUT(yuv[:h], self._DIM_Y)
+        out[h:] = cv2.LUT(yuv[h:], self._DIM_UV)
+        return out
+
+    def _dark_card(self):
+        w, h = self.size
+        if getattr(self, "_card", (None,))[0] != (w, h):
+            self._card = ((w, h), cv2.cvtColor(np.full((h, w, 3), 18, np.uint8), cv2.COLOR_BGR2YUV_I420))
+        return self._card[1]
+
+    def as_bgr(self, raw):
+        """A picture as the stream gets it (raw YUV 4:2:0 bytes from _picture), back in BGR: for checks and tests."""
+        w, h = self.size
+        return cv2.cvtColor(np.frombuffer(raw, np.uint8).reshape(h * 3 // 2, w), cv2.COLOR_YUV2BGR_I420)
 
     def _fit(self, img):
         """Scale to the stream's size, keeping the shape (black bars if the camera's shape differs)."""

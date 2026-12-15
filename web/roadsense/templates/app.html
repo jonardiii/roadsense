@@ -662,8 +662,29 @@
         if (who === cur) { aim(cur); run(); return; }
         remember();
       });
+      /* your name, pressed, as a tab is: the lens lifts and starts toward it at once (it carries on down to it on your
+         account's page); let go on it and the click opens your account; let go elsewhere and the lens goes back */
+      if (who) {
+        who.addEventListener('pointerdown', function (e) {
+          if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || calm || sideways()) return;
+          pressed = who; start = { x: e.clientX, y: e.clientY, id: e.pointerId, mouse: false };
+          if (who.classList.contains('lens-left')) { who.classList.remove('lens-left'); leavingWho = false; }
+          LIFT.to = 1; aim(who); run();
+        });
+        who.addEventListener('pointerup', function (e) {
+          if (!start || e.pointerId !== start.id || pressed !== who) return;
+          start = null; pressed = null; LIFT.to = 0; run();              /* (the click that follows opens it) */
+        });
+        who.addEventListener('pointercancel', function (e) {
+          if (!start || e.pointerId !== start.id || pressed !== who) return;
+          start = null; pressed = null; LIFT.to = 0; aim(cur); run();
+        });
+      }
       window.addEventListener('pointerup', function (e) {          /* let go outside the menu without dragging */
-        if (start && e.pointerId === start.id && !nav.contains(e.target)) release({ pointerId: e.pointerId, type: 'pointercancel' });
+        if (start && e.pointerId === start.id && !nav.contains(e.target)) {
+          if (pressed === who) { start = null; pressed = null; LIFT.to = 0; aim(cur); run(); return; }
+          release({ pointerId: e.pointerId, type: 'pointercancel' });
+        }
       });
       window.addEventListener('pageshow', function (e) { if (e.persisted) { dragging = false; start = null; LIFT.to = 0; leavingWho = false; if (who) who.classList.remove('lens-left'); aim(cur); run(); } });
       /* The menu items moved under the lens (the phone menu was scrolled, or the window changed):

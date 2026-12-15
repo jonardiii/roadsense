@@ -84,10 +84,27 @@ class FastPlateOcr:
                 from fast_plate_ocr import LicensePlateRecognizer
             except ImportError as exc:
                 raise RuntimeError('Install the plate reader first: pip install "fast-plate-ocr[onnx]"') from exc
-            recognizer = LicensePlateRecognizer(model, device="cpu")
+            from detector.horn_classifier import light_session_options
+            try:      # two threads, not left spinning between plates (see light_session_options)
+                recognizer = LicensePlateRecognizer(model, device="cpu", sess_options=light_session_options())
+            except TypeError:                                  # an older fast-plate-ocr
+                recognizer = LicensePlateRecognizer(model, device="cpu")
         self.recognizer = recognizer
 
+    # A plate narrower than this is enlarged twice and sharpened before it is read. On plates drawn at the sizes
+    # the cameras see, that read 77% -> 81% of 56-pixel motorcycle plates right, 89% -> 93% at 64 pixels, and car
+    # plates 91% -> 98% at 56 pixels; at 80 pixels and wider it no longer helps (and evening out the contrast, as
+    # EasyOcr's preprocess does, made it worse).
+    SMALL_PLATE_PX = 80
+
+    @staticmethod
+    def sharpen_small(plate_bgr):
+        big = cv2.resize(plate_bgr, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+        return cv2.addWeighted(big, 1.8, cv2.GaussianBlur(big, (0, 0), 1.2), -0.8, 0)
+
     def read(self, plate_bgr):
+        if plate_bgr.shape[1] < self.SMALL_PLATE_PX:
+            plate_bgr = self.sharpen_small(plate_bgr)
         rgb = cv2.cvtColor(plate_bgr, cv2.COLOR_BGR2RGB) if plate_bgr.ndim == 3 else plate_bgr
         pred = self.recognizer.run(rgb, return_confidence=True)[0]
         text = "".join(c for c in str(pred.plate).upper() if c in ALLOWED)

@@ -3,7 +3,8 @@
    data-confirm-title, data-confirm-ok (button label), data-confirm-tone="danger".
    The card grows out of the button that was pressed. Cancel and it shrinks back into that button, the way a sheet
    goes back to where it came from on iOS; on a delete button the trash can's lid, open while the question is asked,
-   then closes again. */
+   then closes again. Delete does the same (the card goes back into the trash can and the lid closes on it), and then
+   the row slides out. */
 (function () {
   "use strict";
   var dlg = null, pending = null, source = null, closing = 0;
@@ -38,11 +39,20 @@
   }
 
   function aimAt(btn) {           // where the card grows from (or goes back to): the middle of the pressed button
-    var card = dlg.firstChild, cr = card.getBoundingClientRect(), from = btn && btn.getBoundingClientRect();
+    // (measured where the card and the button sit at rest: the card may still be growing, the button springing back
+    // from its press)
+    var card = dlg.firstChild, cr = dlg.getBoundingClientRect(),
+        from = btn && btn.getBoundingClientRect && (window.rsRestRect ? window.rsRestRect(btn) : btn.getBoundingClientRect());
     if (from && from.width && cr.width) {
-      card.style.setProperty("--ox", (from.left + from.width / 2 - cr.left).toFixed(0) + "px");
-      card.style.setProperty("--oy", (from.top + from.height / 2 - cr.top).toFixed(0) + "px");
-    } else { card.style.removeProperty("--ox"); card.style.removeProperty("--oy"); }
+      var fx = from.left + from.width / 2, fy = from.top + from.height / 2;
+      card.style.setProperty("--ox", (fx - cr.left).toFixed(0) + "px");
+      card.style.setProperty("--oy", (fy - cr.top).toFixed(0) + "px");
+      // going back, the card goes all the way into the button: its middle ends on the button's middle, and it ends
+      // no bigger than the button (it used to shrink toward it and fade out a little short of it)
+      card.style.setProperty("--bx", (fx - (cr.left + cr.width / 2)).toFixed(1) + "px");
+      card.style.setProperty("--by", (fy - (cr.top + cr.height / 2)).toFixed(1) + "px");
+      card.style.setProperty("--bs", Math.max(0.04, Math.min(from.width / cr.width, from.height / cr.height)).toFixed(3));
+    } else ["--ox", "--oy", "--bx", "--by", "--bs"].forEach(function (k) { card.style.removeProperty(k); });
   }
   function lid(btn, open) {
     if (!btn) return;
@@ -64,18 +74,27 @@
     if (f) f();
   }
 
+  // The card is gone into the button by 330 ms. The lid starts to close at 170 ms (as the card arrives) and takes
+  // .55 s on a bouncy spring: shut by about 330 ms, its little bounce over by about 540 ms.
+  var LID_AT = 170, CARD_GONE = 330, LID_LANDED = 560;
   function finish(answer) {
     if (!pending) return;
     var done = pending, btn = source; pending = null; source = null;
     if (answer && !calm && btn && btn.isConnected) {
       // yes: the chosen button lights up and the card goes back into the button it came from (Deactivate, Reactivate,
-      // Delete...), as it does for Cancel; the button gives a small bob as it takes it, and the form is sent. A delete
-      // keeps its lid open: the row or the page goes into the can next.
+      // Delete...), as it does for Cancel; the button gives a small bob as it takes it, and the form is sent.
       dlg._ok.classList.add("rs-chosen");
       aimAt(btn);
       dlg.classList.remove("open"); dlg.classList.add("closing");
-      then = function () { if (!btn.querySelector(".trash")) bob(btn); done(true); };
-      closing = setTimeout(shut, 330);
+      if (btn.querySelector(".trash")) {
+        // a delete: the trash can's lid closes on the card as it arrives, the same move as Cancel, and only once the
+        // lid has landed does the row slide out (or the page go back to its list)
+        setTimeout(function () { lid(btn, false); }, LID_AT);
+        then = function () { setTimeout(function () { done(true); }, LID_LANDED - CARD_GONE); };
+      } else {
+        then = function () { bob(btn); done(true); };
+      }
+      closing = setTimeout(shut, CARD_GONE);
       return;
     }
     if (answer && !calm) {
@@ -87,15 +106,15 @@
     }
     if (answer || calm || !btn || !btn.isConnected) {
       shut();
-      if (!answer) lid(btn, false);
+      lid(btn, false);                    // (yes or no, the lid does not stay open)
       done(answer);
       return;
     }
     // no: the card shrinks back into the button it came from; the lid closes as it arrives
     aimAt(btn);
     dlg.classList.remove("open"); dlg.classList.add("closing");
-    setTimeout(function () { lid(btn, false); }, 170);
-    closing = setTimeout(function () { shut(); try { btn.focus({ preventScroll: true }); } catch (e) {} }, 330);
+    setTimeout(function () { lid(btn, false); }, LID_AT);
+    closing = setTimeout(function () { shut(); try { btn.focus({ preventScroll: true }); } catch (e) {} }, CARD_GONE);
     done(false);
   }
 
@@ -240,6 +259,11 @@
       tone: form.getAttribute("data-confirm-tone") || "",
       btn: e.submitter || form.querySelector("[type=submit]"),
       fromEl: form
-    }).then(function (yes) { if (yes) leave(form, e.submitter || form.querySelector("[type=submit]"), function () { form.submit(); }); });
+    }).then(function (yes) { if (yes) leave(form, e.submitter || form.querySelector("[type=submit]"), function () { keepPlace(); form.submit(); }); });
   }, true);
+  // The list comes back scrolled to where it was. (glass.js notes the place when the form is first sent, but that
+  // note lasts 15 seconds, and the question may have been on the screen for longer.)
+  function keepPlace() {
+    try { sessionStorage.setItem("roadsense-keep-scroll", JSON.stringify({ at: location.pathname + location.search, y: window.scrollY, t: Date.now() })); } catch (e) {}
+  }
 })();

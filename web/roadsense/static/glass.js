@@ -30,16 +30,44 @@
     return "light";                                                  // the page itself is white
   }
 
-  var queued = false;
+  // Only the controls on screen (and just off it) are read: a long list has hundreds of buttons, and reading what is
+  // behind each one on every frame of a scroll made scrolling heavy. A control coming into view is read as it does.
+  var queued = false, onScreen = null, toneIO = null;
+  if ("IntersectionObserver" in window && "Set" in window) {
+    onScreen = new Set();
+    toneIO = new IntersectionObserver(function (entries) {
+      var came = false;
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { onScreen.add(en.target); came = true; } else onScreen.delete(en.target);
+      });
+      if (came) retoneSoon();
+    }, { rootMargin: "160px 0px" });
+  }
+  function watchTones(root) {
+    if (!toneIO || !root || root.nodeType !== 1) return;
+    var list = root.matches(SELECTOR) ? [root] : [];
+    list = list.concat(Array.prototype.slice.call(root.querySelectorAll(SELECTOR)));
+    for (var i = 0; i < list.length; i++) if (!list[i]._toned) { list[i]._toned = true; toneIO.observe(list[i]); }
+  }
   function retone() {
     queued = false;
-    var els = document.querySelectorAll(SELECTOR);
+    var els = onScreen ? Array.from(onScreen) : document.querySelectorAll(SELECTOR);
     for (var i = 0; i < els.length; i++) {
+      if (!els[i].isConnected) { if (onScreen) onScreen.delete(els[i]); continue; }
       var t = toneBehind(els[i]);
       if (t && els[i].getAttribute("data-tone") !== t) els[i].setAttribute("data-tone", t);
     }
   }
   function queue() { if (!queued) { queued = true; window.requestAnimationFrame(retone); } }
+  var retoneSoon = queue;           // (the name "queue" is taken again further down, for the refraction maps)
+  function startTones() {
+    if (!toneIO) return;
+    watchTones(document.body);
+    new MutationObserver(function (records) {
+      records.forEach(function (r) { for (var i = 0; i < r.addedNodes.length; i++) watchTones(r.addedNodes[i]); });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startTones); else startTones();
 
   // Light or dark was switched without reloading: every tone read before is stale (a button that sat on a dark panel
   // now sits on a light one). Forget them all and read again once the new colours are drawn, and once more when the
@@ -62,7 +90,7 @@
   // A press sends a wave of light out from the point of contact: on every button, the sidebar's tabs and the
   // appearance choices alike. A tab or a choice does not clip what is inside it (a tab's icon drives off past its
   // edge), so its wave gets a clipping layer of the same rounded shape: the light never spills onto the glass around.
-  var RIPPLE = BUTTONS + ", .side nav a, .appearance button";
+  var RIPPLE = BUTTONS + ", .side nav a, .appearance button, .camview button";
   document.addEventListener("pointerdown", function (e) {
     var b = e.target.closest ? e.target.closest(RIPPLE) : null;
     if (!b || e.button || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -78,8 +106,13 @@
       host.setAttribute("aria-hidden", "true");
       b.appendChild(host);
     }
+    // (never part of the button's layout, whatever the button: in a record's pill it once sat as one more item and
+    // pushed the row's other columns aside; and gone even if no animation plays on it, or it would stay there)
+    w.style.position = "absolute";
     host.appendChild(w);
-    w.addEventListener("animationend", function () { (host === b ? w : host).remove(); });
+    var gone = function () { (host === b ? w : host).remove(); };
+    w.addEventListener("animationend", gone);
+    setTimeout(gone, 1200);
   }, { passive: true });
 
   // Receding chrome: scrolling down tucks the bar away, scrolling up brings it back.
@@ -226,6 +259,9 @@
     if (calm || e.button) return;
     var el = e.target.closest ? e.target.closest(PRESS) : null;
     if (!el || el.disabled) return;
+    // your name in the sidebar is a row of the menu, as the tabs above it: no jelly that swells and follows the
+    // pointer (the tabs have none; the sliding lens is their glass). On a phone it is a round button: it keeps it.
+    if (el.classList.contains("who-pill") && el.closest(".side-foot") && !(window.matchMedia && matchMedia("(max-width: 900px)").matches)) return;
     // a press inside a dropdown's open list belongs to the list's own pill (select.js), not to the field
     if (el.tagName === "SELECT" && (e.target.closest("option") || el.matches(":open"))) return;
     var p = pressState(el);
@@ -281,6 +317,8 @@
   };
 
   // Opening a page: remember where the click was, so the new page can grow out of that spot (see base.html)
+  var leaving = null;          // the page being opened: a second click on the same link meanwhile is a double-click
+  window.addEventListener("pageshow", function () { leaving = null; });
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest ? e.target.closest("a[href]") : null;
@@ -290,6 +328,10 @@
       if (pubCard()) try { sessionStorage.setItem("roadsense-home", JSON.stringify({ t: Date.now() })); } catch (err) {}
       return;
     }
+    // it is already opening: the second click would start it again, cutting its zoom short
+    if (leaving && leaving.href === a.href && Date.now() - leaving.t < 1500) { e.preventDefault(); return; }
+    var going = a.href;     // (only once nothing else has kept the link from opening)
+    setTimeout(function () { if (!e.defaultPrevented) leaving = { href: going, t: Date.now() }; }, 0);
     var r = a.getBoundingClientRect();
     try {
       if (CROSS_VT && !calm && document.querySelector(".main")) {
@@ -410,6 +452,8 @@
   window.addEventListener("pageswap", function (e) {
     if (!e.viewTransition) return;
     e.viewTransition.ready.catch(function () {});        // a change that is let through plainly is not an error
+    e.viewTransition.finished.catch(function () {});     // (nor one cut short by a second click)
+    if (e.viewTransition.updateCallbackDone) e.viewTransition.updateCallbackDone.catch(function () {});
     var k = null, act = e.activation, dest = null;
     try { k = JSON.parse(sessionStorage.getItem("roadsense-vt") || "null"); } catch (err) {}
     try { if (act && act.entry && act.entry.url) { var u = new URL(act.entry.url); dest = u.pathname + u.search; } } catch (err) {}
@@ -632,6 +676,22 @@
   // right behind it) and follows it every frame: its place, its spring as it grows open, its fade as it closes.
   // While it is there the list itself is clear (select.rf-ghost in style.css), and this layer is the glass.
   var ghost = null, ghostFor = null, ghostRaf = 0;
+  // and as it opens, the list leaves its field on a neck of the same glass that thins and breaks (liquid.js); as it
+  // closes, the neck forms again while the list goes back into the field
+  var listNeck = null, openedAt = 0;
+  function neckTo(select, b) {
+    if (!window.RSLiquid || calm) return;
+    if (!listNeck) listNeck = window.RSLiquid.layer("lq-list");
+    // (the field where it rests: pressed, it swells and springs back, and its edge would run over the neck)
+    var f = window.rsRestRect ? window.rsRestRect(select) : select.getBoundingClientRect();
+    var now = performance.now(), open = select.matches(":open"), k;
+    if (!openedAt) openedAt = now;
+    if (open) k = window.RSLiquid.ease((now - openedAt) / 520);
+    else k = 0.9 * Math.sin(Math.PI * Math.max(0, Math.min(1, 1 - b.op)));
+    listNeck.draw([{ a: { left: f.left, top: f.top, right: f.right, bottom: f.bottom },
+                     b: { left: b.r.left, top: b.r.top, right: b.r.right, bottom: b.r.bottom }, k: k }]);
+    listNeck.el.style.opacity = open ? "1" : String(Math.min(1, b.op * 1.5 + 0.2));
+  }
   function listBox(select) {
     var ref = select.querySelector(".sel-ref");
     if (!ref || !ref.offsetWidth) return null;
@@ -654,10 +714,13 @@
     var bf = "";
     try { bf = getComputedStyle(select, "::picker(select)").getPropertyValue("--list-blur"); } catch (e) {}
     st.setProperty("--rf", mapFor(Math.round(b.w), Math.round(b.h), 24, parseFloat(bf) || 28));
+    neckTo(select, b);
     ghostRaf = requestAnimationFrame(followList);
   }
   function endGhost() {
     cancelAnimationFrame(ghostRaf); ghostRaf = 0;
+    if (listNeck) listNeck.hide();
+    openedAt = 0;
     if (ghostFor) ghostFor.classList.remove("rf-ghost");
     ghostFor = null;
     if (ghost && ghost.matches(":popover-open")) ghost.hidePopover();
@@ -790,7 +853,7 @@
 
   // The light on the glass follows the pointer: every glass surface, not only the buttons.
   var LIT = BUTTONS + ", .gseg, .gbar > .gbtn, .gbig, .cal-nav, .chip, .status, .side, .flash, .banner, .rs-confirm-card, .cal, .review-why, " +
-            ".appearance, .side nav a, .sw, .public-top, .pk-row, .faceid-note, select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=hidden])";
+            ".appearance, .camview, .side nav a, .sw, .public-top, .pk-row, .faceid-note, select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=hidden])";
   document.addEventListener("pointermove", function (e) {
     // the piece under the pointer and the glass it sits on (a menu item and the sidebar) both follow it
     var b = e.target.closest ? e.target.closest(LIT) : null;

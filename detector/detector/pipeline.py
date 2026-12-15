@@ -43,7 +43,10 @@ class NullPlateReader:
     def last_box(self, track_id):
         return None
 
-    def visible(self, track_id):
+    def visible(self, track_id, now_box=None):
+        return None
+
+    def visible_close(self, track_id, now_box=None):
         return None
 
     def forget(self, track_id):
@@ -65,7 +68,9 @@ class Pipeline:
         self.clips = clips      # ClipRecorder or None: a short video is sent with each violation
         self._stamp = 0.0
         self.parked_after_s = parked_after_s   # 0 = never treat a vehicle as parked
-        self.photo_layout = "pip"              # live_layout: "stack" puts the plate camera's view above the photo
+        self.photo_layout = "pip"              # clip_layout: "all" the speed camera's photo alone (All in One), "stack"
+                                               # the plate camera's view above it, otherwise its close-up in a corner
+        self.camera_names = False              # two cameras: each picture is named (run_detector sets it)
         self._stills = []   # places where a vehicle has stayed: {box, first seen, last seen}
         self._stills_pruned = 0.0
         self.speed_limit_kmh = speed_limit_kmh
@@ -570,7 +575,9 @@ class Pipeline:
         With `ref` (the vehicle's pass) the photo is not finished here: what is returned makes it when the record is
         sent, so a speeding and a honking of the same pass are both named on it, in the order they happened
         ("SPEEDING AND HONKING"). `order_t` is the record's own time, which decides that order."""
-        if getattr(self, "photo_layout", "pip") != "stack":
+        # the cameras are named only when there are two to tell apart on it (one camera finds, measures and reads
+        # plates; All in One is the speed camera's photo alone)
+        if getattr(self, "photo_layout", "pip") not in ("stack", "all", "main") and getattr(self, "camera_names", False):
             ev.camera_tag(img, ev.MAIN_CAMERA)
         img = self._close_up(img, track_id, at)
         meta = [ev.when(ts if ts else datetime.now().timestamp())]
@@ -680,6 +687,8 @@ class Pipeline:
     def _close_up(self, img, track_id, at=None):
         """With a plate camera: its best close-up of the vehicle in a corner of the photo; without one (a horn with
         no vehicle, or a vehicle it did not see), its whole picture from the same moment `at`."""
+        if getattr(self, "photo_layout", "pip") in ("all", "main"):
+            return img      # All in One: the speed camera's photo, its plate on it whichever camera read it
         view = getattr(self.plates, "close_view", lambda _t: None)(track_id) if track_id is not None else None
         if getattr(self, "photo_layout", "pip") == "stack":
             return self._stacked_photo(img, view, at)
@@ -710,7 +719,8 @@ class Pipeline:
                 return ev.stack(top, img, img.shape[1], ev.PLATE_CAMERA, ev.MAIN_CAMERA)
         except Exception:  # noqa: BLE001 - the wide photo alone
             log.exception("Could not put the plate camera's picture above the photo")
-        ev.camera_tag(img, ev.MAIN_CAMERA)
+        if getattr(self, "camera_names", False):
+            ev.camera_tag(img, ev.MAIN_CAMERA)
         return img
 
     def _kind(self, track_id):

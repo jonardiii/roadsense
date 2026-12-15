@@ -202,7 +202,7 @@ class TwoCamerasTogether(unittest.TestCase):
         sender, cam, script = self.run_both(every_n=2, only_when_needed=True)
         self.assertEqual(sender.sent[0][0]["plate"], "ABC1234")
         self.assertGreater(cam.stats.get("skipped", 0), 0)           # (frames with no vehicle there were skipped)
-        self.assertLess(cam.tracker.calls, len(script))
+        self.assertLess(cam.stats["frames"], len(script))
 
     def test_nothing_is_searched_without_a_vehicle_where_it_looks(self):
         reader = PlateReader(FakeDetector(plate_w=80), FakeOcr([("ABC1234", 0.93)]), every_n_frames=1,
@@ -222,10 +222,11 @@ class TwoCamerasTogether(unittest.TestCase):
         log.add(2.0, [Detection(2, (0.6 * w, 0.6 * h, 0.8 * w, 0.8 * h), 0.9, 2, "car")])   # a car in its view
         cam.step(log, 0.0, img)
         cam.step(log, 1.0, img)
-        self.assertEqual(tracker.calls, 0)
+        self.assertEqual(cam.stats["frames"], 0)
         self.assertIsNotNone(cam.live_picture()[0])                   # the live feed still has its picture
         cam.step(log, 2.0, img)
-        self.assertEqual(tracker.calls, 1)
+        self.assertEqual(cam.stats["frames"], 1)
+        self.assertEqual(tracker.calls, 0)                            # (no vehicle detection on the plate camera)
 
     def test_a_failed_match_is_tried_less_and_less_often(self):
         reader = PlateReader(FakeDetector(plate_w=80), FakeOcr([("ABC1234", 0.93)]))
@@ -255,6 +256,69 @@ class TwoCamerasTogether(unittest.TestCase):
         self.assertTrue(cam.step(log, 1.0, img))
         self.assertEqual(cam.stats["linked"], 0)
         self.assertEqual(reader.reads(1) + reader.reads(2), 0)
+
+
+class PlateCameraPicture(unittest.TestCase):
+    """The plate camera's live picture (and so the violation's video): only the plate, boxed with its reading; the
+    vehicle is boxed and numbered on the speed camera, not here."""
+
+    def test_only_the_plate_is_boxed(self):
+        class Reader:
+            def visible_close(self, wid):
+                return ((300, 420, 420, 470), "ABC1234", 0.91) if wid == 3 else None
+        cam = PlateCamera("unused", None, Reader())
+        img = np.full((720, 1280, 3), 40, np.uint8)
+        places = [(3, (200, 150, 600, 520)), (4, (700, 150, 1100, 520))]   # vehicle #3 with its plate read, #4 not
+        out = cam._draw(img, places)
+        changed = np.any(out != img, axis=2)
+        ys, xs = np.nonzero(changed)
+        self.assertTrue(changed.any())
+        # everything drawn sits on and around the plate (its box and its reading), nowhere along the vehicle's edges
+        self.assertFalse(changed[150:160, 200:600].any())            # the car's top edge
+        self.assertFalse(changed[150:520, 700:1100].any())           # the vehicle with no plate read
+        self.assertGreaterEqual(xs.min(), 230)
+        self.assertLessEqual(xs.max(), 520)
+
+
+class OnlyPlatesOnThePlateCamera(unittest.TestCase):
+    """No vehicle detection on the plate camera: the main camera's vehicles are placed on its picture."""
+
+    def setUp(self):
+        self.cam = PlateCamera("unused", None, None)
+        self.shape = (720, 1280, 3)
+        # the plate camera sees the middle of a 1280 x 720 main picture, twice as close
+        self.cam.H = view_from_area([0.25, 0.25, 0.75, 0.75], self.shape, self.shape)
+
+    def test_a_vehicle_is_placed_where_the_plate_camera_sees_it(self):
+        places = self.cam._places([(7, (480, 300, 640, 420))], self.shape)
+        self.assertEqual(len(places), 1)
+        tid, (x1, y1, x2, y2) = places[0]
+        self.assertEqual(tid, 7)
+        # (480..640, 300..420) on the main picture is (320..640, 240..480) here, a little wider and longer below
+        self.assertTrue(280 <= x1 <= 320 and 640 <= x2 <= 690 and 220 <= y1 <= 240 and 480 <= y2 <= 520, places)
+
+    def test_outside_its_view_or_two_in_one_place_are_left_out(self):
+        outside = (10, 10, 200, 120)                                         # top left of the main picture
+        self.assertEqual(self.cam._places([(1, outside)], self.shape), [])
+        twins = [(1, (480, 300, 640, 420)), (2, (490, 305, 650, 425))]       # two vehicles in about the same place
+        self.assertEqual(self.cam._places(twins, self.shape), [])
+        apart = [(1, (330, 300, 470, 420)), (2, (700, 300, 840, 420))]
+        self.assertEqual([t for t, _ in self.cam._places(apart, self.shape)], [1, 2])
+
+    def test_without_the_views_matched_only_a_lone_vehicle_is_read_on_the_whole_picture(self):
+        self.cam.H = None
+        self.assertEqual(self.cam._places([(5, (1, 2, 3, 4))], self.shape), [(5, (0, 0, 1280, 720))])
+        self.assertEqual(self.cam._places([(5, (1, 2, 3, 4)), (6, (5, 6, 7, 8))], self.shape), [])
+
+    def test_the_vehicle_is_placed_at_the_moment_of_the_plate_cameras_picture(self):
+        log = TrackLog()
+        log.add(1.0, [Detection(1, (100, 0, 200, 50), 0.9, 2, "car")])
+        log.add(1.1, [Detection(1, (130, 0, 230, 50), 0.9, 2, "car")])     # 30 px in a tenth of a second
+        mid = log.around(1.05, 0.35)
+        self.assertAlmostEqual(mid[0][1][0], 115.0)
+        ahead = log.around(1.15, 0.35)                                     # a little after the last frame
+        self.assertAlmostEqual(ahead[0][1][0], 145.0)
+        self.assertIsNone(log.around(3.0, 0.35))
 
 
 class Pictures(unittest.TestCase):
@@ -301,6 +365,47 @@ class Pictures(unittest.TestCase):
         a, b = compose(main, plate, "stack", width=1600), compose(main, plate, "stack", width=1600)
         self.assertFalse(np.shares_memory(a, b))                          # a new picture each time (the stream keeps them)
 
+    def test_side_by_side_half_each_nothing_covered(self):
+        # the plate camera as large as the wide one (in a corner it was small), the picture still wide like the player
+        main = np.zeros((1296, 2304, 3), np.uint8)
+        main[400:900, 800:1500] = (0, 0, 255)                             # something red in the middle of the wide view
+        plate = np.zeros((1296, 2304, 3), np.uint8)
+        plate[..., 1] = 200                                               # the plate camera: green
+        out = compose(main, plate, "side", width=1600)
+        th, gap = 900, max(8, 1600 // 90) // 2 * 2
+        self.assertEqual(out.shape, (th + 2 * gap, 2 * 1600 + 3 * gap, 3))
+        self.assertLess(abs(out.shape[0] * out.shape[1] - 2304 * 1296) / (2304 * 1296), 0.02)   # the pixels of one picture
+        left = out[gap:gap + th, gap:gap + 1600]
+        right = out[gap:gap + th, 2 * gap + 1600:2 * gap + 3200]
+        self.assertGreater(left[300:600, 600:1000, 2].mean(), 250)       # the wide view on the left, its middle uncovered
+        self.assertEqual(int(left[300:600, 1100:1500].max()), 0)          # no corner picture over it
+        self.assertGreater(right[100:800, 100:1500, 1].mean(), 190)      # the plate camera on the right, the same size
+        self.assertGreater(int(out[gap + 15:gap + 50, gap + 15:gap + 150].max()), 200)                # "SPEED AND VEHICLE CAMERA"
+        self.assertGreater(int(out[gap + 15:gap + 50, 2 * gap + 1600 + 15:2 * gap + 1750].max()), 200)  # "PLATE CAMERA"
+        self.assertEqual(tuple(int(v) for v in out[1, 1]), (16, 15, 13))  # the tiles sit on the player's black
+        self.assertEqual(tuple(int(v) for v in out[gap, 2 * gap + 1600]), (16, 15, 13))   # rounded corners
+        self.assertEqual(int(out[gap + th // 2, gap + 1600 + gap // 2].max()), 16)        # the gap between the two
+        self.assertEqual(int(main[:, :, 1].max()), 0)                     # the camera's picture is untouched
+        # while the plate camera has no picture yet: the same size (a live stream cannot change size), and it says so
+        waiting = compose(main, None, "side", width=1600)
+        self.assertEqual(waiting.shape, out.shape)
+        mid = 2 * gap + 1600 + 800
+        self.assertGreater(int(waiting[gap + th // 2 - 20:gap + th // 2 + 20, mid - 200:mid + 200].max()), 200)
+        dim = compose(main, plate, "side", note="reconnecting", width=1600)
+        self.assertLess(dim[gap + 100:gap + 300, 2 * gap + 1700:2 * gap + 2100, 1].mean(), 120)   # an old picture is dimmed
+        a, b = compose(main, plate, "side", width=1600), compose(main, plate, "side", width=1600)
+        self.assertFalse(np.shares_memory(a, b))                          # a new picture each time (the stream keeps them)
+
+    def test_side_by_side_is_the_default_with_two_cameras(self):
+        from detector.config import Config
+        import inspect
+        self.assertEqual(Config().live_layout, "side")
+        self.assertEqual(inspect.signature(compose).parameters["layout"].default, "side")
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "run_detector.py")) as f:
+            src = f.read()
+        self.assertIn("cfg.live_layout not in LAYOUTS", src)
+        self.assertIn('LAYOUTS = ("side", "stack", "pip", "plate", "all", "main")', src)
+
     def test_a_close_up_of_another_shape_fills_its_tile(self):
         from detector.stamp import fill_tile
         crop = np.full((500, 300, 3), 220, np.uint8)                      # a tall close-up of one vehicle
@@ -316,7 +421,7 @@ class Pictures(unittest.TestCase):
         green = np.zeros((1296, 2304, 3), np.uint8)
         green[..., 1] = 255
         me = SimpleNamespace(plates=SimpleNamespace(close_view=lambda t: None), photo_layout="stack",
-                             plate_view=lambda at: green if abs(at - 100.0) < 1 else None)
+                             plate_view=lambda at: green if abs(at - 100.0) < 1 else None, camera_names=True)
         me._stacked_photo = lambda img, view, at: P._stacked_photo(me, img, view, at)
         photo = np.zeros((1296, 2304, 3), np.uint8)
         out = P._close_up(me, photo, None, 100.0)
@@ -327,6 +432,9 @@ class Pictures(unittest.TestCase):
         alone = P._close_up(me, photo.copy(), None, 500.0)                # nothing from the plate camera then
         self.assertEqual(alone.shape, photo.shape)
         self.assertGreater(int(alone[10:80, 10:300].max()), 200)          # the wide photo alone, named
+        me.camera_names = False                                           # one camera: nothing to tell apart
+        one = P._close_up(me, photo.copy(), None, 500.0)
+        self.assertEqual(int(one.max()), 0)                               # no name on it
 
     def test_close_up_on_the_photo(self):
         photo = np.zeros((720, 1280, 3), np.uint8)

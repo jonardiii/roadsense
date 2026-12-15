@@ -4,12 +4,29 @@
    python run_detector.py --config detector_config.json --source clip.mp4 --preview
 """
 import argparse
+import hashlib
+import json
 import logging
 import os
+import signal
 import sys
 import time
 
-import cv2
+# NumPy's maths library (OpenBLAS) starts a thread for every processor thread (20 on the gate laptop) and keeps them
+# waiting busily between calls. The detector does no large sums with it (the models run on the graphics card, or on
+# PyTorch's own threads), so one is enough; with all of them, small sums made on every picture kept the processor
+# busy. Set before NumPy is first imported (by OpenCV below).
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
+# Run by run_forever.py, the detector is in a process group of its own (a stray Ctrl+C in the terminal does not reach
+# it) and is asked to stop with Ctrl+Break (resilience.stop_child): it then stops as after Ctrl+C, finishing what it
+# is sending and closing the camera. Set before the slow imports, so a stop is heard while they load.
+if os.name == "nt" and hasattr(signal, "SIGBREAK"):
+    def _stop_asked(signum, frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGBREAK, _stop_asked)
+
+import cv2  # noqa: E402
 
 from detector import config as config_mod
 from detector import resilience
@@ -24,7 +41,8 @@ from detector.video import FrameSource
 def draw_raw(out, pipeline):
     """Test mode (show_raw_boxes): everything the model sees that is not a confirmed vehicle, as a thin orange box
     with what it is, how sure the model is, and why it does not count (yet). Confirmed vehicles get their normal
-    green box. Never on evidence photos or clips of violations (those are drawn with `tracks`)."""
+    green box. Never on evidence photos (drawn with `tracks`); the clips are made from the live picture, so the
+    clips recorded while test mode is on show them too."""
     tracker = getattr(pipeline, "tracker", None)
     raw = getattr(tracker, "last_raw", None) or []
     if not raw:
@@ -49,6 +67,7 @@ def draw_raw(out, pipeline):
 def draw_preview(image, pipeline, calibration, tracks=None, focus=None, show_zone=False):
     """The picture with boxes, speeds and plates. With `focus` (a track number) only that vehicle is
     labelled, in red with its own plate box; the others are thin outlines. Used for the evidence photo."""
+    from detector import stamp
     out = calibration.draw(image) if show_zone else image.copy()
     big = getattr(pipeline.plates, "min_vehicle_width", 120)
     if focus is None and tracks is None and getattr(pipeline, "show_raw", False):
@@ -65,48 +84,40 @@ def draw_preview(image, pipeline, calibration, tracks=None, focus=None, show_zon
         if focus is not None:
             # the evidence photo: the vehicle in red with its type and speed on a capsule, its plate boxed, in the
             # same style as the data strip under the photo (stamp.py)
-            from detector import stamp
             cv2.rectangle(out, (x1, y1), (x2, y2), stamp.RED, max(3, out.shape[1] // 600), cv2.LINE_AA)
             text = d.name.capitalize() + (f" \u00b7 {speed:.0f} km/h" if speed is not None else "")
             stamp.box_tag(out, d.box, text, stamp.RED)
-            shown_plate = pipeline.plates.visible(d.track_id)
-            if shown_plate and shown_plate[0] is not None:
-                (px1, py1, px2, py2), plate, conf = shown_plate
-                cv2.rectangle(out, (px1, py1), (px2, py2), stamp.YELLOW, max(2, out.shape[1] // 800), cv2.LINE_AA)
-                pw, ph = stamp.tag_size(plate, max(14, int(out.shape[1] / 80)))
-                below = py2 + 6 + ph <= out.shape[0]
-                stamp.tag(out, f"{plate} \u00b7 {conf:.0%}", px1, py2 + 6 if below else py1 - 6,
-                          px=max(14, int(out.shape[1] / 80)), fg=stamp.LABEL, bg=stamp.YELLOW, alpha=0.95,
-                          anchor="tl" if below else "bl")
+            _draw_plate(out, pipeline, d)
             continue
-        color = (0, 0, 255) if fast else (0, 255, 0)
-        thick = 3 if focus is not None else 2
-        cv2.rectangle(out, (x1, y1), (x2, y2), color, thick)
-        shown_plate = pipeline.plates.visible(d.track_id)
-        label = f"#{d.track_id} {d.name}"
-        if speed is not None:
-            label += f"  {speed:.0f} km/h"
-        # Far-away vehicles get only a thin box. Writing a label on every one makes a crowd unreadable.
-        if focus is not None or (x2 - x1) >= big:
-            cv2.putText(out, label, (x1, max(25, y1 - 8)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 1.0, color, 2, cv2.LINE_AA)
-        if shown_plate and shown_plate[0] is None:
-            # read by the plate camera only: the reading goes under the vehicle's label
-            text = f"{shown_plate[1]} ({shown_plate[2]:.2f})"
-            (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.9, 2)
-            ty = min(out.shape[0] - 6, y2 + th + 10)
-            cv2.rectangle(out, (x1, ty - th - 6), (x1 + tw + 8, ty + 6), (0, 0, 0), -1)
-            cv2.putText(out, text, (x1 + 4, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 200, 0), 2, cv2.LINE_AA)
-        elif shown_plate:
-            # The plate gets its own box, with the reading written on the plate, not on the vehicle.
-            (px1, py1, px2, py2), plate, conf = shown_plate
-            cv2.rectangle(out, (px1, py1), (px2, py2), (255, 200, 0), 3)
-            text = f"{plate} ({conf:.2f})"
-            (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.9, 2)
-            ty = py2 + th + 8 if py2 + th + 14 < out.shape[0] else max(th + 4, py1 - 8)
-            cv2.rectangle(out, (px1, ty - th - 6), (px1 + tw + 8, ty + 6), (0, 0, 0), -1)
-            cv2.putText(out, text, (px1 + 4, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 200, 0), 2, cv2.LINE_AA)
+        # The live picture, in the same style as the evidence photos: a box in green (red when over the limit) and
+        # a capsule with the vehicle's number, kind and speed. Far-away vehicles get only a thin box: a label on
+        # every one makes a crowd unreadable.
+        colour = stamp.RED if fast else stamp.GREEN
+        cv2.rectangle(out, (x1, y1), (x2, y2), colour, max(2, out.shape[1] // 700), cv2.LINE_AA)
+        if (x2 - x1) >= big:
+            text = f"#{d.track_id} {d.name.capitalize()}" + (f" \u00b7 {speed:.0f} km/h" if speed is not None else "")
+            stamp.box_tag(out, d.box, text, colour, dark_text=not fast)
+        # Its plate too, whichever camera read it, so this one picture has every vehicle, its speed and its plate
+        # (All in One, as with one camera; the plate camera's own picture boxes the plates it reads, platecam.py).
+        if getattr(pipeline, "plates_on_main", True):
+            _draw_plate(out, pipeline, d)
     return out
+
+
+def _draw_plate(out, pipeline, d):
+    """A vehicle's plate on the speed camera's picture, with how sure the reading is: boxed where this camera saw
+    it (the box moves with the vehicle), or, read only by the plate camera, in a capsule under the vehicle."""
+    from detector import stamp
+    try:
+        shown = pipeline.plates.visible(d.track_id, d.box)
+    except TypeError:                                   # a reader without the vehicle's place (tests, old readers)
+        shown = pipeline.plates.visible(d.track_id)
+    if not shown:
+        return
+    if shown[0] is not None:
+        stamp.plate_tag(out, shown[0], shown[1], shown[2])
+    else:
+        stamp.plate_under(out, d.box, shown[1], shown[2])
 
 
 def fit_for_screen(image, max_width=1280):
@@ -115,6 +126,77 @@ def fit_for_screen(image, max_width=1280):
     if w <= max_width:
         return image
     return cv2.resize(image, (max_width, int(h * max_width / w)), interpolation=cv2.INTER_AREA)
+
+
+# Each update lists the detector's own files with a fingerprint of each (release_files.json). An update unpacked only
+# in part (one zip of several missed) once left run_detector.py newer than detector\resilience.py, and the detector
+# stopped a few seconds after every start. Now it says at start which files are not the update's.
+RELEASE_FILES = "release_files.json"
+# how the two cameras' pictures are put together (platecam.compose); "all" (All in One) and "main" are the same: the
+# wide camera alone, with every vehicle, its speed and its plate on it
+LAYOUTS = ("side", "stack", "pip", "plate", "all", "main")
+
+
+def release_fingerprint(path):
+    """A file's fingerprint as the update lists it: the same whatever line endings Git or an editor gave the file."""
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()[:16]
+
+
+def release_names(root):
+    """The files an update lists: the two programs and the detector package."""
+    names = ["run_detector.py", "run_forever.py"]
+    for folder, dirs, files in os.walk(os.path.join(root, "detector")):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        names += sorted(os.path.relpath(os.path.join(folder, n), root).replace(os.sep, "/")
+                        for n in files if n.endswith(".py"))
+    return names
+
+
+def write_release_files(root):
+    """Writes the list (when an update is packed): python -c "import run_detector as r; r.write_release_files('.')" """
+    files = {n: release_fingerprint(os.path.join(root, *n.split("/"))) for n in release_names(root)}
+    with open(os.path.join(root, RELEASE_FILES), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"files": files}, f, indent=1, sort_keys=True)
+        f.write("\n")
+
+
+def files_not_from_update(root):
+    """The detector's files that are not the ones of its latest update (older, changed or missing); [] when they all
+    match, or when it cannot be told."""
+    try:
+        with open(os.path.join(root, RELEASE_FILES), encoding="utf-8") as f:
+            want = json.load(f)["files"]
+        items = sorted(want.items())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+    out = []
+    for name, fingerprint in items:
+        try:
+            if release_fingerprint(os.path.join(root, *str(name).split("/"))) != fingerprint:
+                out.append(name)
+        except OSError:
+            out.append(f"{name} (missing)")
+    return out
+
+
+def log_load(load, log, first=False):
+    """How busy the processor is in the log (the laptop, the detector's share of it, its busiest threads). Only for
+    the log: whatever goes wrong here (a helper file older than this one, as when resilience.py had no threads_text)
+    costs the line, never the detector. The first call only starts the counts. Returns the line, or ''."""
+    if load is None:
+        return ""
+    try:
+        seen = load.sample()
+        busiest = load.threads_text() if hasattr(load, "threads_text") else ""
+        if first or not seen:
+            return ""
+        line = resilience.load_text(*seen) + (" " + busiest if busiest else "")
+    except Exception as exc:  # noqa: BLE001 - only for the log
+        log.warning("Could not tell how busy the processor is (%s). Detection is not affected.", exc)
+        return ""
+    log.info(line)
+    return line
 
 
 def main():
@@ -131,6 +213,11 @@ def main():
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     log = logging.getLogger("roadsense")
+    stale = files_not_from_update(os.path.dirname(os.path.abspath(__file__)))
+    if stale:
+        log.warning("These detector files are not the ones of its latest update: %s. An update zip was probably not "
+                    "unpacked: unpack the zips again, the oldest first, over the roadsense-web folder. Until then, "
+                    "parts of the detector may fail.", ", ".join(n.replace("/", os.sep) for n in stale))
 
     def config_error(msg):
         # a mistake in the settings: run_forever.py does not keep restarting the program for this
@@ -145,8 +232,10 @@ def main():
         cfg.source = args.source
     if args.plate_source:
         cfg.plate_source = args.plate_source
-    if cfg.live_layout not in ("pip", "plate", "main", "stack"):
-        config_error(f'live_layout must be "pip", "plate", "main" or "stack", not "{cfg.live_layout}".')
+    if cfg.live_layout not in LAYOUTS:
+        config_error(f'live_layout must be "side", "stack", "pip", "plate" or "all", not "{cfg.live_layout}".')
+    if cfg.clip_layout not in LAYOUTS:
+        config_error(f'clip_layout must be "all", "pip", "side", "stack" or "plate", not "{cfg.clip_layout}".')
     if cfg.plate_cam_area and (len(cfg.plate_cam_area) != 4 or not all(0 <= float(v) <= 1 for v in cfg.plate_cam_area)
                                or cfg.plate_cam_area[0] >= cfg.plate_cam_area[2] or cfg.plate_cam_area[1] >= cfg.plate_cam_area[3]):
         config_error("plate_cam_area must be [x1, y1, x2, y2] as shares of the main picture, between 0 and 1, "
@@ -192,13 +281,13 @@ def main():
     tracker = YoloTracker(cfg.model, cfg.device, cfg.imgsz, cfg.conf, cfg.iou,
                           cfg.vehicle_classes, cfg.tracker, low_light_luma=cfg.low_light_luma,
                           vetter=TrackVetter(cfg.min_report_conf, cfg.min_track_frames, cfg.min_track_move,
-                                             cfg.min_box_px) if cfg.vet_detections else None)
+                                             cfg.min_box_px) if cfg.vet_detections else None, half=cfg.half)
     plate_reader = None
     if cfg.plate_model:
         from detector.plates.ocr import make_ocr
         from detector.plates.reader import PlateDetector, PlateReader
         plate_reader = PlateReader(
-            PlateDetector(cfg.plate_model, cfg.device, conf=cfg.plate_conf),
+            PlateDetector(cfg.plate_model, cfg.device, conf=cfg.plate_conf, half=cfg.half),
             make_ocr(cfg.ocr_engine, gpu=cfg.ocr_gpu), client.plates() or [], cfg.min_plate_confidence,
             cfg.plate_every_n_frames, cfg.max_plate_reads, min_vehicle_width=cfg.min_vehicle_width_px,
             min_plate_width=cfg.min_plate_width_px, min_sharpness=cfg.min_plate_sharpness,
@@ -217,19 +306,28 @@ def main():
             if os.path.isfile(str(cfg.source)) != os.path.isfile(str(cfg.plate_source)):
                 config_error("source and plate_source must both be cameras or both be video files (recorded at the "
                              "same time): their times are compared to tell which vehicle is which.")
-            platecam = PlateCamera(cfg.plate_source,
-                                   YoloTracker(cfg.model, cfg.device, cfg.plate_cam_imgsz, cfg.plate_cam_conf, cfg.iou,
-                                               cfg.vehicle_classes, cfg.tracker, low_light_luma=cfg.low_light_luma),
+            # (no vehicle detection of its own: the main camera's vehicles are placed on its picture, and only
+            # their plates are looked for there; see platecam.py)
+            platecam = PlateCamera(cfg.plate_source, None,
                                    plate_reader, area=cfg.plate_cam_area or None, lag_s=cfg.plate_cam_lag_s,
                                    camera_audio_off=cfg.camera_audio_off, every_n=cfg.plate_cam_every_n,
                                    only_when_needed=cfg.plate_cam_only_when_needed).start()
             log.info("Plate camera on: plates are also read on its closer view (%s).",
                      "a video file" if platecam.is_file else "second stream")
     clips = None
+    clip_alone = cfg.clip_layout in ("all", "main")
     if cfg.clip_enabled:
         from detector.clips import ClipRecorder
+        # with a plate camera, the recordings show what clip_layout says: All in One ("all", the default) is the
+        # speed camera's picture as drawn for the live feed; another layout than the live feed's is made from the
+        # same two pictures, on the clips' thread
+        clip_compose = None
+        if platecam is not None and not clip_alone and cfg.clip_layout != cfg.live_layout:
+            from detector.platecam import compose as _compose
+            clip_compose = lambda picture, extra: _compose(picture, extra[0], cfg.clip_layout, extra[1],  # noqa: E731
+                                                           width=cfg.stack_width)
         clips = ClipRecorder(cfg.clip_before_s, cfg.clip_after_s, cfg.clip_width, cfg.clip_fps,
-                             crf=cfg.clip_crf, quality=cfg.clip_jpeg_quality)
+                             crf=cfg.clip_crf, quality=cfg.clip_jpeg_quality, background=True, compose=clip_compose)
         if clips.ready:
             print(f"Video clips on: {cfg.clip_before_s:g} s before and {cfg.clip_after_s:g} s after each violation.")
         else:
@@ -266,11 +364,35 @@ def main():
     pipeline.speed_tolerance_pct = cfg.speed_tolerance_pct
     pipeline.site_name = cfg.site_name.strip()
     pipeline.show_raw = cfg.show_raw_boxes
+    # the speed camera's picture shows every plate, whichever camera read it (All in One, as with one camera); the
+    # plate camera's own picture boxes the plates it reads
+    pipeline.plates_on_main = True
+    pipeline.camera_names = platecam is not None
     pipeline.horn_once_per_pass = cfg.horn_once_per_pass
-    pipeline.photo_layout = cfg.live_layout if platecam else "pip"
+    # the evidence photo goes with the recordings (both are the violation's evidence): All in One by default
+    pipeline.photo_layout = cfg.clip_layout if platecam else "all"
+    if platecam:
+        # which picture the live feed and the recordings show, said at start: a "pip" left in detector_config.json
+        # once kept the plate camera small in a corner after "side" became the default, and nothing said so
+        shows = {"side": "both cameras side by side, the same size",
+                 "stack": "both cameras the same size, the plate camera above the wide one",
+                 "pip": "the wide camera, with the plate camera small in its corner",
+                 "plate": "the plate camera large, with the wide camera in its corner",
+                 "all": "All in One, the wide camera with every plate on it",
+                 "main": "All in One, the wide camera with every plate on it"}[cfg.live_layout]
+        log.info('Live feed: %s (live_layout "%s"%s).', shows, cfg.live_layout,
+                 '; the website\'s Live Feed shows All in One, Side by Side or Plate' if cfg.live_layout == "side"
+                 else '; "side" lets the website\'s Live Feed show All in One, Side by Side or Plate')
+        records = {"all": "All in One, the wide camera with every vehicle, speed and plate on it",
+                   "main": "All in One, the wide camera with every vehicle, speed and plate on it",
+                   "pip": "the speed camera's picture with the plate camera's close-up in its corner",
+                   "side": "both cameras side by side", "stack": "both cameras, the plate camera on top",
+                   "plate": "the plate camera large, the speed camera in its corner"}[cfg.clip_layout]
+        log.info('Violation recordings and photos: %s (clip_layout "%s").', records, cfg.clip_layout)
     if cfg.show_raw_boxes:
-        log.warning("Test mode: the live feed shows every raw detection in orange with why it does not count "
-                    "(show_raw_boxes). Turn it off when you are done.")
+        log.warning("Test mode: the live feed (and the clips recorded meanwhile) show every raw detection in orange "
+                    "with why it does not count (show_raw_boxes). They are not counted as vehicles. Set "
+                    "\"show_raw_boxes\": false in detector_config.json when you are done.")
     pipeline.photo_drawer = lambda image, tracks, focus: draw_preview(image, pipeline, calibration, tracks, focus, cfg.show_zone)
     listener = None
     if cfg.horn_enabled:
@@ -289,6 +411,8 @@ def main():
                                       or cfg.horn_model_min_score)
                 listener.talk_floor = cfg.horn_talk_floor
                 listener.only_honking = cfg.horn_only_honking
+                listener.listen = cfg.horn_model_listens
+                listener.listen_min_score = cfg.horn_listen_min_score
                 if listener.classifier.head is not None:
                     print(f"Horn layer fine-tuned on horn recordings is on ({cfg.horn_head}).")
                 print(f"Horn sound model on ({cfg.horn_model}): only honking counts"
@@ -304,6 +428,8 @@ def main():
             file_listener.classifier, file_listener.min_score = listener.classifier, listener.min_score
             file_listener.talk_floor = listener.talk_floor
             file_listener.only_honking = getattr(listener, "only_honking", True)
+            file_listener.listen = getattr(listener, "listen", True)
+            file_listener.listen_min_score = getattr(listener, "listen_min_score", 0.9)
             listener = file_listener
         try:
             listener.start()
@@ -396,7 +522,9 @@ def main():
         mic = mic_state()
         reported.update(camera=camera, mic=mic, text=text, at=time.monotonic(),
                         plate=platecam.connected() if platecam else None)
-        net.heartbeat(text, camera=camera, mic=mic)
+        # the sound model's own bar for a horn, shown in the web's Settings (Horn Confidence)
+        horn_bar = listener.min_score if listener is not None and getattr(listener, "classifier", None) else None
+        net.heartbeat(text, camera=camera, mic=mic, horn_min_score=horn_bar)
 
     def camera_seen(within_s=10.0):
         """Did the camera reader get a picture lately? (Files and cameras without the reader count as seen.)"""
@@ -426,6 +554,14 @@ def main():
 
     log.info("Running. Flagging vehicles above %.1f km/h. Press Ctrl+C to stop.", pipeline.flag_above_kmh)
     last_beat = last_cfg = last_disk = time.monotonic()
+    # how busy the processor is, and how much of it is the detector: in the log a minute after start, then every
+    # 10 minutes (it tells a busy laptop from a busy detector). Only for the log, so it can never stop the detector.
+    try:
+        load = resilience.ProcessorLoad()
+    except Exception:  # noqa: BLE001 - only for the log
+        load = None
+    next_load = time.monotonic() + 60.0
+    log_load(load, log, first=True)
     frames, fps_since, fps = 0, time.monotonic(), 0.0
     skip_seen, skip_said = 0, time.monotonic()
     last = None
@@ -458,6 +594,9 @@ def main():
                                  "about %.0f a second. Speeds are not affected; a smaller imgsz would let it keep up.",
                                  n, fps)
                     skip_seen, skip_said = getattr(source, "skipped", 0), now
+                if now >= next_load:
+                    log_load(load, log)
+                    next_load = now + 600.0
                 if now - last_disk >= 600:
                     free = resilience.disk_free_gb(cfg.outbox_dir if os.path.isdir(cfg.outbox_dir) else ".")
                     disk_low = free is not None and free < cfg.min_free_gb
@@ -501,20 +640,29 @@ def main():
                         pipeline.horn_min_seconds = remote_cfg.get("honk_min_seconds", pipeline.horn_min_seconds)
                     if plate_reader and verified is not None:
                         plate_reader.set_verified(verified)
-                # One picture with boxes, speeds and plates serves the live feed, the preview window,
-                # the video clip and the photo evidence.
-                shown = draw_preview(frame.image, pipeline, calibration, show_zone=cfg.show_zone)
+                # The wide camera's picture, with every vehicle, its speed and its plate (All in One: the
+                # recordings, and the website's Live Feed when All in One is chosen); with the plate camera, both
+                # side by side for the live feed and the preview window.
+                shown = main_shown = draw_preview(frame.image, pipeline, calibration, show_zone=cfg.show_zone)
+                plate_pic = note = None
                 if platecam:
-                    # both views in one picture: the plate camera's in a corner (live_layout)
+                    # both views in one picture: side by side, the same size (live_layout)
                     from detector.platecam import compose
                     plate_pic, note = platecam.live_picture()
-                    shown = compose(shown, plate_pic, cfg.live_layout, note, width=cfg.stack_width)
+                    shown = compose(main_shown, plate_pic, cfg.live_layout, note, width=cfg.stack_width)
                 if live and live.wanted():
                     live.update(shown)
                 if stream:
                     stream.add_frame(shown, frame.t)
                 if clips:
-                    clips.add(shown, frame.wall.timestamp())
+                    if clips.compose is not None:
+                        # a layout of their own (clip_layout), made from the same two pictures on their thread
+                        clips.add(main_shown, frame.wall.timestamp(), extra=(plate_pic, note))
+                    elif clip_alone:
+                        # All in One: the speed camera's picture, every vehicle, speed and plate on it
+                        clips.add(main_shown, frame.wall.timestamp())
+                    else:
+                        clips.add(shown, frame.wall.timestamp())
                 if show:
                     cv2.imshow("RoadSense (Q to stop)", fit_for_screen(shown))
                     if cv2.waitKey(1) & 0xFF in (ord("q"), 27):

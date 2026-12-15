@@ -69,7 +69,7 @@ def main():
     q = outline(H, tele.shape)
     pic = wide.copy()
     cv2.polylines(pic, [np.int32(q)], True, (255, 200, 0), max(3, wide.shape[1] // 400))
-    cv2.putText(pic, "PLATE CAMERA", (int(q[:, 0].min()) + 8, int(q[:, 1].min()) + 40),
+    cv2.putText(pic, "TELEPHOTO CAMERA", (int(q[:, 0].min()) + 8, int(q[:, 1].min()) + 40),
                 cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 200, 0), 3, cv2.LINE_AA)
     h = wide.shape[0]
     side = cv2.resize(tele, (int(tele.shape[1] * h / tele.shape[0]), h))

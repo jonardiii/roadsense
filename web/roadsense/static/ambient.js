@@ -9,6 +9,21 @@
   // ---------- 3. a hidden tab: the colour stops drifting ----------
   function still() { d.classList.toggle("amb-still", document.hidden); }
   document.addEventListener("visibilitychange", still); still();
+  // ... and so does a page left alone for a while: every pane of glass over the moving colour is drawn again on every
+  // frame while it moves, which kept the graphics card busy for a page nobody was looking at. The first move of the
+  // pointer, a key or a scroll sets it going again, from where it stopped.
+  var idleTimer = 0, IDLE_MS = 25000, woke = 0;
+  function awake() {
+    if (d.classList.contains("amb-idle")) d.classList.remove("amb-idle");
+    var now = Date.now();
+    if (now - woke < 1000) return;                   // (the pointer moves many times a second: once a second is plenty)
+    woke = now; clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { d.classList.add("amb-idle"); }, IDLE_MS);
+  }
+  ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"].forEach(function (t) {
+    window.addEventListener(t, awake, { passive: true, capture: true });
+  });
+  awake();
 
   // ---------- 1. the colours of the evidence photo ----------
   function toHsl(r, g, b) {

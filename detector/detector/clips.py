@@ -32,7 +32,8 @@ def ffmpeg_path():
 
 
 class ClipRecorder:
-    def __init__(self, before_s=7.0, after_s=3.0, width=960, fps=12.0, crf=28, quality=70):
+    def __init__(self, before_s=7.0, after_s=3.0, width=960, fps=12.0, crf=28, quality=70, background=False,
+                 compose=None):
         self.audio_rate = 16000
         self.audio_lag_s = 0.0      # the picture arrives this much later than the sound (set by the program)
         self.audio_on = False       # set True when a microphone feeds add_audio()
@@ -46,13 +47,29 @@ class ClipRecorder:
         self._jobs = []                          # clips still waiting for their last frames
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="clips")
+        # compose(picture, extra) -> the clip's picture, when the recordings have a layout of their own (clip_layout
+        # "pip": the speed camera's picture with the plate camera's in its corner) while the live feed shows both
+        # side by side. It is made here, only for the frames kept (clip_fps), and on the clips' own thread: 23 ms a
+        # picture that the camera's loop does not spend. All in One (the default) needs none: it is the speed
+        # camera's picture as drawn.
+        self.compose = compose
+        # background=True (the detector): each frame is shrunk and compressed on a thread of its own, in order,
+        # instead of on the camera's loop, where it took 5 to 14 ms of every frame. The picture handed over is never
+        # drawn on afterwards (run_detector), so it can be read later.
+        self._queue = None
+        if background:
+            import queue
+            self._queue = queue.Queue(maxsize=48)
+            self._dropped = 0
+            threading.Thread(target=self._work, name="clip-frames", daemon=True).start()
 
     @property
     def ready(self):
         return self.exe is not None
 
-    def add(self, image, stamp):
-        """Offer every frame. Frames closer together than 1/fps are skipped."""
+    def add(self, image, stamp, extra=None):
+        """Offer every frame. Frames closer together than 1/fps are skipped. With `compose`, the clip's picture is
+        compose(image, extra), made later on the clips' thread (neither is drawn on afterwards)."""
         if not self.ready:                  # no ffmpeg: no video, but sound clips still need the clock
             self._check_jobs(stamp)
             return
@@ -66,13 +83,55 @@ class ClipRecorder:
             self.flush()
             self._last_added = -1e9
         if stamp - self._last_added < 1.0 / self.fps - 1e-6:
-            self._check_jobs(stamp)
+            self._later(None, stamp)
             return
         self._last_added = stamp
+        self._later(image, stamp, extra)
+
+    def _later(self, image, stamp, extra=None):
+        """Store the frame (None: only the clock moved), on the background thread when there is one."""
+        if self._queue is None:
+            self._store(image, stamp, extra)
+            return
+        try:
+            self._queue.put_nowait((image, stamp, extra))
+        except Exception:  # noqa: BLE001 - queue.Full: the computer is very busy; a clip frame less is fine
+            self._dropped += 1
+            if self._dropped in (1, 100) or self._dropped % 1000 == 0:
+                log.warning("Video clips: %d frames skipped (the computer is busy).", self._dropped)
+
+    def _work(self):
+        while True:
+            image, stamp, extra = self._queue.get()
+            try:
+                self._store(image, stamp, extra)
+            except Exception:  # noqa: BLE001 - a clip frame must never stop the clips
+                log.exception("Could not store a frame for the video clips.")
+            finally:
+                self._queue.task_done()
+
+    def wait(self, timeout=5.0):
+        """Until every frame handed over so far is stored (tests; the end of a video file)."""
+        if self._queue is None:
+            return
+        import time as _time
+        end = _time.monotonic() + timeout
+        while self._queue.unfinished_tasks and _time.monotonic() < end:
+            _time.sleep(0.01)
+
+    def _store(self, image, stamp, extra=None):
+        if image is None:
+            self._check_jobs(stamp)
+            return
+        if self.compose is not None and extra is not None:
+            image = self.compose(image, extra)
         h, w = image.shape[:2]
         new_w = (min(self.width, w) if self.width > 0 else w) // 2 * 2     # 0: the camera's own size; encoders need even sizes
         new_h = max(2, int(round(h * new_w / w / 2)) * 2)
-        small = image if (new_w, new_h) == (w, h) else cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_AREA)
+        # area averaging only for a big reduction (more than half), where a plain linear shrink would shimmer; for
+        # a smaller one linear looks the same and is many times quicker
+        how = cv2.INTER_AREA if new_w < w * 0.5 else cv2.INTER_LINEAR
+        small = image if (new_w, new_h) == (w, h) else cv2.resize(image, (new_w, new_h), interpolation=how)
         ok, buf = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, self.quality])
         if not ok:
             return
@@ -144,6 +203,7 @@ class ClipRecorder:
 
     def flush(self):
         """Finish every waiting clip with the frames it has (used when the program stops)."""
+        self.wait()                           # (the frames still being stored first)
         with self._lock:
             jobs, self._jobs = self._jobs, []
         for job in jobs:

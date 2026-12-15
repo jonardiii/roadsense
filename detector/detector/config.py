@@ -23,18 +23,22 @@ class Config:
     low_light_luma: float = 80.0           # frames darker than this (average brightness 0-255) get contrast lifted for detection; 0 = off
     conf: float = 0.35
     iou: float = 0.5
-    tracker: str = "bytetrack.yaml"
+    half: bool = True                      # half precision (FP16) on the graphics card: about 1.5-2x faster
+    tracker: str = "fast"                  # "fast": RoadSense's tracker, which keeps fast vehicles and motorcycles
+                                           # (tracker.py: fast_tracker); or an Ultralytics file, "bytetrack.yaml"
     vehicle_classes: list = field(default_factory=lambda: [2, 3, 5, 7])  # car, motorcycle, bus, truck
     # Filter for false detections (a "car" on an empty road). A detection is used only once its track is
     # a real vehicle: sure enough on average, lasting a few frames, and having moved. 0 / false = off.
     vet_detections: bool = True
     min_report_conf: float = 0.5           # average confidence a track needs (the model's own `conf` is only the first cut)
     min_track_frames: int = 4              # frames a track must last before it counts
-    min_track_move: float = 0.25           # how far it must have moved, as a share of its own width
+    min_track_move: float = 0.25           # how far it must have gone, as a share of its own width, steadily one
+                                           # way (a box shaking in the dark, or jumping about, does not count)
     min_box_px: int = 30                   # boxes smaller than this are noise
     show_raw_boxes: bool = False           # test mode: the live feed also shows, in orange, everything the model sees
                                            # that does not count, with how sure it is and why (seen too few frames,
-                                           # unsure, too small, not moving, parked). Only for testing.
+                                           # unsure, too small, not moving, parked). They do not count, but they are
+                                           # on the clips recorded meanwhile too. Only for testing: turn it off after.
 
     # Speed. A vehicle is flagged above (speed limit + margin). Choose the margin from the
     # measured error of your own validation runs, not by guessing.
@@ -69,19 +73,31 @@ class Config:
     # (the telephoto lens of a Tapo C246D: its stream6; the wide lens, stream1, is `source`). Empty = one camera.
     # Needs plate_model. See README, "Two cameras".
     plate_source: str = ""
-    plate_cam_imgsz: int = 960             # detection size for vehicles on the plate camera (they are big there)
-    plate_cam_conf: float = 0.35
+    plate_cam_imgsz: int = 960             # (no longer used: the plate camera runs no vehicle detection of its own)
+    plate_cam_conf: float = 0.35           # (no longer used, as above)
     plate_cam_area: list = field(default_factory=list)   # [x1, y1, x2, y2], shares 0-1 of the main picture: where the
                                            # plate camera looks, used only when the two pictures cannot be matched
-    plate_cam_every_n: int = 2             # look for vehicles on every Nth plate-camera picture (1 = all: slower)
+    plate_cam_every_n: int = 2             # look for plates on every Nth plate-camera picture (1 = all: slower)
     plate_cam_only_when_needed: bool = True   # only while the main camera has a vehicle where the plate camera looks
     plate_cam_lag_s: float = 0.0           # if the plate camera's picture runs behind the main one, by this much
-    live_layout: str = "pip"               # live feed and clips: "pip" main camera with the plate camera in a corner,
-                                           # "plate" the plate camera large (handy while aiming it), "main" main only,
-                                           # "stack" both the same size, plate camera on top, nothing covered (as
-                                           # FaceTime shows two people), and the evidence photos the same way
-    stack_width: int = 1600                # "stack": each camera's width in the live feed and clips (the photos keep
-                                           # the camera's full width). 1600 costs about what one 2304 picture did
+    live_layout: str = "side"              # live feed and clips: "side" both cameras the same size, half each, the
+                                           # wide one on the left, the plate camera on the right, nothing covered (as
+                                           # FaceTime on a Mac shows two people; the evidence photos keep the plate
+                                           # camera's close-up in their corner); "stack" the same one above the other,
+                                           # plate camera on top (a tall picture), and the evidence photos the same
+                                           # way; "pip" main camera with the plate camera small in a corner; "plate"
+                                           # the plate camera large (handy while aiming it); "all" (All in One,
+                                           # also "main") the wide camera alone. With "side" the
+                                           # website's Live Feed shows All in One, Side by Side or Plate, as chosen
+                                           # there (only the picture on that screen changes, never the detection).
+    clip_layout: str = "all"               # violation recordings and photos: "all" All in One, the wide camera
+                                           # alone with every vehicle, its speed and its plate on it (whichever
+                                           # camera read the plate), as with one camera; "pip" the same with the
+                                           # telephoto camera's close-up in its corner; any live_layout value
+                                           # records that instead. The live feed keeps live_layout.
+    stack_width: int = 1600                # "side" and "stack": each camera's width in the live feed and clips (the
+                                           # photos keep the camera's full width). 1600 costs about what one 2304
+                                           # picture did
 
     # Horn detection from the microphone (off until horn_enabled is true)
     horn_enabled: bool = False
@@ -103,6 +119,9 @@ class Config:
     horn_talk_floor: float = 0.15          # people talking or music this strong, and above the horn sounds, is not a horn
     horn_only_honking: bool = True         # any sound but the road's heard more clearly than a horn (a rooster, a dog,
                                            # a door...) is not a horn either; false: only talk, music, alarms, animals
+    horn_model_listens: bool = True        # the sound model also listens by itself, for horns the frequency check
+                                           # misses (far away, in traffic, echoing): 62 of 203 test horns, not 27
+    horn_listen_min_score: float = 0.9     # how sure it must be then (a horn it hears clearly, louder than all else)
     horn_zone_only: bool = False           # True: a horn counts only for a vehicle inside the calibrated area; False: anywhere in view
     horn_report_unseen: bool = True        # a horn with no vehicle in view is still reported, as "source not in view", for review
     horn_lookahead_s: float = 4.0          # a vehicle coming into view this soon after a horn is taken as having honked on its way in

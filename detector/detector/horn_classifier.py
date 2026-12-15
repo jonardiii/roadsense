@@ -129,6 +129,15 @@ class Judgement:
             return False
         return not (only_honking and self.other >= talk_floor and self.other > raw)
 
+    def clear_horn(self, min_score, talk_floor=0.15, only_honking=True):
+        """A horn the sound model hears on its own, without the frequency check having fired first (the model keeps
+        listening, AudioListener): accepted as above, and the horn is the strongest thing it hears, louder than any
+        voice, music, animal, alarm or other sound. On the held-out test clips (HornBase, UrbanSound8K, ESC-50)
+        this, beside the frequency check, found 62 of 203 horns instead of 27, with 1 false alarm in 1358 clips."""
+        if not self.accepted(min_score, talk_floor, only_honking):
+            return False
+        return self.heard_horn() > max(self.voice, self.music, self.animal, self.other, self.alarm)
+
     def why_not(self, min_score, talk_floor=0.15, only_honking=True):
         """Short reason for a rejection, for the log."""
         if self.horn < min_score:
@@ -168,6 +177,23 @@ def logit_features(scores):
     return np.log(p / (1 - p))
 
 
+def light_session_options(threads=2):
+    """ONNX Runtime settings for a small model run now and then (the horn model twice a second, the plate reader
+    per plate): two threads, and none of them left spinning between runs. By default every core gets a thread
+    (20 on the gate laptop) and they stay busy-waiting for a while after each run: processor time spent on
+    nothing, for a model that takes milliseconds."""
+    import onnxruntime as ort
+    so = ort.SessionOptions()
+    so.intra_op_num_threads = max(1, int(threads))
+    so.inter_op_num_threads = 1
+    for key in ("session.intra_op.allow_spinning", "session.inter_op.allow_spinning"):
+        try:
+            so.add_session_config_entry(key, "0")
+        except Exception:  # noqa: BLE001 - an older onnxruntime without the setting
+            pass
+    return so
+
+
 class HornClassifier:
     def __init__(self, model_path, head_path=None, normalize=False):
         import onnxruntime as ort
@@ -179,7 +205,8 @@ class HornClassifier:
             self.head = {k: h[k] for k in ("w", "b", "mean", "std")}
             self.default_min_score = float(h["threshold"])
             self.normalize = bool(h["normalize"])
-        self.sess = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+        self.sess = ort.InferenceSession(model_path, sess_options=light_session_options(),
+                                         providers=["CPUExecutionProvider"])
         inp = self.sess.get_inputs()[0]
         self.input_name = inp.name
         self.rank = len(inp.shape)

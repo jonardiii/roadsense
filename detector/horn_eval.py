@@ -143,9 +143,19 @@ def main():
     if args.from_csv:
         with open(args.from_csv, encoding="utf-8") as fh:
             for r in csv.DictReader(fh):
-                rows.append({"file": r["file"], "kind": r["kind"], "is_horn": r["is_horn"] == "True",
-                             "freq": r["freq"] == "True", "horn": float(r["horn"]), "voice": float(r["voice"]),
-                             "alarm": float(r["alarm"]), "heard": r.get("heard", "")})
+                row = {"file": r["file"], "kind": r["kind"], "is_horn": r["is_horn"] == "True",
+                       "freq": r["freq"] == "True", "horn": float(r["horn"]), "voice": float(r["voice"]),
+                       "alarm": float(r["alarm"]), "heard": r.get("heard", "")}
+                if r.get("horn_raw") not in (None, ""):
+                    # a file saved with every score: the detector's rules are worked out again at --min-score,
+                    # so a change to the rules (or the threshold) can be tried without the audio
+                    from detector.horn_classifier import Judgement
+                    f = lambda k: float(r[k]) if r.get(k) not in (None, "") else 0.0  # noqa: E731
+                    v = Judgement(horn=f("horn"), voice=f("voice"), alarm=f("alarm"), music=f("music"),
+                                  horn_raw=f("horn_raw"), animal=f("animal"), other=f("other"),
+                                  other_name=r.get("other_name", ""), horn_like=f("horn_like"))
+                    row["judgement"] = v
+                rows.append(row)
     else:
         if not args.dataset or not args.root:
             sys.exit("Give --dataset and --root (or --from-csv).")
@@ -185,7 +195,7 @@ def main():
                          "why": v.why_not(args.min_score, 0.15, True),
                          # the scores the rules look at, so a change to the rules can be tried on this file
                          "horn_raw": v.horn_raw, "horn_like": v.horn_like, "music": v.music, "animal": v.animal,
-                         "other": v.other, "other_name": v.other_name})
+                         "other": v.other, "other_name": v.other_name, "judgement": v})
             if n % 100 == 0:
                 print(f"  {n}/{len(clips)} clips", flush=True)
     if not rows:
@@ -193,6 +203,19 @@ def main():
 
     def model_ok(r, thr):
         return r["horn"] >= thr and r["horn"] >= max(r["voice"], r["alarm"])
+
+    def rules(r, only_honking):
+        v = r.get("judgement")
+        if v is None:
+            return r.get("strict" if only_honking else "loose", model_ok(r, args.min_score))
+        return v.accepted(args.min_score, 0.15, only_honking)
+
+    def listening(r):
+        """The detector now: the frequency check, then the rules; or the sound model, listening by itself, hears
+        a horn clearly (Judgement.clear_horn at 0.9 or more)."""
+        v = r.get("judgement")
+        heard = v is not None and v.clear_horn(max(args.min_score, 0.9), 0.15, True)
+        return (r["freq"] and rules(r, True)) or heard
 
     def verdict(r, thr):          # how the detector works now: the frequency check first, then the sound model
         return r["freq"] and model_ok(r, thr)
@@ -220,8 +243,9 @@ def main():
                        (f"sound model only (>= {args.min_score:g})", lambda r: model_ok(r, args.min_score)),
                        ("both: frequency, then model", lambda r: verdict(r, args.min_score)),
                        ("either one (frequency or model)", lambda r: r["freq"] or model_ok(r, args.min_score)),
-                       ("detector, all rules", lambda r: r["freq"] and r.get("loose", model_ok(r, args.min_score))),
-                       ("detector, only honking", lambda r: r["freq"] and r.get("strict", model_ok(r, args.min_score)))):
+                       ("detector, all rules", lambda r: r["freq"] and rules(r, False)),
+                       ("detector, only honking", lambda r: r["freq"] and rules(r, True)),
+                       ("+ the sound model listening", listening)):
         tp, fn, fp, tn, p, rc = stats(pred)
         print(f"{name:32} {tp:12d} {fn:13d} {fp:13d} {tn:16d} {p:10.2f} {rc:7.2f}")
     print("\nSound model only, at other values of horn_model_min_score:")
@@ -231,7 +255,8 @@ def main():
         print(f"  {thr:9.2f} {tp:13d} {fp:14d} {p:11.2f} {rc:8.2f}")
     if args.csv and not args.from_csv:
         with open(args.csv, "w", newline="", encoding="utf-8") as fh:
-            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            keys = [k for k in rows[0].keys() if k != "judgement"]
+            w = csv.DictWriter(fh, fieldnames=keys, extrasaction="ignore")
             w.writeheader()
             w.writerows(rows)
         print(f"\nEvery clip's result was saved to {args.csv}")

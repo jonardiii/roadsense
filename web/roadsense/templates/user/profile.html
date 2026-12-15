@@ -1,7 +1,7 @@
 {% extends "app.html" %}
 {% block title %}Profile | RoadSense{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Profile</h1><p>Alerts go to your mobile number and email.</p></div></div>
+<div class="page-head"><div><h1>Profile</h1></div></div>
 
 <section class="panel">
   <h2>Details</h2>
@@ -12,7 +12,7 @@
       <div class="field"><label for="full_name">Full Name</label><input id="full_name" name="full_name" type="text" value="{{ g.user.full_name }}" required></div>
       <div class="field"><label for="phone">Mobile Number</label><input id="phone" name="phone" type="tel" value="{{ g.user.phone or '' }}" required></div>
     </div>
-    <p class="muted">Email: {{ g.user.email }}</p>
+    <p class="muted">Alerts go to this number and {{ g.user.email }}.</p>
     <button class="btn btn-primary" type="submit">Save Profile</button>
   </form>
 </section>

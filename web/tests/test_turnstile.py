@@ -151,7 +151,7 @@ class TurnstileTest(base.AppTest):
         self.assertNotIn('name="turnstile_on"', page)                       # no switch before there are keys
         self.post(a, "/admin/settings", self.form(turnstile_site_key=SITE, turnstile_secret=SECRET))
         page = a.get("/admin/settings").get_data(as_text=True)
-        self.assertIn("<strong>On.</strong>", page)                                     # keys saved: on
+        self.assertNotIn("Add both keys to turn on.", page)                              # keys saved: on
         self.assertIn(SITE, page)
         self.assertNotIn(SECRET, page)
         self.assertRegex(page, r'name="turnstile_on" checked')               # the switch shows on, as it is
@@ -164,7 +164,7 @@ class TurnstileTest(base.AppTest):
             self.assertFalse(captcha.enabled())
             self.assertEqual((db.get_setting("turnstile_site_key"), db.get_setting("turnstile_secret")), (SITE, SECRET))
         page = a.get("/admin/settings").get_data(as_text=True)
-        self.assertIn("Off.</p>", page.replace(" Needs internet.", ""))
+        self.assertIn('name="turnstile_on">', page)                                       # the switch shows off
         self.assertNotRegex(page, r'name="turnstile_on" checked')
         self.assertNotIn("cf-turnstile", self.app.test_client().get("/signup").get_data(as_text=True))
         # and on again, without typing the keys again

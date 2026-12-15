@@ -6,7 +6,7 @@
 {{ back(url_for('user.violations'), 'My Violations') }}
 <div class="page-head">
   {% set o = also(v) %}{% set mine_too = o and o.user_id == v.user_id %}
-  <div><h1>{{ kind(v, o, mine=True) }} Violation</h1><p class="num"><span class="rec-id">{{ v.record_id }}</span> &middot; {{ v.detected_at | dt }}</p>{% if mine_too %}
+  <div><h1>{{ kind(v, o, mine=True) }} Violation</h1><p class="head-meta num"><span class="chip"><span class="rec-id">{{ v.record_id }}</span>&nbsp;&middot; {{ v.detected_at | dt }}</span></p>{% if mine_too %}
     <a class="btn btn-sm also-link" href="{{ url_for('user.violation_detail', vid=o.id) }}">{{ o.type | label }} Record <span class="rec-id">{{ o.record_id }}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.2 5.2 16 12l-6.8 6.8"/></svg></a>{% endif %}</div>
   <span class="chip chip-{{ v.status }}">{{ v.status | label }}</span>
 </div>
@@ -15,6 +15,8 @@
   <div class="step">Offense #{{ v.offense_no }}. {{ v.offense_no | next_step }}</div>
 {% endif %}
 
+{# both cameras side by side: the clip goes across the page, under the photo and the details (as on the admin's page) #}
+{% set wide_clip = clip_wide(v.video_path) %}
 <div class="detail">
   <section class="panel evidence">
     <h2>Photo</h2>
@@ -23,7 +25,7 @@
     {% else %}
       <div class="noimg">{% if v.evidence_removed_at %}Photo and clips deleted on {{ v.evidence_removed_at | dt }}.{% else %}No photo.{% endif %}</div>
     {% endif %}
-    {% if v.video_path %}
+    {% if v.video_path and not wide_clip %}
       <h2 style="margin-top:1rem">Video</h2>
       <video id="clip" controls preload="metadata" playsinline style="width:100%" src="{{ url_for('user.clip', vid=v.id) }}"></video>
     {% endif %}
@@ -51,6 +53,13 @@
     </dl>
   </section>
 </div>
+{% if wide_clip %}
+<section class="panel evidence clip-wide">
+  <h2>Video</h2>
+  <video id="clip" controls preload="metadata" playsinline style="width:100%" src="{{ url_for('user.clip', vid=v.id) }}"></video>
+  <p class="muted">10 seconds around the event, from both cameras.</p>
+</section>
+{% endif %}
 
 <section class="panel">
   <h2>Appeal</h2>

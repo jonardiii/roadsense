@@ -2,7 +2,7 @@
 {% from "_trash.html" import trash %}
 {% block title %}Vehicles | RoadSense{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Vehicles</h1><p>A plate is linked to its driver once verified.</p></div></div>
+<div class="page-head"><div><h1>Vehicles</h1></div></div>
 
 <section class="panel">
   <h2>Registered Plates</h2>
@@ -62,6 +62,7 @@
     </div>
     <div class="field"><label for="vehicle_type">Type</label>
       <select id="vehicle_type" name="vehicle_type"><option value="car">Car</option><option value="motorcycle">Motorcycle</option><option value="other">Other</option></select></div>
+    <p class="muted">Added here, a plate is verified and linked to its driver.</p>
     <button class="btn btn-primary" type="submit">Add Vehicle</button>
   </form>
 </section>

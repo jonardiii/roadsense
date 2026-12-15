@@ -174,7 +174,9 @@ class ReviewTest(base.AppTest):
     def test_the_settings_page(self):
         a = self.admin()
         page = a.get("/admin/settings").get_data(as_text=True)
-        self.assertIn("Only Unsure Records (recommended)", page)
+        self.assertIn("Unsure Records Only (Recommended)", page)
+        self.assertIn('name="plate_min_pct"', page)                      # confidences are typed as percentages
+        self.assertIn('value="90"', page)
         with self.app.app_context():
             keep = {k: db.get_setting(k) for k in ("speed_limit", "honk_db", "honk_min_seconds", "sms_mode",
                                                      "email_mode", "public_url", "semaphore_sender", "stream_url")}
@@ -191,6 +193,43 @@ class ReviewTest(base.AppTest):
         self.post(a, "/admin/settings", keep)                   # a form without them keeps them
         with self.app.app_context():
             self.assertEqual(db.get_setting("plate_min_conf"), "0.95")
+        # the page's own fields are percentages; the detector still gets 0..1
+        self.post(a, "/admin/settings", dict(keep, review_mode="auto", plate_min_pct="85", horn_min_pct="70"))
+        with self.app.app_context():
+            self.assertEqual((db.get_setting("plate_min_conf"), db.get_setting("horn_min_score")), ("0.85", "0.7"))
+        page = a.get("/admin/settings").get_data(as_text=True)
+        self.assertIn('id="plate_min_pct" name="plate_min_pct" type="number" step="1" min="50" max="100" value="85"', page)
+        self.assertIn('value="70"', page)
+        r = self.post(a, "/admin/settings", dict(keep, plate_min_pct="40"), follow_redirects=True)
+        self.assertIn("Plate confidence must be between 50% and 100%.", r.get_data(as_text=True))
+        self.post(a, "/admin/settings", dict(keep, horn_min_pct=""))
+        with self.app.app_context():
+            self.assertEqual(db.get_setting("horn_min_score"), "")
+
+    def test_horn_confidence_starts_at_the_detectors_own_number(self):
+        # No "blank": the field shows the number the detector itself works to (its sound model's bar, sent with each
+        # heartbeat). Left there (or 0), it keeps following the detector; a higher number holds weaker horns for review.
+        a = self.admin()
+        page = a.get("/admin/settings").get_data(as_text=True)
+        self.assertNotIn("Blank", page)
+        self.assertIn('id="horn_min_pct" name="horn_min_pct" type="number" step="1" min="0" max="100" value="30"', page)
+        r = self.app.test_client().post("/api/v1/heartbeat", json={"info": "12 fps", "horn_min_score": 0.62},
+                                        headers={"X-API-Key": self.key})
+        self.assertEqual(r.status_code, 200)
+        page = a.get("/admin/settings").get_data(as_text=True)
+        self.assertIn('value="62"', page)
+        self.assertIn("Detector: 62%", page)
+        with self.app.app_context():
+            keep = {k: db.get_setting(k) for k in ("speed_limit", "honk_db", "honk_min_seconds", "sms_mode",
+                                                     "email_mode", "public_url", "semaphore_sender", "stream_url")}
+        for typed, kept in (("62", ""), ("0", ""), ("80", "0.8"), ("62", "")):
+            self.post(a, "/admin/settings", dict(keep, horn_min_pct=typed))
+            with self.app.app_context():
+                self.assertEqual(db.get_setting("horn_min_score"), kept, typed)
+        # an older detector says nothing about it: what was said last stays
+        self.app.test_client().post("/api/v1/heartbeat", json={"info": "12 fps"}, headers={"X-API-Key": self.key})
+        with self.app.app_context():
+            self.assertEqual(db.get_setting("detector_horn_min_score"), "0.62")
 
     # ---------- confirming, dismissing, and telling the administrators ----------
     def test_confirming_a_waiting_record_tells_the_driver(self):

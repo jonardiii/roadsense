@@ -6,17 +6,23 @@ finds, tracks and times every vehicle, as with one camera. The telephoto lens is
 nearest, inside the wide view, and is used only to read plates: a motorcycle's small plate there has about twice the
 pixels each way.
 
-The two have to agree on which vehicle is which. That is done by place and time:
+The plate camera looks only for plates: it runs no vehicle detection of its own. The main camera already finds every
+vehicle, so its boxes are placed on the plate camera's picture, and the plate is searched for there:
   1. Where the plate camera looks, inside the main camera's picture, is found by matching the two pictures (the
      same kerb, gate and markings seen by both; done again every minute in the background, so a lens that was nudged
      is followed). If that fails, `plate_cam_area` (a rectangle on the main picture, set by hand) is used instead.
-  2. Each vehicle the plate camera sees is placed on the main picture with that, at the same moment, and given the
-     number of the main camera's vehicle in that place. With no match of the views, a vehicle is linked only when
-     the main camera has exactly one vehicle in view.
-  3. Its plate readings then join the same vote as the main camera's own (plates/reader.py). The violation, its
-     speed and its photo stay the main camera's; the best close-up is added to the photo.
+  2. Each of the main camera's vehicles is placed on the plate camera's picture with that, at the very moment the
+     plate camera's picture was taken (worked out from the main camera's frames just before and after it: the two
+     lenses do not take their pictures at the same instant, and a vehicle moves a lot in a tenth of a second).
+     With no match of the views yet, only a lone vehicle can be told apart: its plate is looked for on the whole
+     picture.
+  3. The plate found inside a vehicle's place is that vehicle's: its readings join the same vote as the main
+     camera's own (plates/reader.py). The violation, its speed and its photo stay the main camera's; the best
+     close-up is added to the photo.
 
-A vehicle that cannot be linked surely is not linked: its plate is then read by the main camera alone, as before.
+Two vehicles in about the same place on the plate camera's picture are left to the main camera (whose plate it is
+cannot be told there), as is a vehicle mostly outside its view. Without a second vehicle detection, the plate camera
+costs one plate search per vehicle in its view, and no second copy of the vehicle model is loaded.
 Both streams can also be two recorded video files (one from each lens, started together) for testing.
 """
 import collections
@@ -145,6 +151,38 @@ class TrackLog:
             return None
         return best[1]
 
+    def around(self, t, max_gap_s, ahead_s=0.3):
+        """Each vehicle's box at the moment t, worked out from the main camera's frames just before and after it (or
+        from its last two, at most `ahead_s` ahead): a vehicle at 60 km/h moves over a metre between two frames, so
+        the nearest frame alone would place it beside itself. None when no frame is within `max_gap_s` of t."""
+        near = self.at(t, max_gap_s)
+        if near is None:
+            return None
+        log_ = list(self._log)
+        before = [e for e in log_ if e[0] <= t]
+        after = [e for e in log_ if e[0] > t]
+        if before and after:
+            a, b = before[-1], after[0]
+        elif len(log_) >= 2 and not after and t - log_[-1][0] <= ahead_s:
+            a, b = log_[-2], log_[-1]                      # a little after the last frame: carry each vehicle on
+        else:
+            return near
+        span = b[0] - a[0]
+        if span <= 0:
+            return near
+        k = (t - a[0]) / span
+        later = dict(b[1])
+        out = []
+        for tid, box in a[1]:
+            if tid in later:
+                nb = later[tid]
+                out.append((tid, tuple(box[i] + (nb[i] - box[i]) * k for i in range(4))))
+            elif k < 0.5:
+                out.append((tid, box))                     # (gone by the next frame)
+        known = {tid for tid, _ in a[1]}
+        out += [(tid, box) for tid, box in b[1] if tid not in known and k >= 0.5]   # (new in the next frame)
+        return out
+
 
 def link(mapped, main_tracks, min_overlap=0.35, margin=0.15):
     """The main camera's vehicle at the place of `mapped` (a plate-camera box already placed on the main picture),
@@ -162,28 +200,26 @@ class PlateCamera:
                  camera_audio_off=True, opener=None, every_n=1, only_when_needed=False):
         self.source = FrameSource(source, camera_audio_off=camera_audio_off, opener=opener)
         self.is_file = self.source.is_file
-        self.tracker = tracker               # its own YoloTracker (its own track numbers)
+        self.tracker = tracker               # (no longer used: the plate camera looks only for plates)
         self.reader = reader                 # the main PlateReader: readings go into the same vote
         self.area = list(area) if area else None
         self.lag_s = lag_s                   # added to the plate camera's times to put them on the main camera's
         self.max_gap_s = max_gap_s
         self.refind_s = refind_s
-        # Less work, so the main camera keeps its speed: look for vehicles on only every Nth plate-camera picture,
+        # Less work, so the main camera keeps its speed: look for plates on only every Nth plate-camera picture,
         # and only while the main camera has a vehicle where the plate camera looks (most of the time the road is
-        # empty and the second detection would only cost time).
+        # empty and a search would only cost time).
         self.every_n = max(1, int(every_n))
         self.only_when_needed = only_when_needed
         self._n = 0
         self._misses = 0                     # failed matches in a row: wait longer each time (5, 10, 20, 40, 60 s)
         self.H, self.how = None, None        # plate pixels -> main pixels; "matched" or "set by hand"
+        self._inv = None                     # (H, its inverse): main pixels -> plate pixels
         self._find_busy, self._next_find, self._found = False, 0.0, None
         self._shape = None
         self._queue = collections.deque(maxlen=45)
         self._pending = None                 # (files) the next frame, read ahead
         self._gen = None
-        self._links = {}                     # plate-camera track id -> Counter of main-camera track ids
-        self._link_seen = {}
-        self._labels = {}                    # plate-camera track id -> main-camera track id, for its picture
         self.picture = None                  # its newest picture with boxes, for the live feed
         self.picture_at = None
         self.stats = {"frames": 0, "linked": 0}
@@ -287,41 +323,51 @@ class PlateCamera:
             self._find(image, main_image)
         if main_image is not None:
             self._use_found(image.shape, main_image.shape)
-        main = track_log.at(frame.t + self.lag_s, self.max_gap_s)
+        main = track_log.around(frame.t + self.lag_s, self.max_gap_s)
         self._n += 1
         worth = self._worth_looking(main, image.shape)
         if not worth or self._n % self.every_n:
-            # nothing to read now: the picture is kept for the live feed without a second detection (with a vehicle
-            # there, the last picture with its boxes stays up until the next search)
+            # nothing to read now: the picture is kept for the live feed as it is (with a vehicle there, the last
+            # picture with its plates boxed stays up until the next search)
             if not worth:
                 self.picture = image
             self.picture_at = now
             self.stats["skipped"] = self.stats.get("skipped", 0) + 1
             self._keep_shot(wall)
             return True
-        dets = self.tracker.track(image)
+        places = self._places(main, image.shape)
         self.stats["frames"] += 1
-        seen = set()
-        for d in dets:
-            seen.add(d.track_id)
-            wid = None
-            if main:
-                if self.H is not None:
-                    wid = link(map_box(self.H, d.box), main)
-                elif len(main) == 1:
-                    wid = main[0][0]        # not matched yet: only a lone vehicle can be told apart
-            wid = self._vote(d.track_id, wid, now)
-            if wid is not None:
-                self._labels[d.track_id] = wid
-                self.reader.observe_close(wid, image, d.box)
-                self.stats["linked"] += 1
-        for k in [k for k, at in self._link_seen.items() if now - at > 10.0]:
-            self._link_seen.pop(k, None)
-            self._links.pop(k, None)
-            self._labels.pop(k, None)
-        self.picture, self.picture_at = self._draw(image, [d for d in dets if d.track_id in seen]), now
+        for wid, box in places:
+            self.reader.observe_close(wid, image, box)
+            self.stats["linked"] += 1
+        self.picture, self.picture_at = self._draw(image, places), now
         self._keep_shot(wall)
         return True
+
+    def _places(self, main, shape, margin=0.10, below=0.15, same_place=0.35):
+        """Where each of the main camera's vehicles is on this camera's picture: (main track id, box), the box a
+        little wider and longer at the bottom (the plate is low on a vehicle, and the two views never agree to the
+        pixel). Left out: a vehicle mostly outside this camera's view, and two in about the same place."""
+        if not main:
+            return []
+        h, w = shape[:2]
+        if self.H is None:
+            # where it looks is not known yet: only a lone vehicle can be told apart; its plate is looked for on the
+            # whole picture
+            return [(main[0][0], (0, 0, w, h))] if len(main) == 1 else []
+        if self._inv is None or self._inv[0] is not self.H:
+            self._inv = (self.H, np.linalg.inv(self.H))
+        placed = []
+        for tid, box in main:
+            x1, y1, x2, y2 = map_box(self._inv[1], box)
+            bw, bh = x2 - x1, y2 - y1
+            cx1, cy1, cx2, cy2 = max(0.0, x1), max(0.0, y1), min(float(w), x2), min(float(h), y2)
+            if bw <= 0 or bh <= 0 or cx2 - cx1 < 8 or cy2 - cy1 < 8 or (cx2 - cx1) * (cy2 - cy1) < 0.5 * bw * bh:
+                continue                             # mostly outside this camera's view
+            placed.append((tid, (max(0, int(x1 - margin * bw)), max(0, int(y1 - 0.5 * margin * bh)),
+                                 min(w, int(x2 + margin * bw)), min(h, int(y2 + below * bh)))))
+        return [(tid, box) for i, (tid, box) in enumerate(placed)
+                if not any(_overlap(box, other) > same_place for j, (_, other) in enumerate(placed) if j != i)]
 
     def _keep_shot(self, wall, every_s=0.5, keep_s=30.0):
         if wall is None or self.picture is None:
@@ -358,33 +404,25 @@ class PlateCamera:
         view = (x1 - mx, y1 - my, x2 + mx, y2 + my)
         return any(b[0] < view[2] and b[2] > view[0] and b[1] < view[3] and b[3] > view[1] for _, b in main)
 
-    def _vote(self, plate_id, main_id, now):
-        """The main-camera vehicle this plate-camera vehicle is, over its frames so far: a link found on one frame
-        only, against others, is not trusted."""
-        self._link_seen[plate_id] = now
-        votes = self._links.setdefault(plate_id, collections.Counter())
-        if main_id is None:
-            return None
-        votes[main_id] += 1
-        top, n = votes.most_common(1)[0]
-        if top != main_id or n < 0.7 * sum(votes.values()):
-            return None
-        return main_id
-
-    def _draw(self, image, dets):
+    def _draw(self, image, places):
+        """The plate camera's picture for the live feed (and so for the violation's video): only the plates, each
+        boxed with its reading and how sure it is. No vehicle boxes: the vehicles are boxed, numbered and timed on
+        the speed camera; this camera is there to read plates. A plate read only on the main camera has no box here
+        and is not drawn."""
+        from . import stamp
         out = image.copy()
-        scale = max(1.0, out.shape[1] / 1280.0)
-        for d in dets:
-            x1, y1, x2, y2 = (int(v) for v in d.box)
-            wid = self._labels.get(d.track_id)
-            colour = (255, 200, 0) if wid is not None else (150, 150, 150)
-            cv2.rectangle(out, (x1, y1), (x2, y2), colour, max(2, int(2 * scale)))
-            label = f"#{wid} {d.name}" if wid is not None else d.name
-            shown = self.reader.visible(wid) if wid is not None else None
-            if shown:
-                label += f"  {shown[1]}"
-            cv2.putText(out, label, (x1, max(int(28 * scale), y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.9 * scale,
-                        colour, max(2, int(2 * scale)), cv2.LINE_AA)
+        for wid, box in places:
+            shown = None
+            if hasattr(self.reader, "visible_close"):
+                try:
+                    shown = self.reader.visible_close(wid, box)       # the box where the plate is now
+                except TypeError:
+                    shown = self.reader.visible_close(wid)
+            if not shown:
+                continue
+            plate_box, plate, conf = shown
+            if plate_box is not None and _overlap(plate_box, box) > 0:
+                stamp.plate_tag(out, plate_box, plate, conf)
         return out
 
     def live_picture(self, stale_s=3.0):
@@ -425,18 +463,23 @@ def _fit(image, width, max_height):
     return cv2.resize(image, (max(1, int(w * s)), max(1, int(h * s))), interpolation=cv2.INTER_AREA)
 
 
-def compose(main, plate, layout="pip", note=None, share=0.34, width=1600):
+def compose(main, plate, layout="side", note=None, share=0.34, width=1600):
+    """The picture for the live feed and the clips: both cameras the same size, half the picture each, the wide one
+    on the left and the plate camera on the right, nothing covered, as FaceTime on a Mac shows two people ("side",
+    each `width` wide; while the plate camera has no picture its tile says so, so the size stays),
+    or the same one above the other, the plate camera's on top ("stack": a tall picture),
+    or the main (wide) camera's, named in its top left, with the plate camera's small in its top right ("pip"),
+    or the plate camera's large with the main one in the corner ("plate", handy while aiming it).
+    "all" (All in One, also "main") or no plate picture: the main camera's alone, which shows every vehicle, its
+    speed and its plate, whichever camera read it (run_detector.draw_preview)."""
     from .stamp import MAIN_CAMERA, PLATE_CAMERA
-    """The picture for the live feed and the clips: the main (wide) camera's, named in its top left, with the plate
-    camera's in its top right ("pip"),
-    or the plate camera's large with the main one in the corner ("plate", handy while aiming it),
-    or both the same size, the plate camera's above the wide one, nothing covered, as FaceTime shows two people
-    ("stack", each `width` wide; while the plate camera has no picture its tile says so, so the size stays).
-    "main" or no plate picture: the main camera's alone."""
+    if layout == "side":
+        from .stamp import side_by_side
+        return side_by_side(main, plate, width, MAIN_CAMERA, PLATE_CAMERA, right_note=note)
     if layout == "stack":
         from .stamp import stack
         return stack(plate, main, width, PLATE_CAMERA, MAIN_CAMERA, top_note=note)
-    if plate is None or layout == "main":
+    if plate is None or layout in ("all", "main"):
         return main
     if layout == "plate":
         big = cv2.resize(plate, (main.shape[1], main.shape[0]), interpolation=cv2.INTER_AREA) \
@@ -458,7 +501,8 @@ def with_plate_view(photo, picture, share=0.30):
     no close-up of the vehicle: a horn with no vehicle, or a vehicle it did not see)."""
     if picture is None or picture.size == 0:
         return photo
-    return _paste(photo, _fit(picture, share * photo.shape[1], 0.55 * photo.shape[0]), "PLATE CAMERA")
+    from .stamp import PLATE_CAMERA
+    return _paste(photo, _fit(picture, share * photo.shape[1], 0.55 * photo.shape[0]), PLATE_CAMERA)
 
 
 def with_close_up(photo, view, share=0.30):
@@ -470,7 +514,8 @@ def with_close_up(photo, view, share=0.30):
     if shot is None:
         return photo
     small = _fit(shot, share * photo.shape[1], 0.55 * photo.shape[0])
-    return _paste(photo, small, "PLATE CAMERA")
+    from .stamp import PLATE_CAMERA
+    return _paste(photo, small, PLATE_CAMERA)
 
 
 def close_up_shot(view):

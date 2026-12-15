@@ -2,7 +2,7 @@
 {% block title %}Live Feed | RoadSense{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Live Feed</h1><p>Camera and microphone.</p></div>
+  <div><h1>Live Feed</h1></div>
   {% include "_status.html" %}
 </div>
 <section class="panel">
@@ -43,9 +43,22 @@
     <div class="status devstat {{ dev.level }}" id="devstat" role="status" aria-live="polite">
       <span class="dot" aria-hidden="true"></span><span id="devstat-text">{{ dev.sentence }}</span>
     </div>
-    <span class="muted live-details" id="devstat-details">{{ dev.details }}</span>
+    <span class="chip live-details" id="devstat-details">{{ dev.details }}</span>
+    {% if hls_url or mjpeg_url %}
+    {# both cameras side by side: what this browser shows of them (camview.js): All in One (the wide camera, with
+       every plate on it, as the violations are recorded), Side by Side, or the telephoto camera. Shown only
+       while the picture is both cameras side by side. The detector and the recordings are not affected. #}
+    <div class="camview" id="camview" role="radiogroup" aria-label="View" hidden>
+      <button type="button" role="radio" data-view="all" aria-checked="true" aria-label="All in One: the Wide Camera, with every vehicle, speed and plate">All in One</button>
+      <button type="button" role="radio" data-view="both" aria-checked="false" aria-label="Side by Side: both cameras">Side by Side</button>
+      <button type="button" role="radio" data-view="plate" aria-checked="false" aria-label="Telephoto Camera, for plates">Plate</button>
+      <span class="cv-lens" aria-hidden="true"></span>
+    </div>
+    {% endif %}
   </div>
 </section>
-<script src="{{ url_for('static', filename='hls.light.min.js') }}?v=1.6.13"></script>
-<script src="{{ url_for('static', filename='live.js') }}?v=12"></script>
+<script src="{{ url_for('static', filename='hls.light.min.js') }}"></script>
+<script src="{{ url_for('static', filename='segment.js') }}"></script>
+<script src="{{ url_for('static', filename='camview.js') }}"></script>
+<script src="{{ url_for('static', filename='live.js') }}"></script>
 {% endblock %}

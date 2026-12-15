@@ -13,13 +13,14 @@ log = logging.getLogger("roadsense.plates")
 class PlateDetector:
     """YOLO model trained to find licence plates (see train_plate_model.py)."""
 
-    def __init__(self, weights, device="0", imgsz=640, conf=0.3):
+    def __init__(self, weights, device="0", imgsz=640, conf=0.3, half=True):
         try:
             from ultralytics import YOLO
         except ImportError as exc:
             raise RuntimeError("Install the detector packages first: pip install -r requirements.txt") from exc
         self.model = YOLO(weights)
-        self.kw = dict(conf=conf, imgsz=imgsz, device=device, verbose=False)
+        from detector.tracker import precision
+        self.kw = dict(conf=conf, imgsz=imgsz, device=device, verbose=False, **precision(device, half))
 
     def warm(self):
         """One look at a blank picture at start-up, so the plate model takes its graphics memory early (see
@@ -97,6 +98,20 @@ def read_best(detector, ocr, image, max_n=3, keep=None):
     return fallback
 
 
+
+def follow(plate_box, then, now):
+    """A plate's box moved with its vehicle: `then` is where the vehicle was when its plate was found at
+    `plate_box`, `now` where it is now. The plate keeps its place on the vehicle (as a share of the vehicle's width
+    and height, so it also grows as the vehicle comes closer). Unchanged without both vehicle boxes."""
+    if plate_box is None or then is None or now is None:
+        return plate_box
+    tw, th = float(then[2] - then[0]), float(then[3] - then[1])
+    if tw <= 0 or th <= 0:
+        return plate_box
+    sx, sy = (now[2] - now[0]) / tw, (now[3] - now[1]) / th
+    return (int(round(now[0] + (plate_box[0] - then[0]) * sx)), int(round(now[1] + (plate_box[1] - then[1]) * sy)),
+            int(round(now[0] + (plate_box[2] - then[0]) * sx)), int(round(now[1] + (plate_box[3] - then[1]) * sy)))
+
 class PlateReader:
     def __init__(self, detector, ocr, verified=(), min_confidence=0.6, every_n_frames=2,
                  max_reads=15, max_attempts=45, min_vehicle_width=120, min_plate_width=50,
@@ -116,12 +131,19 @@ class PlateReader:
         self._verified = set(verified)
         self._votes, self._frames, self._attempts = {}, {}, {}
         self._boxes = {}   # track id -> where the plate was last seen, for the live picture
+        self._box_on = {}  # track id -> where the vehicle was then: the plate's box moves with the vehicle after it
         # The plate camera (a second, zoomed-in lens such as the Tapo C246D's telephoto one, see platecam.py) reads
         # the same vehicles closer up. Its readings join the same vote; its own counters and its best close-up are
         # kept apart, because its pictures and boxes are of the other camera.
         self._close_frames, self._close_attempts = {}, {}
         self._close = {}   # track id -> (quality, close-up picture, vehicle box, plate box) of its best reading
+        self._close_boxes = {}   # track id -> where the plate camera last saw its plate, for its live picture
+        self._close_on = {}      # track id -> where the vehicle was on its picture then
         self.close_every_n = 1                      # the plate camera sees a vehicle only briefly: every frame
+        # A plate that is sure (this many frames agree, read with at least this confidence) is not read again: a
+        # vehicle waiting at the gate was otherwise read on every other frame for its whole wait, with one camera or
+        # two. Its photo, plate box and close-up stay as they were.
+        self.settled_reads, self.settled_conf = 6, 0.93
         self._failures, self._failed_at = 0, 0.0
 
     def set_verified(self, plates):
@@ -155,12 +177,19 @@ class PlateReader:
                 log.exception("Plate reading on the plate camera failed (%d time(s) in a row). Speeds are still "
                               "measured.", self._failures)
 
+    def settled(self, track_id):
+        """Whether this vehicle's plate is sure enough that reading it again would only cost time."""
+        vote = self._votes.get(track_id)
+        c = vote.consensus(self._verified) if vote else None
+        return (bool(c) and c.n_reads >= self.settled_reads and c.confidence >= self.settled_conf
+                and (c.verified or formats.is_valid_format(c.text)))
+
     def _observe(self, track_id, image, box, close=False):
         frames, attempts = (self._close_frames, self._close_attempts) if close else (self._frames, self._attempts)
         every = self.close_every_n if close else self.every_n
         n = frames.get(track_id, 0)
         frames[track_id] = n + 1
-        if n % every or attempts.get(track_id, 0) >= self.max_attempts:
+        if n % every or attempts.get(track_id, 0) >= self.max_attempts or self.settled(track_id):
             return
         x1, y1, x2, y2 = (int(v) for v in box)
         width, height = x2 - x1, y2 - y1
@@ -184,8 +213,10 @@ class PlateReader:
             return
         pb = item["box"]
         plate_box = (max(0, x1) + int(pb[0]), top + int(pb[1]), max(0, x1) + int(pb[2]), top + int(pb[3]))
-        if not close:
-            self._boxes[track_id] = plate_box
+        if close:
+            self._close_boxes[track_id], self._close_on[track_id] = plate_box, tuple(box)
+        else:
+            self._boxes[track_id], self._box_on[track_id] = plate_box, tuple(box)
         text, conf, plate_w = item["raw"], item["ocr_conf"], item["box"][2] - item["box"][0]
         sharp, plate_conf = sharpness(item["crop"]), item["plate_conf"]
         # How much to trust this frame: a larger, sharper, surely-a-plate view counts for more.
@@ -216,16 +247,26 @@ class PlateReader:
         c = vote.consensus(self._verified) if vote else None
         return bool(c) and (c.verified or formats.is_valid_format(c.text))
 
-    def visible(self, track_id):
+    def visible(self, track_id, now_box=None):
         """(box, text, confidence) to draw on the live picture, only for readings that would be sent. The box is
-        None when only the plate camera has read the plate (its box is on the other camera's picture)."""
-        box = self._boxes.get(track_id)
+        None when only the plate camera has read the plate (its box is on the other camera's picture). With
+        `now_box`, where the vehicle is now, the box is where its plate is now: a plate is not read again once it is
+        sure, and its box was left behind where it was last read while the vehicle drove on."""
+        box = follow(self._boxes.get(track_id), self._box_on.get(track_id), now_box)
         text, conf = self.guess(track_id)
         if not text or not self.accepted(track_id) or conf < self.min_confidence:
             return None   # a doubtful reading is not drawn: it would only mislead
         if not box and track_id not in self._close:
             return None
         return box, text, conf
+
+    def visible_close(self, track_id, now_box=None):
+        """(box on the plate camera's picture or None, text, confidence) to draw on the plate camera's live
+        picture, only for readings that would be sent (whichever camera read them). `now_box` as in visible()."""
+        text, conf = self.guess(track_id)
+        if not text or not self.accepted(track_id) or conf < self.min_confidence:
+            return None
+        return follow(self._close_boxes.get(track_id), self._close_on.get(track_id), now_box), text, conf
 
     def close_view(self, track_id):
         """The plate camera's best view of this vehicle: (picture, vehicle box, plate box), or None."""
@@ -263,6 +304,6 @@ class PlateReader:
         return self._boxes.get(track_id)
 
     def forget(self, track_id):
-        for d in (self._votes, self._frames, self._attempts, self._boxes, self._close_frames, self._close_attempts,
-                  self._close):
+        for d in (self._votes, self._frames, self._attempts, self._boxes, self._box_on, self._close_frames,
+                  self._close_attempts, self._close, self._close_boxes, self._close_on):
             d.pop(track_id, None)

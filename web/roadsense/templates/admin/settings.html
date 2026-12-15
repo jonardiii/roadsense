@@ -1,7 +1,7 @@
 {% extends "app.html" %}
 {% block title %}Settings | RoadSense{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Settings</h1><p>The detector reads these within a minute.</p></div></div>
+<div class="page-head"><div><h1>Settings</h1></div></div>
 
 <form method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -12,7 +12,39 @@
       <div class="field"><label for="honk_db">Horn Loudness (dB)</label><input id="honk_db" name="honk_db" type="number" step="any" value="{{ s.honk_db }}"></div>
     </div>
     <div class="field"><label for="honk_min_seconds">Shortest Horn (seconds)</label><input id="honk_min_seconds" name="honk_min_seconds" type="number" step="any" value="{{ s.honk_min_seconds }}"></div>
-    <p class="muted">Timed from the first beep to the last, so quick beeps in a row count as one horn. Use 0.3 to count a single short beep.</p>
+    <p class="muted">Quick beeps in a row count as one horn. Use 0.3 to catch a single beep.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Review</h2>
+    <div class="field"><label for="review_mode">Check Before Sending</label>
+      <select id="review_mode" name="review_mode">
+        <option value="auto" {{ 'selected' if s.review_mode != 'all' }}>Unsure Records Only (Recommended)</option>
+        <option value="all" {{ 'selected' if s.review_mode == 'all' }}>Every Record</option>
+      </select></div>
+    <div class="grid-2">
+      <div class="field"><label for="plate_min_pct">Plate Confidence (%) <span class="hint">50–100</span></label>
+        <input id="plate_min_pct" name="plate_min_pct" type="number" step="1" min="50" max="100" value="{{ s.plate_min_pct }}"></div>
+      <div class="field"><label for="horn_min_pct">Horn Confidence (%) <span class="hint">{% if s.horn_own_pct %}Detector: {{ s.horn_own_pct }}%{% else %}0–100{% endif %}</span></label>
+        <input id="horn_min_pct" name="horn_min_pct" type="number" step="1" min="0" max="100" value="{{ s.horn_min_pct }}"></div>
+      <div class="field"><label for="speed_auto_margin">Margin Over Limit (km/h)</label>
+        <input id="speed_auto_margin" name="speed_auto_margin" type="number" step="0.5" min="0" max="30" value="{{ s.speed_auto_margin }}"></div>
+      <div class="field"><label for="speed_max_plausible">Fastest Believable Speed (km/h)</label>
+        <input id="speed_max_plausible" name="speed_max_plausible" type="number" step="1" min="20" max="200" value="{{ s.speed_max_plausible }}"></div>
+    </div>
+    <label class="check"><input type="checkbox" name="horn_blame_nearest" {{ 'checked' if s.horn_blame_nearest == '1' }}>
+      <span>Blame the nearest vehicle when several are in view <span class="hint">Often wrong at a gate</span></span></label>
+    <label class="check"><input type="checkbox" name="allow_direct_review" {{ 'checked' if s.allow_direct_review == '1' }}>
+      <span>Allow closing or dismissing before an appeal</span></label>
+    <p class="muted">Sure records go to the driver right away. Unsure ones wait on the Dashboard.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Administrator Alerts</h2>
+    <label class="check"><input type="checkbox" name="device_alerts" {{ 'checked' if s.device_alerts == '1' }}>
+      <span>When the detector, camera or microphone goes offline</span></label>
+    <label class="check"><input type="checkbox" name="review_alerts" {{ 'checked' if s.review_alerts == '1' }}>
+      <span>When records need review <span class="hint">At most every 10 minutes</span></span></label>
   </section>
 
   <section class="panel">
@@ -20,76 +52,74 @@
     <div class="field"><label for="sms_mode">Mode</label>
       <select id="sms_mode" name="sms_mode">
         <option value="off" {{ 'selected' if s.sms_mode == 'off' }}>Off</option>
-        <option value="log" {{ 'selected' if s.sms_mode == 'log' }}>Test (log only)</option>
+        <option value="log" {{ 'selected' if s.sms_mode == 'log' }}>Test (Log Only)</option>
         <option value="live" {{ 'selected' if s.sms_mode == 'live' }}>Live (Semaphore)</option>
       </select></div>
     <div class="grid-2">
-      <div class="field"><label for="semaphore_api_key">Semaphore API Key <span class="hint">{{ '(saved)' if s.has_semaphore_key else '(not set)' }}</span></label>
+      <div class="field"><label for="semaphore_api_key">Semaphore API Key <span class="hint">{{ 'Saved' if s.has_semaphore_key else 'Not Set' }}</span></label>
         <input id="semaphore_api_key" name="semaphore_api_key" type="password" autocomplete="off"></div>
-      <div class="field"><label for="semaphore_sender">Sender Name <span class="hint">(optional, 11 characters max)</span></label>
+      <div class="field"><label for="semaphore_sender">Sender Name <span class="hint">Optional, Up to 11 Characters</span></label>
         <input id="semaphore_sender" name="semaphore_sender" type="text" maxlength="11" value="{{ s.semaphore_sender }}"></div>
     </div>
   </section>
 
   <section class="panel">
     <h2>Email Alerts</h2>
-    <p class="muted">Sent from the Gmail account below.
-      {% if s.mail_on %}<strong>Gmail is set up.</strong>{% else %}Add a Gmail address and app password to turn on.{% endif %}</p>
     <div class="field"><label for="email_mode">Mode</label>
       <select id="email_mode" name="email_mode">
         <option value="off" {{ 'selected' if s.email_mode == 'off' }}>Off</option>
-        <option value="log" {{ 'selected' if s.email_mode == 'log' }}>Test (log only)</option>
+        <option value="log" {{ 'selected' if s.email_mode == 'log' }}>Test (Log Only)</option>
         <option value="live" {{ 'selected' if s.email_mode == 'live' }}>Live (Gmail)</option>
       </select></div>
-    {% if s.smtp_env %}<p class="muted">Set on the server. The fields below aren't used.</p>{% endif %}
+    {% if s.smtp_env %}<p class="muted">Set on the server. These fields aren’t used.</p>{% endif %}
     <div class="grid-2">
       <div class="field"><label for="smtp_user">Gmail Address</label>
         <input id="smtp_user" name="smtp_user" type="email" autocomplete="off" value="{{ s.smtp_user }}"></div>
-      <div class="field"><label for="smtp_password">App Password <span class="hint">{{ '(saved)' if s.has_smtp_password else '(not set)' }}</span></label>
+      <div class="field"><label for="smtp_password">App Password <span class="hint">{{ 'Saved' if s.has_smtp_password else 'Not Set' }}</span></label>
         <input id="smtp_password" name="smtp_password" type="password" autocomplete="off" placeholder="16 letters from Google"></div>
     </div>
-    <p class="muted">Use an app password, not your Gmail password. Create one at
-      <code>myaccount.google.com/apppasswords</code> (needs 2-Step Verification).</p>
-    <div class="field"><label for="public_url">Website Address <span class="hint">(optional, for links in emails)</span></label>
+    <div class="field"><label for="public_url">Website Address <span class="hint">Optional, for Links in Emails</span></label>
       <input id="public_url" name="public_url" type="url" value="{{ s.public_url }}" placeholder="https://roadsense.example.com"></div>
-    <p class="muted">Use an address drivers can open on their phones, not <code>localhost</code>.</p>
+    <p class="muted">{% if s.mail_on %}Gmail is set up. {% endif %}Use an app password from <code>myaccount.google.com/apppasswords</code>, not your Gmail password. Links must open on phones, so not <code>localhost</code>.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Live Feed</h2>
+    <div class="field"><label for="stream_url">Detector Address <span class="hint">Like http://localhost:5001</span></label>
+      <input id="stream_url" name="stream_url" type="url" value="{{ s.stream_url }}"></div>
   </section>
 
   <section class="panel">
     <h2>Human Verification</h2>
-    <p class="muted">Cloudflare Turnstile stops bots at sign-up, password reset and after wrong passwords. Get keys at dash.cloudflare.com.
-      {% if s.turnstile_on %}<strong>On.</strong>{% elif s.turnstile_keys %}Off.{% else %}Add both keys to turn on.{% endif %} Needs internet.</p>
     <div class="grid-2">
       <div class="field"><label for="turnstile_site_key">Site Key</label>
         <input id="turnstile_site_key" name="turnstile_site_key" type="text" autocomplete="off" value="{{ s.turnstile_site_key }}" placeholder="0x4AAAAAAA..."></div>
-      <div class="field"><label for="turnstile_secret">Secret Key <span class="hint">{{ '(saved)' if s.has_turnstile_secret else '(not set)' }}</span></label>
+      <div class="field"><label for="turnstile_secret">Secret Key <span class="hint">{{ 'Saved' if s.has_turnstile_secret else 'Not Set' }}</span></label>
         <input id="turnstile_secret" name="turnstile_secret" type="password" autocomplete="off"></div>
     </div>
     {% if s.turnstile_keys %}<input type="hidden" name="turnstile_switch" value="1">
     <label class="check"><input type="checkbox" name="turnstile_on"{% if s.turnstile_on %} checked{% endif %}><span>Ask for human verification</span></label>{% endif %}
+    <p class="muted">Cloudflare Turnstile stops bots at sign-up, password reset and after wrong passwords. Keys from <code>dash.cloudflare.com</code>. Needs internet.{% if not s.turnstile_keys %} Add both keys to turn on.{% endif %}</p>
   </section>
 
   <section class="panel">
     <h2>Sign In with Google</h2>
-    <p class="muted">For drivers only. Administrators always use email and password.
-      {% if s.google_on %}<strong>On.</strong>{% else %}Add a client ID and secret to turn on.{% endif %}</p>
-    {% if s.google_env %}<p class="muted">Set on the server. The fields below aren't used.</p>{% endif %}
+    {% if s.google_env %}<p class="muted">Set on the server. These fields aren’t used.</p>{% endif %}
     <div class="grid-2">
-      <div class="field"><label for="google_client_id">Client ID <span class="hint">(Google Cloud, Web application)</span></label>
+      <div class="field"><label for="google_client_id">Client ID <span class="hint">Web Application</span></label>
         <input id="google_client_id" name="google_client_id" type="text" autocomplete="off" value="{{ s.google_client_id }}" placeholder="123456-abc.apps.googleusercontent.com"></div>
-      <div class="field"><label for="google_client_secret">Client Secret <span class="hint">{{ '(saved)' if s.has_google_secret else '(not set)' }}</span></label>
+      <div class="field"><label for="google_client_secret">Client Secret <span class="hint">{{ 'Saved' if s.has_google_secret else 'Not Set' }}</span></label>
         <input id="google_client_secret" name="google_client_secret" type="password" autocomplete="off"></div>
     </div>
-    <p class="muted">Add this exact address to <em>Authorized redirect URIs</em> in Google Cloud:</p>
+    <p class="muted">For drivers only. {% if not s.google_on %}Add a client ID and secret to turn on. {% endif %}Add this to <em>Authorized redirect URIs</em> in Google Cloud:</p>
     <div class="google-uri"><code id="google-uri">{{ s.google_redirect }}</code>
       <button class="btn btn-sm" type="button" id="google-uri-copy">Copy</button></div>
     <ol class="muted google-steps">
-      <li>Open <code>console.cloud.google.com</code> &gt; APIs &amp; Services &gt; Credentials, then the client {% if s.google_client_id %}<code>{{ s.google_client_id[:12] }}…</code>{% else %}above{% endif %}.</li>
-      <li>Under <em>Authorized redirect URIs</em>, click Add URI, paste, and save.</li>
-      <li>Changes can take up to 5 minutes.</li>
-      <li>Seeing “Error 403: access_denied”? Add the Gmail address under Audience &gt; Test users.</li>
+      <li>In <code>console.cloud.google.com</code>, open APIs &amp; Services &gt; Credentials &gt; {% if s.google_client_id %}<code>{{ s.google_client_id[:12] }}…</code>{% else %}your client{% endif %}.</li>
+      <li>Under <em>Authorized redirect URIs</em>, add the address above and save. It can take 5 minutes.</li>
+      <li>“Error 403: access_denied”? Add the Gmail address under Audience &gt; Test users.</li>
     </ol>
-    <p class="muted">Google only accepts https addresses or localhost. This site: <code>{{ request.host_url.rstrip('/') }}</code></p>
+    <p class="muted">Google accepts only https or localhost. This site: <code>{{ request.host_url.rstrip('/') }}</code></p>
     <script>
       (function () {
         var b = document.getElementById("google-uri-copy"), c = document.getElementById("google-uri");
@@ -104,56 +134,25 @@
   </section>
 
   <section class="panel">
-    <h2>Review and Live Feed</h2>
-    <div class="field"><label for="stream_url">Live Feed Address <span class="hint">(like http://localhost:5001)</span></label>
-      <input id="stream_url" name="stream_url" type="url" value="{{ s.stream_url }}"></div>
-    <h3 class="sub-h">Review</h3>
-    <p class="muted">Records the detector is sure of go to the driver right away. Unsure ones wait for review on the Dashboard.</p>
-    <div class="field"><label for="review_mode">Review</label>
-      <select id="review_mode" name="review_mode">
-        <option value="auto" {{ 'selected' if s.review_mode != 'all' }}>Only Unsure Records (recommended)</option>
-        <option value="all" {{ 'selected' if s.review_mode == 'all' }}>Every Record</option>
-      </select></div>
-    <div class="grid-2">
-      <div class="field"><label for="plate_min_conf">Minimum Plate Confidence <span class="hint">(0.50–1.00)</span></label>
-        <input id="plate_min_conf" name="plate_min_conf" type="number" step="0.01" min="0.5" max="1" value="{{ s.plate_min_conf }}"></div>
-      <div class="field"><label for="horn_min_score">Minimum Horn Score <span class="hint">(blank: detector default)</span></label>
-        <input id="horn_min_score" name="horn_min_score" type="number" step="0.01" min="0" max="1" value="{{ s.horn_min_score }}"></div>
-      <div class="field"><label for="speed_auto_margin">Minimum Over Limit (km/h) <span class="hint">(if no speed range is sent)</span></label>
-        <input id="speed_auto_margin" name="speed_auto_margin" type="number" step="0.5" min="0" max="30" value="{{ s.speed_auto_margin }}"></div>
-      <div class="field"><label for="speed_max_plausible">Fastest Believable Speed (km/h)</label>
-        <input id="speed_max_plausible" name="speed_max_plausible" type="number" step="1" min="20" max="200" value="{{ s.speed_max_plausible }}"></div>
-    </div>
-    <label class="check"><input type="checkbox" name="horn_blame_nearest" {{ 'checked' if s.horn_blame_nearest == '1' }}>
-      <span>Blame the nearest vehicle when several are in view <span class="hint">(often wrong at a gate)</span></span></label>
-    <label class="check"><input type="checkbox" name="device_alerts" {{ 'checked' if s.device_alerts == '1' }}>
-      <span>Alert administrators when the detector, camera or microphone goes offline</span></label>
-    <label class="check"><input type="checkbox" name="review_alerts" {{ 'checked' if s.review_alerts == '1' }}>
-      <span>Text and email administrators when records need review <span class="hint">(at most every 10 minutes)</span></span></label>
-    <label class="check"><input type="checkbox" name="allow_direct_review" {{ 'checked' if s.allow_direct_review == '1' }}>
-      <span>Allow closing or dismissing before an appeal</span></label>
-  </section>
-  <section class="panel">
     <h2>Backups and Retention</h2>
-    <p class="muted">The database is backed up daily (last 14 kept). Choose a folder on another drive to also copy photos, clips and audio.</p>
     <div class="grid-2">
-      <div class="field"><label for="backup_dir">Backup Folder <span class="hint">(like E:\RoadSenseBackup)</span></label>
+      <div class="field"><label for="backup_dir">Backup Folder <span class="hint">Like E:\RoadSenseBackup</span></label>
         <input id="backup_dir" name="backup_dir" type="text" autocomplete="off" value="{{ s.backup_dir }}" placeholder="E:\RoadSenseBackup"></div>
-      <div class="field"><label for="evidence_keep_days">Keep Photos and Clips (days) <span class="hint">(0 keeps them)</span></label>
+      <div class="field"><label for="evidence_keep_days">Keep Photos and Clips (Days) <span class="hint">0: Always</span></label>
         <input id="evidence_keep_days" name="evidence_keep_days" type="number" min="0" max="3650" step="1" value="{{ s.evidence_keep_days or '0' }}"></div>
     </div>
-    <p class="muted">Data Privacy Act: older records keep their details; only the photo, clip and audio are deleted. Records under appeal or review are kept.</p>
+    <p class="muted">The database is backed up daily, and the last 14 are kept. A folder on another drive also gets the photos, clips and sound. Data Privacy Act: older records lose only their photo, clip and sound; records under appeal or review are kept whole.</p>
     {% if s.backup_status %}<p class="backup-status">{{ s.backup_status }}</p>{% endif %}
   </section>
   <section class="panel form-foot">
-    <p class="muted">Applies within a minute. No restart needed.</p>
-    <button class="btn btn-primary" type="submit">Save Settings</button>
+    <p class="muted">Applies within a minute.</p>
+    <button class="btn btn-primary" type="submit">Save</button>
   </section>
 </form>
 
 <section class="panel" style="margin-top:1.25rem">
   <h2>Back Up Now</h2>
-  <p>Save your settings first.</p>
+  <p class="muted">Save your settings first.</p>
   <form method="post" action="{{ url_for('admin.backup_now') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-ghost btn-sm" type="submit">Back Up Now</button>
@@ -162,7 +161,7 @@
 
 <section class="panel" style="margin-top:1.25rem">
   <h2>Test Email</h2>
-  <p>Sends a test to {{ g.user.email }}. Save your settings first.</p>
+  <p class="muted">Sends to {{ g.user.email }}. Save your settings first.</p>
   <form method="post" action="{{ url_for('admin.test_email') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-ghost btn-sm" type="submit">Send Test Email</button>
@@ -171,7 +170,7 @@
 
 <section class="panel" style="margin-top:1.25rem">
   <h2>Detector API Key</h2>
-  <p>Paste into <code>"api_key"</code> in <code>detector_config.json</code>. Enter your password to show or copy it.</p>
+  <p class="muted">Goes in <code>"api_key"</code> in <code>detector_config.json</code>. Enter your password to show or copy it.</p>
   <div class="key-row" id="api-key" data-url="{{ url_for('admin.show_key') }}" data-csrf="{{ csrf_token() }}">
     <code class="key-text" aria-label="Detector API key, hidden">••••••••••••••••••••••••••••••••</code>
     <button class="btn btn-ghost btn-sm" type="button" data-key="show">Show</button>
@@ -186,7 +185,7 @@
     </div>
     <p class="key-err" role="alert" hidden></p>
   </form>
-  <form method="post" action="{{ url_for('admin.regenerate_key') }}" data-confirm="The detector stops sending until you add the new key. The old key stops working." data-confirm-title="Create New Key?" data-confirm-ok="Create Key" data-confirm-tone="danger">
+  <form method="post" action="{{ url_for('admin.regenerate_key') }}" data-confirm="The detector stops sending until it has the new key." data-confirm-title="Create New Key?" data-confirm-ok="Create Key" data-confirm-tone="danger">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-ghost btn-sm" type="submit">New Key</button>
   </form>

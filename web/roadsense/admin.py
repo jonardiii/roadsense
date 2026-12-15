@@ -93,9 +93,10 @@ def _device_status():
     else:
         sentence = "Camera and microphone reconnecting"
     level = "ok" if cam_on and (mic_on or mic == "off") else ("warn" if cam_on or mic_on else "bad")
-    # a second camera that only reads plates (the detector's plate_source): the main camera carries on without it
+    # the second camera, the telephoto one that reads plates (the detector's plate_source; it still reports itself
+    # as "plate camera"): the wide camera carries on without it
     if cam_on and re.search(r"\bplate camera offline\b", info):
-        sentence += "; plate camera reconnecting"
+        sentence += "; telephoto camera reconnecting"
         level = "warn" if level == "ok" else level
     details = friendly_details(info) if cam_on else ""
     return {"running": True, "camera": cam_on, "mic": mic_on, "mic_state": mic, "mic_known": bool(mic),
@@ -123,7 +124,7 @@ def friendly_details(info):
             out.append(f"Catching up, {m.group(1)} s behind")
             continue
         words = {
-            "plate camera view not found": "Plate camera can\u2019t find its view",
+            "plate camera view not found": "Telephoto camera can\u2019t find its view",
             "camera moved": "Camera moved since it was set up",
             "disk low": "Storage almost full",
             "NO GPU (slow)": "Running without the graphics card",
@@ -1104,6 +1105,18 @@ def delete_vehicle(vid):
 
 
 # ---------- settings ----------
+HORN_BAR_DEFAULT = 0.3       # the detector's own bar when it has not said yet (its horn_model_min_score)
+
+
+def _detector_horn_bar():
+    """The detector's own bar for a horn (0..1), as its last heartbeat said; None before it has said."""
+    try:
+        text = db.get_setting("detector_horn_min_score", "")
+        return float(text) if str(text).strip() != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
 @bp.route("/settings", methods=["GET", "POST"])
 def settings():
     if request.method == "POST":
@@ -1154,8 +1167,31 @@ def settings():
         review_mode = f.get("review_mode", db.get_setting("review_mode", "auto"))
         if review_mode not in ("auto", "all"):
             errors.append("Choose when records are checked.")
-        plate_min_conf = optional("plate_min_conf", 0.5, 1)
-        horn_min_score = optional("horn_min_score", 0, 1, blank=True)
+        def percent(name, stored, low, high, label, blank=False):
+            """A confidence typed as a percentage (90), kept as the detector reads it (0.9). The old field, with
+            the decimal itself, is still accepted."""
+            if name not in f:
+                return optional(stored, low / 100.0, high / 100.0, blank)
+            text = f.get(name, "").strip().rstrip("%").strip()
+            if blank and text == "":
+                return ""
+            try:
+                value = float(text)
+            except ValueError:
+                errors.append(f"{label} must be a number.")
+                return None
+            if not low <= value <= high:
+                errors.append(f"{label} must be between {low:g}% and {high:g}%.")
+                return None
+            return f"{value / 100.0:g}"
+        plate_min_conf = percent("plate_min_pct", "plate_min_conf", 50, 100, "Plate confidence")
+        horn_min_score = percent("horn_min_pct", "horn_min_score", 0, 100, "Horn confidence", blank=True)
+        # The field starts at the detector's own bar (what its sound model needs to send a horn at all): left there,
+        # or set to 0, it keeps following the detector; only a higher number holds weaker horns for review.
+        own = _detector_horn_bar()
+        bar = own if own is not None else HORN_BAR_DEFAULT
+        if horn_min_score and (float(horn_min_score) == 0 or abs(float(horn_min_score) - bar) < 0.005):
+            horn_min_score = ""
         speed_auto_margin = optional("speed_auto_margin", 0, 30)
         speed_max_plausible = optional("speed_max_plausible", 20, 200)
         keep_days = optional("evidence_keep_days", 0, 3650)
@@ -1217,6 +1253,18 @@ def settings():
             "speed_max_plausible", "horn_blame_nearest", "review_alerts",       # (the API key is never put in the page)
             "backup_dir", "backup_status", "evidence_keep_days", "device_alerts")
     s = {k: db.get_setting(k) for k in keys}
+
+    def pct(value):
+        try:
+            return f"{float(value) * 100:g}" if str(value).strip() != "" else ""
+        except ValueError:
+            return ""
+    s["plate_min_pct"], s["horn_min_pct"] = pct(s["plate_min_conf"]), pct(s["horn_min_score"])
+    # a blank (or 0) Horn Confidence follows the detector: the page shows the detector's own number there
+    own = _detector_horn_bar()
+    s["horn_own_pct"] = f"{own * 100:.0f}" if own is not None else ""
+    if s["horn_min_pct"] in ("", "0"):
+        s["horn_min_pct"] = s["horn_own_pct"] or f"{HORN_BAR_DEFAULT * 100:.0f}"
     s["has_semaphore_key"] = bool(db.get_setting("semaphore_api_key"))
     from . import captcha
     s["turnstile_site_key"] = db.get_setting("turnstile_site_key", "")

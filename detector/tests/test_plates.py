@@ -221,6 +221,20 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(plate, "ABC1234")
         self.assertGreater(conf, 0.8)
 
+    def test_a_sure_plate_is_not_read_again(self):
+        # a vehicle waiting at the gate: once six frames agree with high confidence, the reader stops spending time
+        ocr = FakeOcr([("ABC1234", 0.98)])
+        r = PlateReader(FakeDetector(), ocr, every_n_frames=1)
+        self.run_frames(r, 40)
+        self.assertEqual(ocr.calls, 6)
+        self.assertTrue(r.settled(1))
+        self.assertEqual(r.result(1)[0], "ABC1234")
+        # an unsure or odd reading keeps being read
+        ocr2 = FakeOcr([("ABC1234", 0.98), ("ABD1234", 0.98)])
+        r2 = PlateReader(FakeDetector(), ocr2, every_n_frames=1)
+        self.run_frames(r2, 40)
+        self.assertGreater(ocr2.calls, 6)
+
     def test_far_away_vehicles_are_not_read(self):
         ocr = FakeOcr([("ABC1234", 0.9)])
         r = PlateReader(FakeDetector(), ocr, min_vehicle_width=120)

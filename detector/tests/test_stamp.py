@@ -88,14 +88,34 @@ class GlassPill(unittest.TestCase):
         self.assertGreater(g[1], g[2] + 30)                     # green behind: greenish glass
         self.assertGreater(r[2], r[1] + 30)                     # red behind: reddish glass
 
-    def test_white_text_reads_over_a_bright_picture(self):
+    def test_over_a_bright_picture_light_glass_and_a_dark_name(self):
         from detector import stamp
+        stamp._LOOK.clear()
         white = np.full((400, 1200, 3), 250, np.uint8)
         x, y, w, h = stamp.glass_tag(white, stamp.MAIN_CAMERA, 20, 20, px=24)
-        self.assertLess(self.body(white, x, y, w, h).mean(), 140)   # the glass darkens itself over a bright picture
-        self.assertEqual(int(white[y + h // 2, x + w // 2:x + w // 2 + 60].max()), 255)   # the white text
-        self.assertLess(int(white[y + h + 4, x + w // 2].max()), 250)   # a soft shadow under the pill
-        self.assertEqual(int(white[150:, :].min()), 250)            # nothing else touched
+        self.assertGreater(self.body(white, x, y, w, h).mean(), 200)    # light glass, as Apple's over a bright picture
+        self.assertLess(int(white[y + h // 2, x + w // 2:x + w // 2 + 60].min()), 80)   # the name in dark ink
+        self.assertLess(int(white[y + h + 3, x + w // 2].max()), 250)   # a soft shadow under the pill
+        self.assertEqual(int(white[150:, :].min()), 250)                # nothing else touched
+
+    def test_over_a_dark_picture_dim_glass_and_a_white_name(self):
+        from detector import stamp
+        stamp._LOOK.clear()
+        dark = np.full((400, 1200, 3), 30, np.uint8)
+        x, y, w, h = stamp.glass_tag(dark, stamp.MAIN_CAMERA, 20, 20, px=24)
+        self.assertLess(self.body(dark, x, y, w, h).mean(), 60)
+        self.assertEqual(int(dark[y + h // 2, x + w // 2:x + w // 2 + 60].max()), 255)
+
+    def test_it_does_not_flicker_between_light_and_dark(self):
+        from detector import stamp
+        stamp._LOOK.clear()
+        def look(level):
+            img = np.full((400, 1200, 3), level, np.uint8)
+            x, y, w, h = stamp.glass_tag(img, stamp.PLATE_CAMERA, 20, 20, px=24)
+            return "light" if self.body(img, x, y, w, h).mean() > 150 else "dark"
+        seen = [look(v) for v in (60, 150, 170, 150, 135, 150, 110)]
+        # it turns light only once the picture is clearly bright, and dark again only once it is clearly dark
+        self.assertEqual(seen, ["dark", "dark", "light", "light", "light", "light", "dark"])
 
     def test_near_the_edge_a_plain_capsule(self):
         from detector import stamp

@@ -67,6 +67,13 @@ def heartbeat():
     mic = str(data.get("mic", "")).strip().lower()
     db.set_setting("heartbeat_camera", camera if camera in ("online", "offline") else "")
     db.set_setting("heartbeat_mic", mic if mic in ("online", "offline", "off") else "")
+    # the sound model's own bar for a horn (0..1), shown in Settings as the Horn Confidence it starts from
+    if "horn_min_score" in data:
+        try:
+            bar = float(data.get("horn_min_score"))
+            db.set_setting("detector_horn_min_score", f"{bar:g}" if 0.0 <= bar <= 1.0 else "")
+        except (TypeError, ValueError):
+            db.set_setting("detector_horn_min_score", "")
     return jsonify(ok=True)
 
 

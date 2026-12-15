@@ -46,6 +46,8 @@ class HornEvent:
     sound_note: str = None           # what the sound model heard, for the administrator, e.g. 'Vehicle horn 0.82; Engine 0.30'
     beeps: int = 1                   # separate beeps in it ("peep peep peep" is 3)
     sound_s: float = None            # how long the horn actually sounded, the gaps between beeps left out
+    heard_by: str = "frequency"      # "frequency": the frequency check fired first; "model": the sound model, which
+                                     # keeps listening, heard it clearly by itself
 
 
 @dataclass
@@ -202,6 +204,25 @@ class HornDetector:
             self.levels.append(level_db)
         return event
 
+    def describe(self, samples):
+        """(level in dB, peak frequency, tonality, background in dB) of the loudest frame of a stretch of sound,
+        measured as on every frame here, for a horn the sound model heard by itself (AudioListener._listen)."""
+        samples = np.asarray(samples, np.float32)
+        best = None
+        for i in range(0, max(0, len(samples) - self.n) + 1, self.hop):
+            frame = samples[i:i + self.n]
+            level = 10.0 * np.log10(float(np.mean(frame.astype(np.float64) ** 2)) + EPS)
+            if best is None or level > best[0]:
+                best = (level, frame)
+        if best is None:
+            return -120.0, 0.0, 0.0, -120.0
+        level, frame = best
+        spec = np.abs(np.fft.rfft(frame * self.window))[self.band_idx].astype(np.float64)
+        power = spec ** 2
+        tonal, peak_hz = self._tonality(power, float(power.sum()) + EPS)
+        background = float(np.median(self.levels)) if self.levels else level
+        return float(level), float(peak_hz), float(tonal), background
+
     def flush(self):
         """The horn event being followed, as finished now (the sound has ended, or the stream was interrupted), or
         None. Afterwards the next beep starts a new event."""
@@ -339,6 +360,19 @@ class AudioListener:
         self.min_score = 0.3
         self.talk_floor = 0.15   # people talking or music at least this strong (and above the horn sounds) is not a horn
         self.only_honking = True # and nor is anything else heard more clearly than a horn but the road and background
+        # The sound model also keeps listening by itself: every listen_every_s it judges the last listen_window_s of
+        # sound, and a horn it hears clearly there (Judgement.clear_horn, at listen_min_score or more) on two
+        # judgements in a row is a horn even if the frequency check missed it. On the test clips the frequency
+        # check missed 140 of 203 horns (a horn far away, in traffic or with an echo is not a clean, steady tone);
+        # with the model listening too, 62 of 203 were found instead of 27, with 1 false alarm in 1358 clips.
+        self.listen = True
+        self.listen_every_s = 0.5
+        self.listen_window_s = 2.0
+        self.listen_min_score = 0.9
+        self._next_listen = None
+        self._heard = None                  # the horn the model is hearing now: start, last clear judgement, ...
+        self._judged = collections.deque()  # (start, end) of sounds the frequency check sent to the model: the same
+                                            # horn is never reported twice
         self._ring = collections.deque()    # (wall time of first sample, samples) of the last seconds
         self._pending = []                  # events waiting for the sound that follows them
         self.tap = None          # optional function(samples, wall time of first sample), e.g. the clip recorder
@@ -407,8 +441,11 @@ class AudioListener:
                 self._pending.append(ev)       # judged a moment later, when its sound has been recorded
             else:
                 self.events.put(ev)
+        now = t0 + len(samples) / self.detector.sr
         if self._pending:
-            self._judge_pending(t0 + len(samples) / self.detector.sr)
+            self._judge_pending(now)
+        if self.classifier and self.listen:
+            self._listen(now)
         if self.on_chunk:
             self.on_chunk(self.detector.last)
 
@@ -451,12 +488,63 @@ class AudioListener:
                 parts.append(s[a:b])
         return np.concatenate(parts) if parts else np.zeros(0, np.float32)
 
+    def _listen(self, now):
+        """The sound model's own listening (see __init__): judge the last few seconds every half second."""
+        if self._next_listen is None or now < self._next_listen - 5.0:     # (first time, or the clock went back)
+            self._next_listen = now
+        h = self._heard
+        if now < self._next_listen:
+            return
+        self._next_listen = now + self.listen_every_s
+        sr = self.detector.sr
+        sound = self._sound(now - self.listen_window_s, now)
+        clear = False
+        if len(sound) >= 0.9 * self.listen_window_s * sr:
+            try:
+                verdict = self.classifier.judge(sound, sr)
+                clear = verdict.clear_horn(max(self.min_score, self.listen_min_score), self.talk_floor,
+                                           self.only_honking)
+            except Exception:  # noqa: BLE001 - the frequency check still works without it
+                self._say("listen", 300, logging.WARNING, "The sound model could not listen: %s", "see the log")
+                log.debug("Listening failed", exc_info=True)
+        if clear:
+            if h is None:
+                # the horn started in the newest part of the window
+                self._heard = {"start": now - 0.75, "last": now, "hits": 1, "best": verdict}
+            else:
+                h["last"], h["hits"] = now, h["hits"] + 1
+                if verdict.horn > h["best"].horn:
+                    h["best"] = verdict
+        elif h is not None and now - h["last"] >= 2 * self.listen_every_s - 1e-6:
+            self._heard = None
+            self._report_heard(h)
+
+    def _report_heard(self, h):
+        """A horn the model heard by itself: reported unless one judgement only, or the frequency check already
+        sent the same sound to the model (then that verdict stands, with its exact times)."""
+        # the last clear window ended at h["last"] and the next was not clear: the horn ended about a second before
+        start = h["start"]
+        end = max(start + 0.3, h["last"] - 1.25)
+        while self._judged and self._judged[0][1] < end - 60.0:
+            self._judged.popleft()
+        if h["hits"] < 2:
+            return
+        if any(a <= end + 1.0 and start <= b + 1.0 for a, b in self._judged):
+            return
+        level, peak, tonal, background = self.detector.describe(self._sound(start, end))
+        v = h["best"]
+        log.info("Horn heard by the sound model itself (the frequency check did not fire): %s", v.note())
+        self.events.put(HornEvent(start=start, end=end, duration_s=end - start, peak_hz=peak, level_db=level,
+                                  excess_db=level - background, tonal=tonal, classifier_score=v.horn,
+                                  sound_note=v.note(), heard_by="model"))
+
     def _judge_pending(self, now):
         keep = []
         for ev in self._pending:
             if now < ev.end + 0.8:
                 keep.append(ev)
                 continue
+            self._judged.append((ev.start, ev.end))
             sound = self._sound(ev.start - 0.3, min(ev.end, ev.start + 8.0) + 0.8)   # a long honking: its start
             try:
                 verdict = self.classifier.judge(sound, self.detector.sr)
@@ -626,6 +714,10 @@ class FileAudioListener(AudioListener):
                 self._pending.append(last)
             else:
                 self.events.put(last)
+        if self._heard is not None:                  # a horn the sound model was still hearing at the very end
+            h, self._heard = self._heard, None
+            self._judge_pending(1e18)                # (the frequency check's verdicts first: no horn twice)
+            self._report_heard(h)
         quiet = np.zeros(int(sr * 0.032), np.float32)
         for i in range(int(1.2 / 0.032)):
             self._handle(quiet, self._base + (len(self.samples) + i * len(quiet)) / sr)

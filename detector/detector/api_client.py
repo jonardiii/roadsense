@@ -54,14 +54,18 @@ class ApiClient:
         plates = data.get("plates") if isinstance(data, dict) else None
         return [str(p) for p in plates] if isinstance(plates, list) else None
 
-    def heartbeat(self, info="", camera=None, mic=None):
+    def heartbeat(self, info="", camera=None, mic=None, horn_min_score=None):
         """Tell the web system the detector is running. camera: "online" or "offline"; mic: "online", "offline"
-        (reconnecting) or "off" (horn detection turned off)."""
+        (reconnecting) or "off" (horn detection turned off). horn_min_score: how sure the sound model must be that
+        it heard a horn (0 to 1) before the detector sends it; Settings shows it as the Horn Confidence it starts
+        from."""
         body = {"info": info}
         if camera:
             body["camera"] = camera
         if mic:
             body["mic"] = mic
+        if horn_min_score is not None:
+            body["horn_min_score"] = round(float(horn_min_score), 3)
         try:
             r = requests.post(self.base + "/heartbeat", json=body,
                               headers=self.headers, timeout=self.timeout)

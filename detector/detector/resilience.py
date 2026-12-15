@@ -119,6 +119,93 @@ def gpu_name(device, torch_module=None):
         return None
 
 
+class ProcessorLoad:
+    """How busy the laptop's processor is, and how much of that is the detector itself (with the ffmpeg it runs
+    for the live feed), for the log: so a busy laptop can be told apart from a busy detector. Uses psutil
+    (installed with ultralytics); without it, sample() returns None."""
+
+    def __init__(self, psutil_module=None, clock=time.monotonic):
+        self.clock = clock
+        try:
+            self.ps = psutil_module
+            if self.ps is None:
+                import psutil
+                self.ps = psutil
+            self.me = self.ps.Process()
+            self.threads = self.ps.cpu_count() or 1
+            self.ps.cpu_percent(None)                     # starts the laptop's own count
+        except Exception:  # noqa: BLE001 - only for the log
+            self.ps = None
+        self._last = None
+        self._threads = None
+
+    def threads_text(self):
+        """Which of the detector's threads used the processor since the last call, for the log: the busiest named ones
+        and, together, the unnamed ones (the libraries' own: the models' runtimes, the video decoder). '' when it
+        cannot be told."""
+        if self.ps is None:
+            return ""
+        try:
+            import threading
+            now = self.clock()
+            seen = {t.id: t.user_time + t.system_time for t in self.me.threads()}
+            names = {getattr(t, "native_id", None): t.name for t in threading.enumerate()}
+        except Exception:  # noqa: BLE001 - only for the log
+            return ""
+        last, self._threads = self._threads, (now, seen)
+        if last is None or now - last[0] <= 0:
+            return ""
+        span = now - last[0]
+        used = [((seen[k] - last[1][k]) / span * 100.0, names.get(k)) for k in seen if k in last[1]]
+        named = sorted((u, n) for u, n in used if n)[::-1][:4]
+        others = [u for u, n in used if not n and u >= 5.0]
+        parts = [f"{n} {u:.0f}%" for u, n in named if u >= 5.0]
+        if others:
+            parts.append(f"{len(others)} library threads {sum(others):.0f}% in all")
+        return ("Busiest threads (% of one processor thread): " + ", ".join(parts) + ".") if parts else ""
+
+    def _times(self):
+        t = self.me.cpu_times()
+        mine = t.user + t.system
+        helpers = {}
+        for child in self.me.children(recursive=True):
+            try:
+                c = child.cpu_times()
+                helpers[child.pid] = c.user + c.system
+            except Exception:  # noqa: BLE001 - it ended meanwhile
+                pass
+        return mine, helpers
+
+    def sample(self):
+        """(laptop %, detector %, of which its helpers %) since the last call, each a share of the whole processor
+        (all its threads); None the first time, or without psutil."""
+        if self.ps is None:
+            return None
+        try:
+            now, (mine, helpers) = self.clock(), self._times()
+            laptop = float(self.ps.cpu_percent(None))
+        except Exception:  # noqa: BLE001
+            return None
+        last, self._last = self._last, (now, mine, helpers)
+        if last is None or now - last[0] <= 0:
+            return None
+        span = (now - last[0]) * self.threads / 100.0       # processor-seconds in 1% of the whole
+        extra = sum(v - last[2].get(pid, 0.0) for pid, v in helpers.items())
+        return laptop, (mine - last[1] + extra) / span, extra / span
+
+
+def load_text(laptop, detector, helpers):
+    """The log line for ProcessorLoad.sample()."""
+    text = (f"Processor: the laptop is {laptop:.0f}% busy; the detector uses {detector:.0f}% of it "
+            f"(the live feed's encoder {helpers:.0f}%).")
+    if laptop >= 85 and detector < laptop * 0.5:
+        text += (" Most of it is other programs: Task Manager > Processes, sorted by CPU, shows which "
+                 "(a browser with many tabs, VS Code indexing, Windows Defender scanning).")
+    elif laptop >= 85:
+        text += " Most of it is the detector: a smaller imgsz or live_width would ease it."
+    return text
+
+
 def gpu_memory(device, torch_module=None):
     """(used GB, free GB) on the graphics card the models run on, for the log; None on the processor or when it
     cannot be told."""
@@ -298,7 +385,7 @@ class BackgroundClient:
         self._results = queue.Queue()
         self._waiting = set()              # jobs of a kind that are only needed once (heartbeat, flush, refresh)
         self._lock = threading.Lock()
-        self._beat_text = ("", None, None)
+        self._beat_text = ("", None, None, None)
         self.sent = 0
         threading.Thread(target=self._run, name="roadsense-network", daemon=True).start()
         # Heartbeats have a sender of their own: a violation uploading its video clip, or a backlog going out after
@@ -350,8 +437,8 @@ class BackgroundClient:
         self._put(None, job)
         return "handed to the uploader"
 
-    def heartbeat(self, text, camera=None, mic=None):
-        self._beat_text = (text, camera, mic)       # the latest report is the one that goes out
+    def heartbeat(self, text, camera=None, mic=None, horn_min_score=None):
+        self._beat_text = (text, camera, mic, horn_min_score)       # the latest report is the one that goes out
         self._beat_due.set()
 
     def _beats(self):
@@ -359,12 +446,12 @@ class BackgroundClient:
             self._beat_due.wait()
             self._beat_busy = True
             self._beat_due.clear()
-            text_, camera_, mic_ = self._beat_text
+            text_, camera_, mic_, horn_ = self._beat_text
+            kw = {} if camera_ is None and mic_ is None else {"camera": camera_, "mic": mic_}
+            if horn_ is not None:
+                kw["horn_min_score"] = horn_
             try:
-                if camera_ is None and mic_ is None:
-                    self.client.heartbeat(text_)
-                else:
-                    self.client.heartbeat(text_, camera=camera_, mic=mic_)
+                self.client.heartbeat(text_, **kw)
             except Exception:  # noqa: BLE001 - a network fault must never end the program
                 log.warning("Heartbeat failed; the next one is tried in a moment.", exc_info=True)
             finally:
@@ -552,6 +639,59 @@ def no_quick_edit():
 
 CONFIG_ERROR = 78        # exit code for a mistake in the settings: starting again would not help
 
+
+def child_options():
+    """How the detector is started: in a process group of its own, so a Ctrl+C in the window reaches only this
+    supervisor, which decides what it means (run_forever.py: twice to stop, see ctrlc.py)."""
+    import subprocess
+    if os.name == "nt":
+        return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)}
+    return {"start_new_session": True}
+
+
+def stop_child(child, timeout_s=20.0, out=None):
+    """Ask the detector to stop as after Ctrl+C (it finishes what it is sending and lets go of the camera), and end
+    it if it has not stopped within `timeout_s` seconds, or at once when asked to stop again meanwhile."""
+    import signal
+    import subprocess
+    try:
+        child.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGINT)
+    except Exception:  # noqa: BLE001 - already gone
+        pass
+    try:
+        child.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        child.kill()
+    except KeyboardInterrupt:
+        if out is not None:
+            out.info("Stopping it now.")
+        child.kill()
+    try:
+        child.wait(timeout=5)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def wait_or_stop(child, out, nap=time.sleep):
+    """Wait until the detector stops by itself and return its exit code, or stop it and return None on Ctrl+C
+    (with run_forever.py, Ctrl+C twice: one alone, which a terminal can send by itself, is only written down)."""
+    import signal
+    handler = signal.getsignal(signal.SIGINT)
+    noted = getattr(handler, "ignored", 0)
+    try:
+        while child.poll() is None:
+            nap(0.25)
+            seen = getattr(handler, "ignored", 0)
+            if seen != noted:
+                noted = seen
+                out.info("A Ctrl+C came in by itself and was ignored (press it twice to stop).")
+        return child.returncode
+    except KeyboardInterrupt:
+        out.info("Stopping (Ctrl+C).")
+        stop_child(child, out=out)
+        return None
+
+
 def supervise(argv, script, log_folder="logs", min_wait_s=5.0, max_wait_s=60.0, healthy_after_s=600.0):
     """Run `script` with `argv` and start it again whenever it stops with an error (a crash, a frozen camera, a
     driver fault). A normal stop (exit code 0, or Q in the preview window) ends it. Waits a little longer after
@@ -569,15 +709,9 @@ def supervise(argv, script, log_folder="logs", min_wait_s=5.0, max_wait_s=60.0, 
     while True:
         started = time.monotonic()
         out.info("Starting the detector.")
-        child = subprocess.Popen([sys.executable, script] + list(argv))
-        try:
-            code = child.wait()
-        except KeyboardInterrupt:
-            out.info("Stopping (Ctrl+C).")
-            try:
-                child.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                child.kill()
+        child = subprocess.Popen([sys.executable, script] + list(argv), **child_options())
+        code = wait_or_stop(child, out)
+        if code is None:
             return 0
         ran = time.monotonic() - started
         if code == 0:
@@ -592,9 +726,11 @@ def supervise(argv, script, log_folder="logs", min_wait_s=5.0, max_wait_s=60.0, 
             return code
         if ran >= healthy_after_s:
             wait = min_wait_s
-        out.warning("The detector stopped with code %s after %.0f s. Starting it again in %.0f s.", code, ran, wait)
+        out.warning("The detector stopped with code %s after %.0f s. Starting it again in %.0f s. (Ctrl+C to stop.)",
+                    code, ran, wait)
         try:
             time.sleep(wait)
         except KeyboardInterrupt:
+            out.info("Stopping (Ctrl+C).")     # (nothing is running now: once is enough)
             return 0
         wait = min(max_wait_s, wait * 2)

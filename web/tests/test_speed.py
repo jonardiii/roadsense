@@ -86,10 +86,10 @@ class SpeedTest(base.AppTest):
             # a different vehicle each time (the same plate close together counts once)
             self.api(api, type="speeding", speed_kmh="18", plate=f"ABC{1230 + n}", image=base.JPEG, detected_at=at)
         page = a.get("/admin/violations?date_from=2026-06-01&date_to=2026-06-30").get_data(as_text=True)
-        self.assertIn("3 records match", page)
-        self.assertIn("1 record match", a.get("/admin/violations?date_from=2026-07-01").get_data(as_text=True))
-        self.assertIn("1 record match", a.get("/admin/violations?date_to=2026-05-31").get_data(as_text=True))
-        self.assertIn("3 records match", a.get("/admin/violations?date_from=2026-06-30&date_to=2026-06-01").get_data(as_text=True))
+        self.assertIn('<span class="chip">3 records</span>', page)
+        self.assertIn('<span class="chip">1 record</span>', a.get("/admin/violations?date_from=2026-07-01").get_data(as_text=True))
+        self.assertIn('<span class="chip">1 record</span>', a.get("/admin/violations?date_to=2026-05-31").get_data(as_text=True))
+        self.assertIn('<span class="chip">3 records</span>', a.get("/admin/violations?date_from=2026-06-30&date_to=2026-06-01").get_data(as_text=True))
         self.assertEqual(utils.day_span("2026-06-01", "2026-06-30"), ("2026-06-01", "2026-06-30~"))
 
     def test_files_are_kept_by_the_browser_and_sent_compressed(self):

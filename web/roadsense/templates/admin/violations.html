@@ -4,7 +4,7 @@
 {% block title %}Violations | RoadSense{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Violations</h1><p>{{ total }} record{{ '' if total == 1 else 's' }} match.</p></div>
+  <div><h1>Violations</h1><p class="head-meta"><span class="chip">{{ total }} record{{ '' if total == 1 else 's' }}</span></p></div>
   <a class="btn btn-ghost btn-sm btn-export" href="{{ url_for('admin.reports_csv', date_from=args.get('date_from'), date_to=args.get('date_to')) }}">{{ export_icon() }}Export CSV</a>
 </div>
 
@@ -63,7 +63,7 @@
 {% if total %}
 <section class="panel">
   <h2>Delete Records</h2>
-  <p class="muted">Deletes the {{ total }} record{{ '' if total == 1 else 's' }} shown, with photos, appeals and message logs. You can undo for {{ undo_seconds }} seconds.</p>
+  <p class="muted">Deletes the {{ total }} record{{ '' if total == 1 else 's' }} shown, with photos, appeals and messages. You can undo for {{ undo_seconds }} seconds.</p>
   {#- the bold title names what is deleted: "Delete this speeding violation?", "Delete this honking violation?",
       or, when both kinds are there, "Delete this speeding and honking violation?" (plural when there are more) #}
   {%- set kinds = 'speeding and honking' if n_speeding and n_honking else ('speeding' if n_speeding else 'honking') %}

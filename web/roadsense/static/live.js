@@ -90,14 +90,29 @@
      picture's own shape, as wide as the page allows while the whole picture still fits in the window. The shape is
      remembered, so on the next visit the frame has it before the first picture comes (no jump). */
   var SHAPE_KEY = "roadsense-live-shape";
+  /* ---- both cameras side by side: All in One, Side by Side or Plate (camview.js) ----
+     The frame takes the shape of what is shown, at every step while the view moves, so the picture always fills it:
+     one camera across it is as large as one camera's picture was before the cameras went side by side, while the
+     title and the row under it still fit in the window. */
+  var shapeNow = 0;
+  var cam = window.RSCamView ? window.RSCamView.attach(video, document.getElementById("camview"), { onFrame: frame }) : null;
+  function frame() {
+    if (!shapeNow) return;
+    var a = cam ? cam.aspect() : shapeNow, room = cam ? cam.reserve() : 300;
+    if (!(a > 0) || !isFinite(a)) return;
+    if (Math.abs(a - 16 / 9) < 0.02 && room >= 299.5) { stage.style.aspectRatio = ""; stage.style.width = ""; return; }
+    stage.style.aspectRatio = a.toFixed(4);
+    stage.style.width = "min(100%, calc(max(320px, 100svh - " + room.toFixed(1) + "px) * " + a.toFixed(4) + "))";
+  }
   function shape(r) {
     if (!r || !isFinite(r) || r <= 0) return;
-    if (Math.abs(r - 16 / 9) < 0.02) { stage.style.aspectRatio = ""; stage.style.width = ""; }
-    else {
-      stage.style.aspectRatio = String(r);
-      stage.style.width = "min(100%, calc(max(320px, 100svh - 300px) * " + r.toFixed(4) + "))";
-    }
+    shapeNow = r;
+    // both cameras side by side (about 3.5 times as wide as tall): the page may use the screen's whole width for it,
+    // past the width the other pages keep to (on a 1080p projector each camera is then 40% larger)
+    document.documentElement.classList.toggle("live-wide", r > 2.2);
     try { localStorage.setItem(SHAPE_KEY, String(r)); } catch (e) {}
+    if (cam) cam.setShape(r);           // sizes the frame for the chosen view (frame(), on each of its steps)
+    else frame();
   }
   try { shape(parseFloat(localStorage.getItem(SHAPE_KEY))); } catch (e) {}
   function fromVideo() { if (video.videoWidth && video.videoHeight) shape(video.videoWidth / video.videoHeight); }
@@ -126,13 +141,17 @@
     img.alt = "Live feed (no sound)";
     img.onload = function () {
       streamOk = true; stage.classList.add("picture-only"); render();
+      if (cam && img) cam.setSource(img);
       if (img && img.naturalWidth) shape(img.naturalWidth / img.naturalHeight);
     };
     img.onerror = function () { if (img) img.remove(); img = null; };
     img.src = mjpegUrl;
     stage.appendChild(img);
   }
-  function dropPicture() { if (img) { img.onerror = null; img.src = ""; img.remove(); img = null; stage.classList.remove("picture-only"); } }
+  function dropPicture() {
+    if (img) { img.onerror = null; img.src = ""; img.remove(); img = null; stage.classList.remove("picture-only"); }
+    if (cam) cam.setSource(video);
+  }
 
   function retry() {
     streamOk = false; render();

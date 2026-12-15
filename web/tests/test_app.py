@@ -783,7 +783,7 @@ class AppTest(unittest.TestCase):
         html = admin.get("/admin/live").get_data(as_text=True)
         self.assertIn("<title>Live Feed | RoadSense</title>", html)
         self.assertIn("<h1>Live Feed</h1>", html)
-        self.assertIn("Camera and microphone.", html)
+        self.assertNotIn("Camera and microphone.", html)                  # no sentence under the title, as Apple
         self.assertNotIn("Live camera", html)
         self.assertNotIn("Detector says", html)
         # through the website, so it plays online too (Tailscale Funnel), not from the detector's own address
@@ -1485,7 +1485,7 @@ class FriendlyDetailsTest(unittest.TestCase):
     def test_detector_report_in_plain_words(self):
         from roadsense.admin import friendly_details
         self.assertEqual(friendly_details("15 fps, 0 sent, plate camera view not found"),
-                         "15 fps \u00b7 No violations sent yet \u00b7 Plate camera can\u2019t find its view")
+                         "15 fps \u00b7 No violations sent yet \u00b7 Telephoto camera can\u2019t find its view")
         self.assertEqual(friendly_details("9 fps, 1 sent, camera moved, disk low, 7 uploads waiting"),
                          "9 fps \u00b7 1 violation sent \u00b7 Camera moved since it was set up \u00b7 Storage almost full"
                          " \u00b7 7 records waiting to upload")

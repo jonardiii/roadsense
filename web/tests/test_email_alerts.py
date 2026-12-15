@@ -304,7 +304,7 @@ class EmailAlertTest(base.AppTest):
         page = d.get("/me/violations?type=speeding").get_data(as_text=True)
         for name in ('name="q"', 'name="type"', 'name="status"', 'name="date_from"', 'name="date_to"'):
             self.assertIn(name, page)
-        self.assertIn("2 records match.", page)
+        self.assertIn('<span class="chip">2 records</span>', page)          # the count, in a glass pill
 
 
 # the tests of the base class run in test_app.py; here only the email ones

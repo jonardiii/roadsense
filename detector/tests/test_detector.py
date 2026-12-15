@@ -502,6 +502,63 @@ class FalseDetectionFilter(unittest.TestCase):
         v.filter([], now=100.0)
         self.assertEqual(v._tracks, {})
 
+    # ---- at night (Dec 2026): "car 44 to 51%" boxes in the dark trees and on a hanging white cloth, never driving.
+    # Measuring only how far a box's middle wandered let these through: they wander far, going nowhere. ----
+    def night_track(self, xs, conf=0.55, w=300, dt=1 / 14.0, ys=None, name="car"):
+        v = self.vetter()
+        for i, x in enumerate(xs):
+            y = 400 if ys is None else ys[i]
+            if v.filter([Detection(1, (x, y, x + w, y + int(w * 0.66)), conf, 3 if name == "motorcycle" else 2, name)],
+                        now=i * dt):
+                return i
+        return None
+
+    def test_a_box_shaking_with_the_dark_pictures_noise_is_never_shown(self):
+        import random
+        rnd = random.Random(7)
+        for amp in (30, 70, 100):                     # up to a third of its width, every frame, for 5 minutes
+            xs = [500 + rnd.uniform(-amp, amp) for _ in range(14 * 300)]
+            ys = [400 + rnd.uniform(-amp / 2, amp / 2) for _ in range(14 * 300)]
+            self.assertIsNone(self.night_track(xs, ys=ys), amp)
+
+    def test_two_dark_spots_taking_turns_are_never_shown(self):
+        import random
+        rnd = random.Random(3)
+        self.assertIsNone(self.night_track([rnd.choice((500, 640)) for _ in range(14 * 120)]))
+
+    def test_a_box_that_jumps_once_and_stays_is_never_shown(self):
+        self.assertIsNone(self.night_track([500] * 40 + [640] * 300))
+
+    def test_a_cloth_swaying_in_the_wind_is_never_shown(self):
+        import math
+        xs = [500 + 40 * math.sin(2 * math.pi * i / 14.0) for i in range(14 * 120)]     # +-40 px, once a second
+        self.assertIsNone(self.night_track(xs))
+
+    def test_vehicles_still_come_through_as_soon_as_before(self):
+        import random
+        rnd = random.Random(5)
+        jit = lambda a: rnd.uniform(-a, a)  # noqa: E731
+        # a car at about 20 km/h and a motorcycle the model is only 45% sure of: confirmed by the 4th frame, as
+        # before (frames before a track is confirmed are not measured, so waiting would cost their speed)
+        self.assertLessEqual(self.night_track([100 + 66 * i + jit(8) for i in range(30)], conf=0.6), 3)
+        self.assertLessEqual(self.night_track([100 + 60 * i + jit(6) for i in range(30)], conf=0.45, w=120,
+                                              name="motorcycle"), 3)
+        # one the model is sure of: from 3 frames
+        self.assertLessEqual(self.night_track([100 + 60 * i for i in range(30)], conf=0.8, w=120, name="motorcycle"), 2)
+        # a slow car (about 10 km/h) and a car at night whose box shakes as it drives: a little later, but shown
+        self.assertLessEqual(self.night_track([100 + 33 * i + jit(8) for i in range(40)], conf=0.6), 6)
+        self.assertLessEqual(self.night_track([100 + 33 * i + jit(20) for i in range(40)], conf=0.55,
+                                              ys=[400 + jit(20) for _ in range(40)]), 10)
+        # and one driving away from the camera (up the picture, its box shrinking): shown
+        v, first = self.vetter(), None
+        for i in range(30):
+            w = 300 - 6 * i
+            box = (900 - w / 2, 900 - 22 * i - w * 0.66, 900 + w / 2, 900 - 22 * i)
+            if v.filter([Detection(1, box, 0.6, 2, "car")], now=i / 14.0) and first is None:
+                first = i
+        self.assertIsNotNone(first)
+        self.assertLessEqual(first, 7)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -80,6 +80,8 @@ def create_app(test_config=None):
     app.add_template_filter(utils.label, "label")
     app.add_template_global(utils.also, "also")
     app.add_template_global(utils.kind, "kind")
+    from . import media
+    app.add_template_global(media.clip_wide, "clip_wide")   # both cameras side by side: the clip goes across the page
     app.add_template_filter(utils.sounds, "sounds")
     app.add_template_filter(utils.format_plate, "plate")
     app.add_template_filter(utils.next_step, "next_step")

@@ -191,29 +191,48 @@ under it: the violation (SPEEDING or HONKING), what was measured, the date and t
 config, e.g. "BukSU Vehicle Entrance") and the plate. On the picture there are only small labels: which camera, and
 the vehicle's type at its box. The text is set in Inter (in `detector/fonts`, SIL Open Font License).
 
-**What you see.** The live feed and the violation clips show the wide camera's picture (named "SPEED AND VEHICLE
-CAMERA" in its top left: it finds the vehicles and measures their speed) with the plate camera's picture in the top right corner (`"live_layout": "pip"`). `"live_layout": "plate"` shows the plate camera
-large, which is handy while aiming it; `"main"` shows the main camera alone. `"stack"` shows both the same size,
-the plate camera above the wide camera, as rounded tiles on black the way FaceTime shows two people, so nothing
-of the wide view is covered; the website's Live Feed takes that taller shape by itself. Each tile is
-`stack_width` wide in the live feed and clips (1600, about the same work as one 2304 picture). Each evidence photo gets the
-plate camera's best close-up of that vehicle, plate boxed, in its top right corner (with `"stack"`: above the
-photo, at the photo's full width, the close-up whole on a blurred copy of itself). The status line on the
-website says "plate camera offline" when its stream is lost (the main camera carries on alone).
+**What you see.** The live feed shows both cameras side by side, the same size, half the picture each
+(`"live_layout": "side"`, the default): the wide camera on the left (named "WIDE CAMERA": it finds the vehicles
+and measures their speed) and the telephoto camera on the right ("TELEPHOTO CAMERA": it reads the plates), as
+rounded tiles on black the way FaceTime on a Mac shows two people, so neither covers the other. The wide camera's
+picture shows every vehicle, its speed and its plate, whichever camera read the plate: boxed where this camera sees
+it, or, read only by the plate camera, in a yellow capsule under the vehicle. The plate camera's picture boxes the
+plates it reads. A plate's box moves with its vehicle (a sure plate is not read again).
+
+The website's Live Feed shows **All in One** (the wide camera across the frame, with everything on it,
+as when one camera did everything), **Side by Side**, or **Plate** (the plate camera across the frame). Only the
+picture in that browser changes: the detector always watches both cameras, so speeds, tracking and plates are the
+same whatever is chosen.
+
+**A violation's evidence is All in One**, as the system was before the second camera: its recording and its photo
+show the wide camera's picture, with the vehicle, its speed and its plate on it, and the photo's data
+strip under it (`"clip_layout": "all"`, the default). `"clip_layout": "pip"` adds the plate camera's close-up of the
+vehicle in the photo's top right corner (and the plate camera's picture in the recording's); any `live_layout`
+value records that layout instead (made on the clips' own thread, so the live feed costs no more). A clip recorded
+side by side before this is shown across the whole page, under the photo and the details. As `live_layout`:
+`"stack"` puts the two one above the other, the plate camera on top (a tall picture); `"pip"` shows the wide
+camera's picture with the plate camera's small in its top right corner; `"plate"` shows the plate camera large,
+which is handy while aiming it; `"all"` shows the wide camera alone. With `"side"` and `"stack"` each
+tile is `stack_width` wide (1600: the same pixels, and the same work, as one 2304 picture). While the plate camera's
+stream is lost its tile says so (the main camera carries on alone), and the status line on the website says "plate
+camera offline". At start the detector says which picture the live feed and the recordings show.
 
 **Testing with recordings.** Record both streams at the same time (for example with VLC or ffmpeg), then:
 
     python run_detector.py --config detector_config.json --source wide.mp4 --plate-source tele.mp4 --preview
 
-Other settings: `plate_cam_imgsz` (960) is the detection size on the plate camera, where vehicles are big;
-`plate_cam_lag_s` (0) shifts its times if its picture runs behind the main one. The C246D sends 15 frames a
-second over 2.4 GHz Wi-Fi only: keep the laptop's hotspot or router close, and keep the laptop plugged in,
-since two streams take more of the graphics card.
+**The plate camera only reads plates.** It runs no vehicle detection of its own: the main camera already finds every
+vehicle, so their boxes are placed on the plate camera's picture (from where the two views match, at the moment its
+picture was taken), and the plate is looked for inside. Its live picture shows only the plates, boxed with their
+reading. Two vehicles in about the same place there are left to the main camera, which reads plates as with one
+camera. `plate_cam_lag_s` (0) shifts its times if its picture runs behind the main one. The C246D sends 15
+frames a second over 2.4 GHz Wi-Fi only: keep the laptop's hotspot or router close, and keep the laptop plugged
+in, since two streams take more of the graphics card.
 
-**If the live feed lags with two cameras.** The plate camera only looks for vehicles while the main camera has one
-where it looks (`plate_cam_only_when_needed`, true), and then on every 2nd picture (`plate_cam_every_n`, 2). Still
-slow: set `plate_cam_every_n` to 3, `plate_cam_imgsz` to 640 (vehicles are big on the telephoto picture), and
-`imgsz` to 960 for the main camera. The fps in the website's status line shows the effect.
+**If the live feed lags with two cameras.** The plate camera only looks for plates while the main camera has a
+vehicle where it looks (`plate_cam_only_when_needed`, true), and then on every 2nd picture (`plate_cam_every_n`,
+2). Still slow: set `plate_cam_every_n` to 3, and `imgsz` to 960 for the main camera. The fps in the website's
+status line shows the effect. (`plate_cam_imgsz` and `plate_cam_conf` are no longer used.)
 
 ## 6. Horn detection
 
@@ -332,6 +351,17 @@ time; a second start is refused. Things it handles by itself:
   or recalibrated.
 - **Graphics card unavailable** (driver replaced by Windows Update): it runs on the processor and
   the status says "NO GPU (slow)".
+- **A Ctrl+C nobody pressed**: a terminal can send one by itself while it starts (VS Code's does,
+  while it activates the Python environment), and the first start after Windows starts is slow
+  enough to be caught by it. In `start_detector.bat` and `python run_forever.py`, one Ctrl+C alone
+  is ignored and says so; press **Ctrl+C twice** (within 3 s) to stop the detector.
+- **An update unpacked only in part**: each update brings `release_files.json`, a list of the
+  detector's own files with a fingerprint of each. At start, files that are not the update's are
+  named in a warning (*These detector files are not the ones of its latest update: ...*): an update
+  zip was missed, so unpack the zips again, the oldest first. (A missed zip once left
+  `run_detector.py` newer than `detector\resilience.py`, and the detector stopped a few seconds after
+  every start with *'ProcessorLoad' object has no attribute 'threads_text'*. The processor line in
+  the log can no longer stop it.)
 
 Set these on the laptop once:
 
@@ -342,6 +372,27 @@ Set these on the laptop once:
   config keeps working after the router restarts.
 - Don't open the camera's stream in more than one place: the Tapo RTSP server takes only a couple
   of viewers. Watch it on the website's Live camera page instead.
+
+## Fast vehicles, motorcycles and speed (what changed, and how it was measured)
+
+- **Tracker (`"tracker": "fast"`, the default).** Ultralytics' ByteTrack links a vehicle's boxes from frame to frame
+  only when they overlap enough, and a new track's second box must overlap its first by about 60% when the model is
+  50% sure (the overlap is multiplied by the confidence). At 11 frames a second a 2 m motorcycle at 40 km/h moves
+  most of its length between frames, so it never got a track, while longer cars did. RoadSense's tracker measures the
+  overlap on widened boxes (the buffered IoU of the C-BIoU tracker), as widely as the track moves, never links a
+  motorcycle's box to a car's track, and does not multiply by the confidence. On simulated crossings at 11 fps
+  (`tests/test_fast_tracker.py`): motorcycles are kept up to 100 km/h (before: lost from 20 km/h at 50%
+  confidence, 40 km/h at 90%), and with two vehicles, missed detections and shaky boxes 91% of frames are tracked
+  (before: 40%), with no more mix-ups. `"tracker": "bytetrack.yaml"` brings back the old tracking.
+- **Motorcycles** are kept from 25% confidence (other vehicles from `conf`); the track still has to prove itself.
+- **Small plates** (under 80 pixels wide) are enlarged and sharpened before reading. On plates drawn at the cameras'
+  sizes: 56-pixel motorcycle plates 77% -> 81% read right, 64-pixel ones 89% -> 93%, 56-pixel car plates 91% -> 98%.
+  Motorcycle plates (235 x 135 mm, two rows) need about 80 pixels to read as reliably as a car plate at 56.
+- **Speed:** `"half": true` runs the models in half precision on the NVIDIA card (about 1.5-2x faster); the video
+  clips are shrunk and compressed on a thread of their own instead of the camera's loop (5-14 ms a frame saved).
+- **Plates on the live feed** are shown where they are read: on the plate camera's picture when there is one, on the
+  one camera's picture otherwise, with how sure the reading is as a percentage. The cameras are named only when there
+  are two to tell apart.
 
 ## How false reports are kept rare
 
@@ -358,6 +409,19 @@ what the measurement is sure of.
 - **Calibration tolerance.** The range covers frame-to-frame scatter, not a mistake in the measured
   rectangle. Drive past at known speeds (a GPS speed app or a radar gun, 10+ passes), compare, and put
   the worst lasting difference in `speed_tolerance_pct` (for example 2 for 2%).
+- **"Vehicles" that never drive.** At night the model sometimes sees a car, 44 to 51% sure, in the dark
+  trees or on a hanging white cloth. A box counts as a vehicle only once it has *gone somewhere*: along
+  the straight line that best follows it, a quarter of its width (`min_track_move`), steadily (the middle
+  of its first, middle and last half-second follow one another), and, when the model is under 70% sure,
+  further than the noise in its places could carry it (a t-test on the line's slope, at the level noise
+  reaches about once in a million tries). A box that shakes with the noise of a dark picture, jumps
+  between two dark spots taking turns, jumps once and stays, or sways in the wind is never counted; the
+  old test (how far its middle wandered) counted every one of them within a second. In a simulation, no
+  shaking box was counted in over an hour of each, from a tenth to a third of its width every frame. A
+  car or a motorcycle that drives is counted as soon as before (from its 3rd or 4th frame: half its
+  width, every step forward), a slow one (10 km/h) a frame or two later, and one whose box first
+  appeared while it stood still about a second after it drives off. The orange boxes of test mode
+  (`show_raw_boxes`) show these with why they do not count ("not moving", "unsure").
 - **Tracker switches.** When two vehicles pass close together the tracker can give one vehicle's number to
   the other. The positions then jump and stay jumped, and the speed becomes a mix of both. Such tracks
   are now refused ("track_jumped"); clean tracks, even on a rough stream, are not.
@@ -432,6 +496,14 @@ The frequency check alone can be fooled by a loud shout. YAMNet, a sound model p
 `python horn_eval.py --dataset urbansound8k --root data\UrbanSound8K --csv horn_results.csv` (or `--dataset esc50`)
 tests every clip and prints, per kind of sound, how many were accepted as a horn, with and without the sound model,
 plus precision and recall and a table of `horn_model_min_score` values. `pip install soundfile` first.
+
+The sound model also **listens by itself** (`"horn_model_listens": true`): every half second it judges the last
+two seconds, and a horn it hears clearly (at `horn_listen_min_score`, 0.9, and louder than any voice, music, animal,
+alarm or other sound) on two judgements in a row counts even when the frequency check missed it. On the held-out test
+clips the frequency check missed 140 of 203 horns (far away, in traffic, echoing: not a clean steady tone); with the
+model listening too, 62 of 203 were found instead of 27, with 1 false alarm in 1358 clips (HornBase 37/162,
+UrbanSound8K 20/33, ESC-50 5/8). `python horn_eval.py --from-csv horn_results.csv --min-score 0.8` prints it as
+"+ the sound model listening" from a results file saved earlier, without the audio.
 
 ### Fine-tuning the horn detector on horn recordings
 

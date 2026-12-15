@@ -1,0 +1,27 @@
+{
+ "files": {
+  "detector/__init__.py": "bdde89f8582bfc10",
+  "detector/api_client.py": "874d46bb3c496892",
+  "detector/audio.py": "ea5f982942088212",
+  "detector/clips.py": "6fa98b2cdb06e540",
+  "detector/config.py": "555aadcc74184572",
+  "detector/ctrlc.py": "752e4b28067e40bd",
+  "detector/horn_classifier.py": "56d5268a4f37eea5",
+  "detector/live.py": "3cf5673898b7b734",
+  "detector/livestream.py": "13f6c43887294738",
+  "detector/pipeline.py": "bfae9e1189e6a55f",
+  "detector/platecam.py": "f7b88cfe291d4f0e",
+  "detector/plates/__init__.py": "bdde89f8582bfc10",
+  "detector/plates/formats.py": "41f78729dbdea1cd",
+  "detector/plates/ocr.py": "b28aca9ee1b5392c",
+  "detector/plates/reader.py": "c070a15572ff7a5c",
+  "detector/plates/voting.py": "6e6420c8cfeda75e",
+  "detector/resilience.py": "da5de57ac3a75853",
+  "detector/speed.py": "9c2a9d82bbe52598",
+  "detector/stamp.py": "9a2c9c88c4920ed0",
+  "detector/tracker.py": "8257a2ed8a2489aa",
+  "detector/video.py": "3686cb052a4d4311",
+  "run_detector.py": "6ca30357fe14991e",
+  "run_forever.py": "b4e34de8bc6f0a8e"
+ }
+}

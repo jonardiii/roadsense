@@ -302,6 +302,27 @@
     seatMarker();
   }
 
+  /* A click anywhere else closes an open list. The browser does that itself, but a list could stay open until an
+     option was chosen (seen in Chrome on Windows). So if a list is still open a moment after a click outside it, it
+     is closed here: its look is switched back to the browser's own for one frame (style.css: sel-shut), the one
+     way a page can close it; the field itself does not change. */
+  var outside = [];
+  function shut(select) {
+    select.classList.add("sel-shut");
+    void select.offsetWidth;
+    try { getComputedStyle(select, "::picker(select)").getPropertyValue("appearance"); } catch (e) {}
+    requestAnimationFrame(function () { select.classList.remove("sel-shut"); });
+  }
+  document.addEventListener("pointerdown", function (e) {
+    outside = Array.prototype.filter.call(document.querySelectorAll("select.has-lens"), function (sel) {
+      return sel.matches(":open") && !(e.target && sel.contains(e.target));
+    });
+  }, true);
+  document.addEventListener("pointerup", function () {
+    var these = outside; outside = [];
+    if (these.length) setTimeout(function () { these.forEach(function (sel) { if (sel.matches(":open")) shut(sel); }); }, 160);
+  }, true);
+
   var anchors = 0;
   function init() { Array.prototype.forEach.call(document.querySelectorAll("select"), setup); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

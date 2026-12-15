@@ -83,7 +83,36 @@
     // the glass banners in Chrome (a pale box with square corners around the list), so it is not one unless it must be.
     var room = window.innerHeight - stack.getBoundingClientRect().top - 56;
     stack.classList.toggle("scroll", spread && h > room);
-    if (!many && open) { open = false; pinned = false; stack.classList.remove("open"); resume(); layout(); }
+    if (!many && open) { open = false; pinned = false; stack.classList.remove("open"); resume(); layout(); return; }
+    melt();
+  }
+  // ---- glass that melts (liquid.js): fanning out, each plate pulls away from the one above it on a neck of the same
+  // glass, which thins and breaks as they settle; folding back, the necks form again as they close in ----
+  var necks = window.RSLiquid && !calm ? window.RSLiquid.layer("lq-banner", stack) : null, meltUntil = 0, meltRaf = 0;
+  function melt() {
+    if (!necks) return;
+    meltUntil = performance.now() + 950;
+    if (!meltRaf) meltRaf = requestAnimationFrame(meltStep);
+  }
+  function meltStep(now) {
+    meltRaf = 0;
+    var left = meltUntil - now;
+    if (left <= 0) { necks.hide(); return; }
+    var fade = Math.min(1, left / 280), base = stack.getBoundingClientRect(), rects = [];
+    live().forEach(function (w) {
+      var b = w.firstElementChild;
+      if (!b || w.style.opacity === "0") return;
+      var r = b.getBoundingClientRect();
+      rects.push({ left: r.left - base.left, top: r.top - base.top + stack.scrollTop, right: r.right - base.left, bottom: r.bottom - base.top + stack.scrollTop });
+    });
+    rects.sort(function (p, q) { return p.top - q.top; });
+    var items = [];
+    for (var i = 1; i < rects.length; i++) {
+      var gap = rects[i].top - rects[i - 1].bottom;
+      if (gap > 0) items.push({ a: rects[i - 1], b: rects[i], k: Math.max(0, Math.min(1, 1 - gap / 22)) * fade });
+    }
+    necks.draw(items);
+    meltRaf = requestAnimationFrame(meltStep);
   }
   // a click anywhere else closes an opened group, as tapping away does on an iPhone
   document.addEventListener("pointerdown", function (e) {
@@ -252,6 +281,8 @@
   function show(d) {
     if (!d) return;
     var items = d.items || [];
+    // (the Dynamic Island, if it is up, puts out a second bubble for it: island.js)
+    if (items.length || d.more) try { document.dispatchEvent(new CustomEvent("rs-new-violation", { detail: { count: items.length + (d.more || 0) } })); } catch (e) {}
     if (items.length + (d.more || 0) > MAX) {
       var n = items.length + (d.more || 0), top = items[items.length - 1];
       banner(n + " new violations", "Latest: " + top.title.toLowerCase() + " · " + top.text, d.list_url, top.ago, "many");

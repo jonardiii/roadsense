@@ -314,8 +314,64 @@
   });
   window.addEventListener("resize", function () { if (shown) sizeTo(); });
 
+  // ---------- a second bubble, as an iPhone's island splits when two things go on at once ----------
+  // A new violation comes in while the island is up: a bubble with the warning sign drips off the island's right end
+  // on a neck of the same black that thins and breaks (liquid.js), waits a few seconds, then runs back and melts into
+  // the island. (The notification drops in under the island as well: the bubble only says something came.)
+  var WARN = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4 3.4 19.2h17.2z" fill="#ff453a" ' +
+             'stroke="#ff453a" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 9.6v4.4" stroke="#fff" stroke-width="2.2" ' +
+             'stroke-linecap="round"/><circle cx="12" cy="16.7" r="1.25" fill="#fff"/></svg>';
+  var drop = null, dropRaf = 0, dropT0 = 0, OUT = 650, HOLD = 4200, BACK = 560, GAP = 10, REACH = 9;
+  function dropBuild() {
+    drop = document.createElement("div");
+    drop.className = "isl-drop";
+    drop.setAttribute("aria-hidden", "true");
+    drop.innerHTML = '<svg class="isl-drop-ink"><path/></svg><span class="isl-drop-face">' + WARN + '</span>';
+    document.body.appendChild(drop);
+  }
+  function backOut(t) { var c = 1.6; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; }     // (a small overshoot)
+  function splitOff() {
+    if (!shown || big || mode !== "media" || calm || !island) return;
+    if (!drop) dropBuild();
+    var now = performance.now();
+    // already out: it stays a little longer; on its way back in: it comes out again from where it is
+    if (dropRaf && now - dropT0 < OUT + HOLD) { dropT0 = Math.max(dropT0, now - OUT); return; }
+    dropT0 = now;
+    drop.classList.add("on");
+    if (!dropRaf) dropRaf = requestAnimationFrame(dropFrame);
+  }
+  function dropFrame(now) {
+    dropRaf = 0;
+    var t = now - dropT0, out;
+    if (!shown || big || mode !== "media") t = Math.max(t, OUT + HOLD + BACK);       // (the island went away: done)
+    if (t < OUT) out = backOut(t / OUT);
+    else if (t < OUT + HOLD) out = 1;
+    else if (t < OUT + HOLD + BACK) { var u = (t - OUT - HOLD) / BACK; out = 1 - u * u * (3 - 2 * u); }
+    else { drop.classList.remove("on"); drop.querySelector("path").setAttribute("d", ""); return; }
+    var r = island.getBoundingClientRect(), R = r.height / 2, cy = r.top + R;
+    var rad = R * (0.55 + 0.45 * Math.min(1, out));
+    var cx = (r.right - R) + out * (R + GAP + R);           // from inside the island's right end to beside it
+    var c = { left: cx - rad, top: cy - rad, right: cx + rad, bottom: cy + rad };
+    var gap = c.left - r.right, k = Math.max(0, Math.min(1, 1 - gap / REACH));
+    var x0 = Math.floor(r.left) - 4, y0 = Math.floor(r.top) - 4;
+    var box = { left: r.left - x0, top: r.top - y0, right: r.right - x0, bottom: r.bottom - y0 };
+    var cc = { left: c.left - x0, top: c.top - y0, right: c.right - x0, bottom: c.bottom - y0 };
+    var d = "M" + (cc.left) + "," + (cy - y0) + " a" + rad + "," + rad + " 0 1,0 " + (2 * rad) + ",0 a" + rad + "," + rad + " 0 1,0 " + (-2 * rad) + ",0 Z";
+    if (window.RSLiquid && gap > 0) d += " " + window.RSLiquid.neck(box, cc, k);
+    var svg = drop.firstChild;
+    svg.style.left = x0 + "px"; svg.style.top = y0 + "px";
+    svg.setAttribute("width", Math.ceil(c.right - x0 + 24)); svg.setAttribute("height", Math.ceil(r.bottom - y0 + 4));
+    svg.firstChild.setAttribute("d", d);
+    var face = drop.lastChild, seen = Math.max(0, Math.min(1, (gap - 2) / 6));
+    face.style.left = (cx - 9) + "px"; face.style.top = (cy - 9) + "px";
+    face.style.opacity = seen.toFixed(2); face.style.transform = "scale(" + (0.6 + 0.4 * seen).toFixed(3) + ")";
+    dropRaf = requestAnimationFrame(dropFrame);
+  }
+  document.addEventListener("rs-new-violation", function () { splitOff(); });
+
   // ---------- for the rest of the app: Face ID while signing in (face.js) ----------
   window.RSIsland = {
+    split: splitOff,                                                 // (the second bubble, above)
     face: function (state, text) {                                   // "scan", "ok", "fail", or null to finish
       build();
       if (!state) { mode = "media"; island.classList.remove("isl-faceid"); island.removeAttribute("data-face"); hide(); return; }

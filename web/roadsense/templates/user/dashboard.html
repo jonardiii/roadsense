@@ -2,7 +2,7 @@
 {% set mood = "busy" if open_count else "calm" %}{# (the colour at the top says whether anything is waiting: app.html) #}
 {% block title %}Dashboard | RoadSense{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Hello, {{ g.user.full_name.split(' ')[0] }}</h1><p>Your record at the BukSU gate.</p></div></div>
+<div class="page-head"><div><h1>Hello, {{ g.user.full_name.split(' ')[0] }}</h1></div></div>
 
 {% if unverified %}
   <div class="step">{{ unverified | map(attribute='plate') | join(', ') }} is waiting for verification by Security Services.</div>

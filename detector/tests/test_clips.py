@@ -40,6 +40,48 @@ class ClipTests(unittest.TestCase):
         self.assertEqual(out, [None])
 
 
+class RecordingsOfTheirOwnLayout(unittest.TestCase):
+    """With the plate camera the live feed is side by side; a violation's recording in another layout than the live
+    feed's (clip_layout "pip": the speed camera's picture with the plate camera's close-up in its corner) is made
+    from the same two pictures on the clips' thread. All in One, the default, is the speed camera's picture as drawn
+    (test_all_in_one.py)."""
+    def test_the_clip_picture_is_made_from_both_pictures_on_the_clips_thread(self):
+        import threading
+        made = []
+
+        def compose(picture, extra):
+            made.append((picture.shape, extra[0].shape, extra[1], threading.current_thread().name))
+            out = picture.copy()
+            out[:10, -10:] = 255                       # the plate camera's corner
+            return out
+        rec = ClipRecorder(before_s=1, after_s=1, width=0, fps=10, background=True, compose=compose)
+        main = np.zeros((540, 960, 3), np.uint8)
+        plate = np.full((360, 640, 3), 90, np.uint8)
+        for k in range(12):
+            rec.add(main, 1000.0 + k / 10.0, extra=(plate, None))
+        rec.wait()
+        self.assertGreaterEqual(len(made), 10)
+        self.assertEqual(made[0][:3], ((540, 960, 3), (360, 640, 3), None))
+        self.assertEqual(made[0][3], "clip-frames")      # not on the camera's loop
+        self.assertEqual(int(main.max()), 0)             # the picture handed over is not drawn on
+        stored = rec._frames[-1][1]
+        import cv2
+        back = cv2.imdecode(np.frombuffer(stored, np.uint8), cv2.IMREAD_COLOR)
+        self.assertGreater(int(back[:10, -10:].mean()), 200)      # what was kept is the composed picture
+
+    def test_without_compose_the_picture_is_kept_as_it_is(self):
+        rec = ClipRecorder(before_s=1, after_s=1, width=0, fps=10)
+        rec.add(np.full((540, 960, 3), 40, np.uint8), 1000.0, extra=("ignored", None))
+        self.assertEqual(len(rec._frames), 1)
+
+    def test_the_detector_makes_another_layout_on_the_clips_thread(self):
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(here, "run_detector.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("clips.add(main_shown, frame.wall.timestamp(), extra=(plate_pic, note))", src)
+        self.assertIn("if platecam is not None and not clip_alone and cfg.clip_layout != cfg.live_layout:", src)
+
+
 class OutboxClipTests(unittest.TestCase):
     def test_outbox_keeps_clip_next_to_record(self):
         from detector.api_client import ApiClient

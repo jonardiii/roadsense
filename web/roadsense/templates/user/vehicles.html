@@ -2,7 +2,7 @@
 {% from "_trash.html" import trash %}
 {% block title %}My Vehicles | RoadSense{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>My Vehicles</h1><p>Security Services verifies each plate.</p></div></div>
+<div class="page-head"><div><h1>My Vehicles</h1></div></div>
 
 <section class="panel">
   {% if rows %}
@@ -35,6 +35,7 @@
       <div class="field"><label for="vehicle_type">Type</label>
         <select id="vehicle_type" name="vehicle_type"><option value="car">Car</option><option value="motorcycle">Motorcycle</option><option value="other">Other</option></select></div>
     </div>
+    <p class="muted">Security Services verifies each plate.</p>
     <button class="btn btn-primary" type="submit">Add Plate</button>
   </form>
 </section>

@@ -37,12 +37,28 @@
        other. Every other page change goes as before. */
     (function () {
       var d = document.documentElement;
+      // The second click of a double-click on a record's pill lands on the record's page as it grows out of the
+      // pill (even before the browser has shown it), on whatever sits where the pill was: the photo, which then
+      // opened full screen by itself. On a page opened that way, a click on the page waits until it has landed (the
+      // first second); the menu stays live meanwhile.
+      var arriving = false;
+      try {
+        var k0 = JSON.parse(sessionStorage.getItem("roadsense-vt") || "null");
+        arriving = !!k0 && k0.kind === "open" && !k0.pub && k0.to === location.pathname + location.search && Date.now() - k0.t < 6000;
+      } catch (x) {}
+      document.addEventListener("click", function (e) {
+        var t = e.target;
+        if ((d.classList.contains("vt-open") || (arriving && performance.now() < 1000)) && t && t.closest && t.closest(".main")) {
+          e.preventDefault(); e.stopImmediatePropagation();
+        }
+      }, true);
       window.addEventListener("pagereveal", function (e) {
         var k = null;
         try { k = JSON.parse(sessionStorage.getItem("roadsense-vt") || "null"); sessionStorage.removeItem("roadsense-vt"); } catch (x) {}
         if (!e.viewTransition) return;
         e.viewTransition.ready.catch(function () {});      // a change that is let through plainly is not an error
         e.viewTransition.finished.catch(function () {});
+        if (e.viewTransition.updateCallbackDone) e.viewTransition.updateCallbackDone.catch(function () {});
         var here = location.pathname + location.search, end = null;
         if (!k || Date.now() - k.t > 6000 || k.to !== here) { e.viewTransition.skipTransition(); return; }
         if (k.kind === "open" || k.kind === "page") end = document.querySelector(".main") || (k.pub ? document.querySelector(".auth-card, .hero") : null);
@@ -133,20 +149,22 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg', v='1') }}">
   <script>if (/Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent)) document.documentElement.classList.add("apple");</script>
   <link rel="preload" href="/static/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='glass173') }}">
-  <script src="{{ url_for('static', filename='glass.js', v='40') }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='glass176') }}">
+  <script src="{{ url_for('static', filename='liquid.js', v='1') }}" defer></script>
+  <script src="{{ url_for('static', filename='glass.js', v='43') }}" defer></script>
   <script src="{{ url_for('static', filename='validity.js', v='6') }}" defer></script>
-  <script src="{{ url_for('static', filename='player.js', v='15') }}" defer></script>
-  <script src="{{ url_for('static', filename='island.js', v='8') }}" defer></script>
+  <script src="{{ url_for('static', filename='player.js', v='17') }}" defer></script>
+  <script src="{{ url_for('static', filename='island.js', v='9') }}" defer></script>
   <script src="{{ url_for('static', filename='face.js', v='31') }}" defer></script>
   <script src="{{ url_for('static', filename='confirm.js', v='7') }}" defer></script>
-  <script src="{{ url_for('static', filename='select.js', v='12') }}" defer></script>
+  <script src="{{ url_for('static', filename='select.js', v='13') }}" defer></script>
   <script src="{{ url_for('static', filename='calendar.js', v='6') }}" defer></script>
   <script src="{{ url_for('static', filename='switch.js', v='1') }}" defer></script>
   <script src="{{ url_for('static', filename='theme.js', v='2') }}" defer></script>
   <script src="{{ url_for('static', filename='undo.js', v='3') }}" defer></script>
-  <script src="{{ url_for('static', filename='banners.js', v='12') }}" defer></script>
+  <script src="{{ url_for('static', filename='banners.js', v='13') }}" defer></script>
   <script src="{{ url_for('static', filename='status.js', v='1') }}" defer></script>
+  <script src="{{ url_for('static', filename='stepper.js', v='1') }}" defer></script>
   <script src="{{ url_for('static', filename='ambient.js', v='6') }}" defer></script>
   {% block head_extra %}{% endblock %}
 </head>

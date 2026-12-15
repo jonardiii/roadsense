@@ -123,14 +123,16 @@ def tag(img, text, x, y, px=None, fg=WHITE, bg=(0, 0, 0), alpha=0.55, weight="se
 
 @functools.lru_cache(maxsize=64)
 def _glass_parts(text, px, weight):
-    """What a glass pill is made of, worked out once per name and size: its shape (0..1), its rim (blue-green-red
-    and 0..1), its text with a soft shadow (blue-green-red-alpha) and its drop shadow (0..1, larger than the pill).
-    Only the glass itself, which shows the picture behind it, is made on every frame (glass_tag)."""
+    """What a glass pill is made of, worked out once per name and size: its shape (0..1), its rim highlight
+    (0..1), the text's coverage and its soft halo (0..1 each), the drop shadow (0..1, larger than the pill) and the
+    lens: where each point of the glass looks through to (remap maps on the picture around it). Only the glass
+    itself, which shows the picture behind it, is made on every frame (glass_tag)."""
     from PIL import Image, ImageDraw, ImageFilter
     tw, cap = _text_size(text, weight, px)
-    padx, pady = int(px * 0.72), int(px * 0.5)
+    padx, pady = int(px * 0.78), int(px * 0.52)
     w, h = tw + 2 * padx, cap + 2 * pady
     k = 4                                                    # drawn large and scaled down: smooth round ends
+
     def capsule(width=0):
         big = Image.new("L", (w * k, h * k), 0)
         d = ImageDraw.Draw(big)
@@ -140,49 +142,60 @@ def _glass_parts(text, px, weight):
             d.rounded_rectangle((0, 0, w * k - 1, h * k - 1), radius=h * k // 2, fill=255)
         return np.asarray(big.resize((w, h), Image.LANCZOS)).astype(np.float32) / 255.0
     shape = capsule()
-    lw = max(1, int(round(h / 26)))
-    ring = capsule(lw)
-    inner = capsule(lw * 3) - ring                           # a softer glow just inside the rim
-    ys = np.linspace(0, 1, h, dtype=np.float32)[:, None]
-    xs = np.linspace(0, 1, w, dtype=np.float32)[None, :]
-    # the rim: bright along the top (light from above), fainter along the bottom; a breath of blue at the left end
-    # and of pink at the right, as the glass buttons on the website have
-    rim_a = ring * (0.95 - 0.6 * ys) + np.clip(inner, 0, 1) * (0.22 - 0.18 * ys)
-    left, right = np.clip(1 - xs / 0.22, 0, 1), np.clip((xs - 0.78) / 0.22, 0, 1)
-    white = np.ones((h, w, 3), np.float32) * 255
-    blue, pink = np.array((255, 190, 120), np.float32), np.array((190, 150, 255), np.float32)
-    rim_c = white * (1 - left - right)[..., None] + blue * left[..., None] + pink * right[..., None]
-    # the text: white, with a soft shadow so it reads over any glass
+    ring = capsule(max(1, int(round(h / 30))))
+    # The rim catches the light as Apple's glass does: brightest where it faces the light (top left), a softer
+    # reflection on the far side (bottom right), faint elsewhere. White only: glass has no colour of its own.
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    cx, cy, half = (w - 1) / 2.0, (h - 1) / 2.0, h / 2.0
+    dx = np.clip(xs - cx, -(cx - half), cx - half)           # the round ends' centres: the rim's own direction
+    nx, ny = (xs - cx) - dx, ys - cy
+    norm = np.maximum(np.hypot(nx, ny), 1e-3)
+    facing = (-nx - ny) / (norm * np.sqrt(2.0))              # 1 where the rim faces the top left
+    rim = ring * (0.18 + 0.82 * np.clip(facing, 0, 1) ** 2 + 0.38 * np.clip(-facing, 0, 1) ** 2)
+    # the lens: near its rim the glass bends the picture, showing a little of what lies just outside it, pressed
+    # into the edge (strongest at the rim, nothing a third of the way in)
+    inside = cv2.distanceTransform((shape > 0.5).astype(np.uint8), cv2.DIST_L2, 3)
+    depth = max(2.0, h * 0.34)
+    bend = np.clip(1.0 - inside / depth, 0, 1) ** 2 * (h * 0.42)
+    map_x = (xs + nx / norm * bend).astype(np.float32)
+    map_y = (ys + ny / norm * bend).astype(np.float32)
+    # the text and a soft halo around it (dark under light text, light under dark text: chosen per frame)
     f = font(weight, px)
-    txt = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    top = f.getbbox("H")[1] if f is not None else 0
-    x0 = f.getbbox(text)[0] if f is not None else 0
-    shadow = Image.new("L", (w, h), 0)
+    txt = Image.new("L", (w, h), 0)
+    halo = Image.new("L", (w, h), 0)
     if f is not None:
-        ImageDraw.Draw(shadow).text((padx - x0, pady - top + max(1, px // 14)), text, font=f, fill=150)
-        shadow = shadow.filter(ImageFilter.GaussianBlur(max(1.0, px / 10)))
-        ImageDraw.Draw(txt).text((padx - x0, pady - top), text, font=f, fill=(255, 255, 255, 255))
-    t = np.asarray(txt).astype(np.float32)
-    sa = np.asarray(shadow).astype(np.float32) / 255.0
-    ta = t[..., 3] / 255.0
-    text_a = ta + sa * (1 - ta)
-    text_c = np.where(text_a[..., None] > 0, (t[..., :3] * ta[..., None]) / np.maximum(text_a[..., None], 1e-6), 0)
-    # the drop shadow: the pill's shape, blurred, a little lower, so the glass floats above the picture
+        top = f.getbbox("H")[1]
+        x0 = f.getbbox(text)[0]
+        ImageDraw.Draw(txt).text((padx - x0, pady - top), text, font=f, fill=255)
+        ImageDraw.Draw(halo).text((padx - x0, pady - top), text, font=f, fill=255)
+        halo = halo.filter(ImageFilter.GaussianBlur(max(1.0, px / 9)))
+    text_a = np.asarray(txt).astype(np.float32) / 255.0
+    halo_a = np.asarray(halo).astype(np.float32) / 255.0 * 0.5
+    # the drop shadow: soft and close, so the glass floats just above the picture
     s_pad = max(4, h // 3)
     drop = np.zeros((h + 2 * s_pad, w + 2 * s_pad), np.float32)
-    off = max(1, h // 12)
+    off = max(1, h // 14)
     drop[s_pad + off:s_pad + off + h, s_pad:s_pad + w] = shape
-    drop = cv2.GaussianBlur(drop, (0, 0), max(1.0, h / 6)) * 0.38
-    return w, h, shape, rim_c, rim_a, text_c, text_a, drop, s_pad
+    drop = cv2.GaussianBlur(drop, (0, 0), max(1.0, h / 7)) * 0.26
+    return w, h, shape, rim, text_a, halo_a, drop, s_pad, map_x, map_y
+
+
+# How each pill last looked ("light" or "dark" glass), so a name on the live feed does not flicker between the two
+# when the picture behind it is in between: it turns light above LIGHT_ABOVE and dark again below DARK_BELOW.
+_LOOK = {}
+_LUMA = np.array([[0.0722, 0.7152, 0.2126]], np.float32)
+LIGHT_ABOVE, DARK_BELOW = 165.0, 125.0
+INK = (30, 28, 28)                     # #1C1C1E, Apple's label colour, on light glass
 
 
 def glass_tag(img, text, x, y, px=None, weight="semibold", anchor="tl"):
-    """A Liquid Glass pill with white text, drawn on the picture (in place), as Apple lays a label over video: the
-    picture behind it blurred, its colours deepened, dimmed just enough for white text, lit from above, with a
-    bright rim and a soft shadow. Made from the picture under it on every frame, so it is never a flat patch.
-    anchor as for tag. Returns its (x, y, width, height)."""
+    """A Liquid Glass pill with the camera's name, drawn on the picture (in place), as Apple's glass behaves over
+    video. It is made from the picture behind it on every frame: lensed at its rim, softly frosted, its colours a
+    little deeper. Over a bright picture the glass is light and the name dark; over a dark one the glass is dim and
+    the name white (as Apple's glass flips between light and dark with what is under it), with a margin so it does
+    not flicker. A white rim catches the light from the top left. anchor as for tag. Returns (x, y, w, h)."""
     px = int(px or max(14, img.shape[1] / 90))
-    w, h, shape, rim_c, rim_a, text_c, text_a, drop, s_pad = _glass_parts(str(text), px, weight)
+    w, h, shape, rim, text_a, halo_a, drop, s_pad, map_x, map_y = _glass_parts(str(text), px, weight)
     if anchor[1] == "r":
         x -= w
     if anchor[0] == "b":
@@ -191,35 +204,51 @@ def glass_tag(img, text, x, y, px=None, weight="semibold", anchor="tl"):
     H, W = img.shape[:2]
     if x < 0 or y < 0 or x + w > W or y + h > H:              # (would be cut off: a plain capsule instead)
         return tag(img, text, x, y, px=px, weight=weight)
-    # the shadow under the glass
-    sx0, sy0 = max(0, x - s_pad), max(0, y - s_pad)
-    sx1, sy1 = min(W, x + w + s_pad), min(H, y + h + s_pad)
-    dm = drop[sy0 - (y - s_pad):sy1 - (y - s_pad), sx0 - (x - s_pad):sx1 - (x - s_pad)][..., None]
-    roi = img[sy0:sy1, sx0:sx1]
-    roi[:] = (roi * (1 - dm)).astype(np.uint8)
-    # the glass: what is behind it, deeply blurred (taken from a little around it, so its edges blur naturally)
+    # what is behind the glass, and a margin around it (the lens shows a little of what lies just outside)
     m = h
     gx0, gy0, gx1, gy1 = max(0, x - m), max(0, y - m), min(W, x + w + m), min(H, y + h + m)
     around = img[gy0:gy1, gx0:gx1]
-    small = cv2.resize(around, (max(2, around.shape[1] // 6), max(2, around.shape[0] // 6)), interpolation=cv2.INTER_AREA)
-    small = cv2.GaussianBlur(small, (0, 0), 1.6)
-    g = cv2.resize(small, (around.shape[1], around.shape[0]), interpolation=cv2.INTER_LINEAR)
-    g = g[y - gy0:y - gy0 + h, x - gx0:x - gx0 + w].astype(np.float32)
-    lum = g.mean(axis=2, keepdims=True)
-    g = lum + (g - lum) * 1.35                                # glass deepens the colours behind it
-    g = g * 0.6 + 12.0                                        # a little dimmed, so the white text reads
-    level = float(g.mean())
-    if level > 110.0:                                         # over sky or a bright wall: darker glass, as Apple's
-        g *= 110.0 / level                                    # adapts, so the name always reads
-    ys = np.linspace(0, 1, h, dtype=np.float32)[:, None, None]
-    g = g * (1.14 - 0.24 * ys) + np.clip(1 - ys / 0.45, 0, 1) * 24.0   # lit from above, a soft sheen at the top
+    small = cv2.resize(around, (max(2, around.shape[1] // 4), max(2, around.shape[0] // 4)), interpolation=cv2.INTER_AREA)
+    frosted = cv2.resize(cv2.GaussianBlur(small, (0, 0), 1.1), (around.shape[1], around.shape[0]),
+                         interpolation=cv2.INTER_LINEAR)
+    g = cv2.remap(frosted, map_x + (x - gx0), map_y + (y - gy0), cv2.INTER_LINEAR,
+                  borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+    # (blue, green, red) weights; OpenCV, not NumPy's "@": that goes through the maths library's threads, one per
+    # core, called twice for every picture of the live feed
+    lum = cv2.transform(g, _LUMA).reshape(g.shape[:2])
+    level = float((lum * shape).sum() / max(shape.sum(), 1.0))
+    key = (str(text), px, x, y, W, H)
+    look = _LOOK.get(key, "light" if level >= (LIGHT_ABOVE + DARK_BELOW) / 2 else "dark")
+    if look == "dark" and level > LIGHT_ABOVE:
+        look = "light"
+    elif look == "light" and level < DARK_BELOW:
+        look = "dark"
+    _LOOK[key] = look
+    if len(_LOOK) > 256:
+        _LOOK.clear()
+    grey = lum[..., None]
+    g = grey + (g - grey) * 1.25                              # glass deepens the colours behind it a little
+    sheen = np.clip(1 - np.linspace(0, 1, h, dtype=np.float32) / 0.5, 0, 1)[:, None, None]
+    if look == "light":
+        g = g * 0.62 + 255.0 * 0.38 + sheen * 14.0            # light glass: the picture, brightened
+        ink, halo = np.array(INK, np.float32), 255.0
+    else:
+        g = g * 0.5 + 8.0 + sheen * 18.0                      # dim glass: the picture, darkened
+        ink, halo = np.array(WHITE, np.float32), 0.0
+    # its shadow first, then the glass, its rim, the halo and the name
+    sx0, sy0, sx1, sy1 = max(0, x - s_pad), max(0, y - s_pad), min(W, x + w + s_pad), min(H, y + h + s_pad)
+    dm = drop[sy0 - (y - s_pad):sy1 - (y - s_pad), sx0 - (x - s_pad):sx1 - (x - s_pad)][..., None]
+    roi = img[sy0:sy1, sx0:sx1]
+    roi[:] = (roi * (1 - dm)).astype(np.uint8)
     roi = img[y:y + h, x:x + w]
     a = shape[..., None]
     out = roi * (1 - a) + np.clip(g, 0, 255) * a
-    ra = rim_a[..., None]
-    out = out * (1 - ra) + rim_c * ra
+    ra = (rim * (0.85 if look == "dark" else 0.95))[..., None]
+    out = out * (1 - ra) + 255.0 * ra
+    ha = halo_a[..., None]
+    out = out * (1 - ha) + halo * ha
     ta = text_a[..., None]
-    out = out * (1 - ta) + text_c * ta
+    out = out * (1 - ta) + ink * ta
     roi[:] = np.clip(out, 0, 255).astype(np.uint8)
     return x, y, w, h
 
@@ -257,6 +286,46 @@ def box_tag(img, box, text, colour, dark_text=False):
     y = y1 - h - gap if y1 - h - gap >= 0 else y1 + gap
     x = min(max(0, x1), max(0, img.shape[1] - w))
     return tag(img, text, x, y, px=px, fg=LABEL if dark_text else WHITE, bg=colour, alpha=0.92)
+
+
+def plate_text(plate, conf):
+    """'ABC 1234 · 82%': the plate with a space between its letters and digits, and how sure the reading is."""
+    p = str(plate or "")
+    for i in range(1, len(p)):
+        if p[i - 1].isalpha() != p[i].isalpha():
+            p = p[:i] + " " + p[i:]
+            break
+    return p + (f" \u00b7 {conf:.0%}" if conf is not None else "")
+
+
+def plate_tag(img, plate_box, plate, conf, scale_of=None):
+    """A plate boxed in yellow on the picture, with its reading and how sure it is in a yellow capsule under it
+    (above it when there is no room). `scale_of`: the picture whose width sets the size (default: img)."""
+    W = (scale_of if scale_of is not None else img).shape[1]
+    x1, y1, x2, y2 = (int(v) for v in plate_box)
+    cv2.rectangle(img, (x1, y1), (x2, y2), YELLOW, max(2, W // 800), cv2.LINE_AA)
+    px = max(14, int(W / 80))
+    text = plate_text(plate, conf)
+    _, th = tag_size(text, px)
+    below = y2 + 6 + th <= img.shape[0]
+    return tag(img, text, x1, y2 + 6 if below else y1 - 6, px=px, fg=LABEL, bg=YELLOW, alpha=0.95,
+               anchor="tl" if below else "bl")
+
+
+def plate_under(img, vehicle_box, plate, conf):
+    """A plate read by the plate camera, shown on the speed camera's picture: its reading and how sure it is in the
+    same yellow capsule, just under the vehicle (inside its bottom edge when the vehicle reaches the bottom of the
+    picture), lined up with the vehicle's own label above it. Not boxed: where the plate is on this picture is not
+    known."""
+    x1, y2 = int(vehicle_box[0]), int(vehicle_box[3])
+    px = max(14, int(img.shape[1] / 80))
+    text = plate_text(plate, conf)
+    w, h = tag_size(text, px)
+    gap = max(4, px // 4)
+    x = min(max(0, x1), max(0, img.shape[1] - w))
+    if y2 + gap + h <= img.shape[0]:
+        return tag(img, text, x, y2 + gap, px=px, fg=LABEL, bg=YELLOW, alpha=0.95)
+    return tag(img, text, x, y2 - gap, px=px, fg=LABEL, bg=YELLOW, alpha=0.95, anchor="bl")
 
 
 @functools.lru_cache(maxsize=32)
@@ -307,10 +376,10 @@ def picture_in_picture(base, small, x, y, label=None, radius=None):
     return out
 
 
-# The cameras' names on the live feed, the clips and the photos. The main camera is named for what it does there
-# (it finds the vehicles and measures their speed), the other for what it reads.
-MAIN_CAMERA = "SPEED AND VEHICLE CAMERA"
-PLATE_CAMERA = "PLATE CAMERA"
+# The cameras' names on the live feed, the clips and the photos: the C246D's two lenses, named as Apple names an
+# iPhone's (the wide one finds the vehicles, measures their speed and reads near plates; the telephoto one reads plates)
+MAIN_CAMERA = "WIDE CAMERA"
+PLATE_CAMERA = "TELEPHOTO CAMERA"
 
 STACK_BG = (16, 15, 13)        # #0D0F10, the live player's own black, so the tiles sit on it seamlessly
 
@@ -398,6 +467,44 @@ def stack(top, bottom, width, top_label=None, bottom_label=None, top_note=None, 
         _round_corners(out, gap, y, tw, th, r, bg)
         if label:
             glass_tag(out, label, gap + inset, y + inset, px=px)
+    return out
+
+
+def side_by_side(left, right, width, left_label=None, right_label=None, right_note=None, bg=STACK_BG):
+    """Two cameras side by side, half the picture each, as FaceTime on a Mac shows two people: the same size, as
+    rounded tiles with a small gap on black, each named in a capsule, and nothing of either picture covered. So the
+    plate camera is as large as the wide one (in a corner of the wide picture it was small), and the picture stays
+    wide, as the website's player is. `right` may be None (the plate camera has no picture yet): its tile then says
+    so, and the picture keeps its size, which a live stream needs. `width` is each tile's width; the tiles take the
+    left picture's shape. (The same pixels as one 2304 x 1296 picture, at 1600 a tile: no more work, no more memory.)"""
+    lh, lw = left.shape[:2]
+    tw = int(width) // 2 * 2
+    th = int(round(tw * lh / float(lw))) // 2 * 2
+    gap = max(8, tw // 90) // 2 * 2
+    W, H = 2 * tw + 3 * gap, th + 2 * gap
+    out = _canvas(H, W, tuple(bg)).copy()   # a new picture each time: the live stream keeps the frames it is given
+    r = max(8, int(tw * 0.022))
+    # each tile shows at about half the width of the whole picture, so the names are a third larger on it than on
+    # a "stack" tile: on the Live Feed they then read as large as on the one wide picture before
+    px = max(14, int((tw + 2 * gap) / 44))
+    inset = max(8, int(r * 0.7))
+    if right is None:
+        tile = np.empty((th, tw, 3), np.uint8)
+        tile[:] = (30, 28, 28)
+        right_note = right_note or "connecting…"
+    else:
+        tile = fill_tile(right, tw, th)
+    if right_note:
+        if right is not None:
+            tile = (tile * 0.45).astype(np.uint8)
+        text = right_note[:1].upper() + right_note[1:]
+        nw, nh = tag_size(text, px)
+        tag(tile, text, (tw - nw) // 2, (th - nh) // 2, px=px)
+    for x, pic, label in ((gap, fill_tile(left, tw, th), left_label), (2 * gap + tw, tile, right_label)):
+        out[gap:gap + th, x:x + tw] = pic
+        _round_corners(out, x, gap, tw, th, r, bg)
+        if label:
+            glass_tag(out, label, x + inset, gap + inset, px=px)
     return out
 
 

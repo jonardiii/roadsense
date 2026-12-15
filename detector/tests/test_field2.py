@@ -576,11 +576,11 @@ class LiveFeedWithSound(unittest.TestCase):
     def test_a_camera_that_is_away_shows_a_card_and_the_sound_never_stops(self):
         from detector.livestream import LiveStream
         ls = LiveStream(folder=tempfile.mkdtemp(), fps=12, size=(320, 180), exe="ffmpeg")
-        card = np.frombuffer(ls._picture(time.monotonic()), np.uint8).reshape(180, 320, 3)
+        card = ls.as_bgr(ls._picture(time.monotonic()))
         self.assertLess(int(card.max()), 40)                                 # a dark frame, no words written into it
         ls.add_frame(np.full((360, 640, 3), 200, np.uint8), time.monotonic() - 10)
         ls._added -= 10                                                      # and nothing since, for 10 s
-        dimmed = np.frombuffer(ls._picture(time.monotonic()), np.uint8).reshape(180, 320, 3)
+        dimmed = ls.as_bgr(ls._picture(time.monotonic()))
         self.assertEqual(int(dimmed.max()), int(dimmed.min()))               # the last picture, evenly dimmed
         self.assertLess(int(dimmed.max()), 80)
         start, pos = time.monotonic() - 2.0, [0]
@@ -595,8 +595,8 @@ class LiveFeedWithSound(unittest.TestCase):
         ls = LiveStream(folder=tempfile.mkdtemp(), fps=12, size=(320, 180), exe="ffmpeg")
         for n in range(20):
             ls.add_frame(np.full((360, 640, 3), 200, np.uint8), time.monotonic() - 4.0 + n * 0.01)
-        shown = np.frombuffer(ls._picture(time.monotonic() - ls.render_delay_s), np.uint8)
-        self.assertEqual(int(shown.min()), 200)
+        shown = ls.as_bgr(ls._picture(time.monotonic() - ls.render_delay_s))
+        self.assertLessEqual(abs(int(shown.min()) - 200), 1)                # (kept as YUV: within a step)
         self.assertGreater(ls._behind, 3.0)
         # the sound waits for the picture: a block heard now goes out about 4 s later, at the clock's pace
         start, pos = time.monotonic(), [0]
@@ -663,6 +663,31 @@ class StatusReport(unittest.TestCase):
         finally:
             requests.post = orig
         self.assertEqual(sent, [{"info": "x", "camera": "offline", "mic": "off"}])
+
+    def test_the_horn_models_own_bar_goes_with_it(self):
+        # (Settings shows it as the Horn Confidence it starts from, instead of a blank)
+        got = []
+
+        class Client:
+            def heartbeat(self, info, camera=None, mic=None, horn_min_score=None):
+                got.append((info, horn_min_score))
+        net = resilience.BackgroundClient(Client())
+        net.heartbeat("12 fps", camera="online", mic="online", horn_min_score=0.62)
+        net.drain(2)
+        net.heartbeat("12 fps", camera="online", mic="online")          # no sound model: nothing about it
+        net.drain(2)
+        self.assertEqual(got, [("12 fps", 0.62), ("12 fps", None)])
+        import requests
+        from detector.api_client import ApiClient
+        sent, orig = [], requests.post
+        try:
+            requests.post = lambda url, json=None, **k: sent.append(json) or Response(200, {})
+            with tempfile.TemporaryDirectory() as d:
+                ApiClient("http://127.0.0.1:9", "k", os.path.join(d, "o")).heartbeat("x", camera="online", mic="online",
+                                                                                     horn_min_score=0.6234)
+        finally:
+            requests.post = orig
+        self.assertEqual(sent[0]["horn_min_score"], 0.623)
 
 
 class HeartbeatsNeverWaitForUploads(unittest.TestCase):
